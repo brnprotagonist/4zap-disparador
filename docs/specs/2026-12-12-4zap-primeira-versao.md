@@ -97,7 +97,7 @@ Este documento substitui as partes de `docs/ideia.md` que conflitam com ele.
 ## Stack e contas
 
 - Next.js + TypeScript, Supabase (RLS e fila com pg_cron), Vercel.
-- IA: DeepSeek pelo Vercel AI Gateway, no plano econômico da Pulso (raciocínio desligado, limite de saída e teto de custo por chamada).
+- IA: DeepSeek pelo OpenCode Go, com a mesma chave da Pulso durante o teste, no plano econômico da Pulso (raciocínio desligado, limite de saída e teto de custo por chamada).
 - Contas novas: Kapso, CNPJá, Vercel e Supabase. As chaves chegam por cartão seguro.
 - Repositório: `brnprotagonist/4zap-disparador`.
 

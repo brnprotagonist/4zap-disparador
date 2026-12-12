@@ -26,7 +26,7 @@ As pastas `apps/` e `packages/` nascem com a demo. Até lá, o mapa descreve o d
 - Painel: Next.js + TypeScript na Vercel, pnpm 11 (workspace `apps/*` e `packages/*`), Node 24–26.
 - Banco: Supabase (PostgreSQL com RLS) e fila de envio com pg_cron.
 - Empresas: API do CNPJá, plano grátis.
-- IA: DeepSeek via Vercel AI Gateway, no plano econômico da Pulso (raciocínio desligado, limite de saída e teto de custo por chamada).
+- IA: DeepSeek via OpenCode Go (`https://opencode.ai/zen/go/v1`, cabeçalho `x-opencode-session`), no plano econômico da Pulso (raciocínio desligado, limite de saída e teto de custo por chamada).
 
 ## Regras de produto invioláveis
 
