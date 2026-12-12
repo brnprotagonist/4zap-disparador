@@ -61,3 +61,9 @@ Pedem autorização explícita do Brian:
 - limpeza destrutiva de branches ou worktrees.
 
 Repositório `brnprotagonist/4zap-disparador`, commits em Conventional Commits. Segredos ficam fora do Git.
+
+## Segredos e banco
+
+- Os segredos locais ficam em `~/.4zap/.env`, com os nomes de `.env.example`. Um worktree lê desse caminho. Nunca imprima um valor.
+- Até a primeira campanha real, o projeto Supabase `4zap` (`bdixxbivccwhshdevtnk`, sa-east-1) é o banco de construção e de demo. Migrations nele são permitidas. Depois da primeira campanha real, ele passa a ser banco real e segue a regra de autorização acima.
+- Toda chamada ao OpenCode Go envia o cabeçalho `x-opencode-session`.
