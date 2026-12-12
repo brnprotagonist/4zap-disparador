@@ -1,5 +1,7 @@
 # 4zap - ideia e próximos passos
 
+> As decisões do grill de 11 e 12/12/2026 estão em [specs/2026-12-12-4zap-primeira-versao.md](specs/2026-12-12-4zap-primeira-versao.md) e valem sobre este documento quando houver conflito.
+
 Data: 11/12/2026. Rascunho para decidir o escopo do MVP.
 
 ## Proposta de valor

@@ -1,0 +1,11 @@
+.worktrees/
+node_modules/
+docs/
+pnpm-lock.yaml
+landing/**
+**/.output/
+**/.eve/
+
+.claude/skills/
+.next/
+.vercel/
