@@ -32,3 +32,4 @@ Igual à da Raquetada, para reaproveitar código:
 ## Documentos
 
 - [`docs/ideia.md`](docs/ideia.md): visão, riscos, sugestões e perguntas em aberto.
+- [`docs/decisoes.md`](docs/decisoes.md): decisões fechadas para a primeira versão e a demo.
