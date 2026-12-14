@@ -13,6 +13,7 @@ import {
   obterTelefonesRecentes90Dias,
 } from '@/lib/listas/servidor';
 import { LIMITE_KAPSO_MES } from './custo';
+import { reagendarPendentesDaCampanha } from './retomada';
 import { agendarEnvios } from './ritmo';
 import {
   baloesAprovadosDoModelo,
@@ -367,7 +368,8 @@ export async function listarEnviosDaCampanha(
 export type AcaoCampanha = 'pausar' | 'retomar' | 'cancelar';
 
 /**
- * Pausa, retoma ou cancela a campanha. Cancelar também cancela os
+ * Pausa, retoma ou cancela a campanha. Retomar reagenda os envios na
+ * fila pelo Ritmo antes de reativar. Cancelar também cancela os
  * envios que ainda estão na fila; os já enviados ficam como estão.
  * (As pausas automáticas da tarefa #10 usam estes mesmos status.)
  */
@@ -375,11 +377,12 @@ export async function mudarStatusCampanha(
   contaId: string,
   campanhaId: string,
   acao: AcaoCampanha,
+  agora: Date = new Date(),
 ): Promise<StatusCampanha> {
   const supabase = createAdminClient();
   const { data: atual, error: erroAtual } = await supabase
     .from('campanhas')
-    .select('status')
+    .select('status,empresas_por_dia')
     .eq('conta_id', contaId)
     .eq('id', campanhaId)
     .maybeSingle();
@@ -393,6 +396,12 @@ export async function mudarStatusCampanha(
     novo = 'pausada';
   } else if (acao === 'retomar') {
     if (statusAtual !== 'pausada') throw new Error('Só uma campanha pausada pode ser retomada.');
+    await reagendarPendentesDaCampanha(supabase, {
+      contaId,
+      campanhaId,
+      empresasPorDia: atual.empresas_por_dia as number,
+      agora,
+    });
     novo = 'ativa';
   } else {
     if (statusAtual === 'cancelada') throw new Error('Esta campanha já está cancelada.');
@@ -401,7 +410,7 @@ export async function mudarStatusCampanha(
 
   const { error: erroUpdate } = await supabase
     .from('campanhas')
-    .update({ status: novo, atualizado_em: new Date().toISOString() })
+    .update({ status: novo, atualizado_em: agora.toISOString() })
     .eq('conta_id', contaId)
     .eq('id', campanhaId);
   if (erroUpdate) throw new Error(erroUpdate.message);
