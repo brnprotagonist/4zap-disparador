@@ -1,0 +1,234 @@
+import { createHmac } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+import { lerEventosWebhookKapso, type EventoWebhook } from '@4zap/whatsapp';
+import {
+  chaveDoEvento,
+  podeMoverStatus,
+  processarEventoWebhook,
+  statusBancoDe,
+  type DependenciasWebhook,
+  type EnvioDoWebhook,
+  type RespostaDoWebhook,
+} from './processar';
+import falhou131026 from './test/fixtures/webhook-falhou-131026.json' with { type: 'json' };
+import falhou131048 from './test/fixtures/webhook-falhou-131048.json' with { type: 'json' };
+import falhou131049 from './test/fixtures/webhook-falhou-131049.json' with { type: 'json' };
+import falhou131050 from './test/fixtures/webhook-falhou-131050.json' with { type: 'json' };
+import entregue from './test/fixtures/webhook-entregue.json' with { type: 'json' };
+import recebido from './test/fixtures/webhook-recebido.json' with { type: 'json' };
+
+const SEGREDO = 'segredo-do-webhook-de-teste';
+
+function ler(corpo: unknown, nomeEvento?: string): EventoWebhook {
+  const corpoBruto = JSON.stringify(corpo);
+  const assinatura = createHmac('sha256', SEGREDO).update(corpoBruto).digest('hex');
+  const [evento] = lerEventosWebhookKapso({
+    corpoBruto,
+    assinatura,
+    segredo: SEGREDO,
+    ...(nomeEvento !== undefined ? { nomeEvento } : {}),
+  });
+  if (!evento) throw new Error('evento não convertido');
+  return evento;
+}
+
+interface Mundo {
+  deps: DependenciasWebhook;
+  eventosRegistrados: Set<string>;
+  envios: Map<string, EnvioDoWebhook>;
+  respostas: RespostaDoWebhook[];
+  naoAceitou: Array<{ contaId: string; telefone: string }>;
+  removidos: Array<{ contaId: string; telefone: string }>;
+  pausas: Array<{ contaId: string; campanhaId: string; codigo: number; aviso: string }>;
+  status: Array<{ envioId: string; novo: string }>;
+}
+
+function envio(parcial: Partial<EnvioDoWebhook> = {}): EnvioDoWebhook {
+  return {
+    id: 'envio-1',
+    contaId: 'conta-1',
+    campanhaId: 'campanha-1',
+    empresaId: 'empresa-1',
+    telefoneE164: '+5511999998888',
+    razaoSocial: 'Empresa Exemplo',
+    status: 'enviada',
+    ...parcial,
+  };
+}
+
+function criarMundo(inicial: EnvioDoWebhook = envio()): Mundo {
+  const mundo: Mundo = {
+    eventosRegistrados: new Set<string>(),
+    envios: new Map([[inicial.id, { ...inicial }]]),
+    respostas: [],
+    naoAceitou: [],
+    removidos: [],
+    pausas: [],
+    status: [],
+    deps: {
+      registrarEvento: vi.fn(async ({ chaveEvento }) => {
+        if (mundo.eventosRegistrados.has(chaveEvento)) return false;
+        mundo.eventosRegistrados.add(chaveEvento);
+        return true;
+      }),
+      buscarEnvioPorMensagem: vi.fn(async (idMensagem: string) =>
+        idMensagem === 'wamid.456' || idMensagem.startsWith('wamid.')
+          ? (mundo.envios.get('envio-1') ?? null)
+          : null,
+      ),
+      buscarEnvioPorTelefone: vi.fn(async (telefone: string) =>
+        telefone === '+5511999998888' ? (mundo.envios.get('envio-1') ?? null) : null,
+      ),
+      contaUnica: vi.fn(async () => 'conta-1'),
+      atualizarStatusEnvio: vi.fn(async (env, novoStatus) => {
+        mundo.status.push({ envioId: env.id, novo: novoStatus });
+        const guardado = mundo.envios.get(env.id);
+        if (guardado) guardado.status = novoStatus;
+      }),
+      adicionarNaoAceitou: vi.fn(async (contaId: string, telefone: string) => {
+        mundo.naoAceitou.push({ contaId, telefone });
+      }),
+      removerNumeroDasListas: vi.fn(async (contaId: string, telefone: string) => {
+        mundo.removidos.push({ contaId, telefone });
+      }),
+      pausarCampanha: vi.fn(async (contaId: string, campanhaId: string, codigo: number, aviso: string) => {
+        mundo.pausas.push({ contaId, campanhaId, codigo, aviso });
+      }),
+      salvarResposta: vi.fn(async (resposta: RespostaDoWebhook) => {
+        mundo.respostas.push(resposta);
+      }),
+      classificar: vi.fn(async () => ({
+        rotulo: 'sair' as const,
+        tokensEntrada: 150,
+        tokensSaida: 12,
+        custoUsd: 0.00003,
+      })),
+    },
+  };
+  return mundo;
+}
+
+describe('podeMoverStatus', () => {
+  it('só anda para a frente e falhou é terminal', () => {
+    expect(podeMoverStatus('enviada', 'entregue')).toBe(true);
+    expect(podeMoverStatus('entregue', 'lida')).toBe(true);
+    expect(podeMoverStatus('lida', 'respondida')).toBe(true);
+    expect(podeMoverStatus('entregue', 'enviada')).toBe(false);
+    expect(podeMoverStatus('lida', 'entregue')).toBe(false);
+    expect(podeMoverStatus('falhou', 'entregue')).toBe(false);
+    expect(podeMoverStatus('cancelada', 'enviada')).toBe(false);
+    expect(podeMoverStatus('respondida', 'falhou')).toBe(false);
+    expect(podeMoverStatus('enviada', 'falhou')).toBe(true);
+    expect(statusBancoDe('lido')).toBe('lida');
+    expect(statusBancoDe('naoEnviado')).toBe('falhou');
+  });
+});
+
+describe('processarEventoWebhook com eventos gravados', () => {
+  it('entregue avança o status uma vez; a repetição é duplicada sem efeito', async () => {
+    const mundo = criarMundo();
+    const evento = ler(entregue);
+
+    const primeiro = await processarEventoWebhook(evento, mundo.deps);
+    expect(primeiro.statusAtualizado).toBe('entregue');
+    expect(mundo.envios.get('envio-1')?.status).toBe('entregue');
+
+    const segundo = await processarEventoWebhook(evento, mundo.deps);
+    expect(segundo.duplicado).toBe(true);
+    expect(mundo.status).toHaveLength(1);
+    expect(chaveDoEvento(evento)).toContain('delivered');
+  });
+
+  it('status atrasado não volta: entregue depois de lida é ignorado no avanço', async () => {
+    const mundo = criarMundo(envio({ status: 'lida' }));
+    const resumo = await processarEventoWebhook(ler(entregue), mundo.deps);
+    expect(resumo.statusAtualizado).toBeNull();
+    expect(mundo.envios.get('envio-1')?.status).toBe('lida');
+  });
+
+  it('erro 131050 põe o contato em "não aceitou contato" e marca falhou', async () => {
+    const mundo = criarMundo();
+    const resumo = await processarEventoWebhook(ler(falhou131050, 'whatsapp.message.failed'), mundo.deps);
+    expect(resumo.codigoErroAplicado).toBe(131050);
+    expect(resumo.entrouNaoAceitou).toBe(true);
+    expect(mundo.naoAceitou).toEqual([{ contaId: 'conta-1', telefone: '+5511999998888' }]);
+    expect(mundo.envios.get('envio-1')?.status).toBe('falhou');
+    // Repetição do mesmo evento: nenhum efeito de novo.
+    const repetido = await processarEventoWebhook(ler(falhou131050, 'whatsapp.message.failed'), mundo.deps);
+    expect(repetido.duplicado).toBe(true);
+    expect(mundo.naoAceitou).toHaveLength(1);
+  });
+
+  it('erro 131026 tira o número da lista', async () => {
+    const mundo = criarMundo();
+    const resumo = await processarEventoWebhook(ler(falhou131026, 'whatsapp.message.failed'), mundo.deps);
+    expect(resumo.numeroSaiuDaLista).toBe(true);
+    expect(mundo.removidos).toEqual([{ contaId: 'conta-1', telefone: '+5511999998888' }]);
+    expect(mundo.naoAceitou).toHaveLength(0);
+  });
+
+  it.each([
+    [falhou131048, 131048],
+    [falhou131049, 131049],
+  ])('erro %i pausa a campanha com aviso', async (corpo, codigo) => {
+    const mundo = criarMundo();
+    const resumo = await processarEventoWebhook(ler(corpo, 'whatsapp.message.failed'), mundo.deps);
+    expect(resumo.campanhaPausada).toBe(true);
+    expect(resumo.codigoErroAplicado).toBe(codigo);
+    expect(mundo.pausas).toHaveLength(1);
+    expect(mundo.pausas[0]?.codigo).toBe(codigo);
+    expect(mundo.pausas[0]?.aviso).toMatch(/pausa/i);
+  });
+
+  it('resposta "sair" salva a Resposta, marca respondida e põe em "não aceitou contato" sem responder', async () => {
+    const mundo = criarMundo(envio({ status: 'lida' }));
+    const resumo = await processarEventoWebhook(
+      ler(recebido, 'whatsapp.message.received'),
+      mundo.deps,
+    );
+    expect(resumo.respostaSalva).toBe(true);
+    expect(resumo.statusAtualizado).toBe('respondida');
+    expect(resumo.entrouNaoAceitou).toBe(true);
+    expect(mundo.respostas).toHaveLength(1);
+    expect(mundo.respostas[0]).toMatchObject({
+      contaId: 'conta-1',
+      campanhaId: 'campanha-1',
+      texto: 'sair',
+      classificacao: 'sair',
+      telefoneE164: '+5511999998888',
+    });
+    expect(mundo.naoAceitou).toEqual([{ contaId: 'conta-1', telefone: '+5511999998888' }]);
+  });
+
+  it('resposta comum ("outro") não entra em "não aceitou contato"', async () => {
+    const mundo = criarMundo(envio({ status: 'entregue' }));
+    mundo.deps.classificar = vi.fn(async () => ({
+      rotulo: 'outro' as const,
+      tokensEntrada: 10,
+      tokensSaida: 5,
+      custoUsd: 0.00001,
+    }));
+    const resumo = await processarEventoWebhook(
+      ler(recebido, 'whatsapp.message.received'),
+      mundo.deps,
+    );
+    expect(resumo.respostaSalva).toBe(true);
+    expect(resumo.entrouNaoAceitou).toBe(false);
+    expect(mundo.naoAceitou).toHaveLength(0);
+    expect(mundo.respostas[0]?.classificacao).toBe('outro');
+  });
+
+  it('falha da IA não derruba o webhook: a Resposta fica sem rótulo', async () => {
+    const mundo = criarMundo();
+    mundo.deps.classificar = vi.fn(async () => {
+      throw new Error('IA fora do ar');
+    });
+    const resumo = await processarEventoWebhook(
+      ler(recebido, 'whatsapp.message.received'),
+      mundo.deps,
+    );
+    expect(resumo.respostaSalva).toBe(true);
+    expect(mundo.respostas[0]?.classificacao).toBeNull();
+    expect(mundo.naoAceitou).toHaveLength(0);
+  });
+});
