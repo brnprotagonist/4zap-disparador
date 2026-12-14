@@ -27,7 +27,7 @@ interface LinhaEmpresa {
   situacao_codigo: string;
   situacao: string;
   celular: string | null;
-  eh_mei: boolean;
+  eh_mei: boolean | null;
 }
 
 function paraEmpresaDaLista(linha: LinhaEmpresa): EmpresaParaListaLimpa {
@@ -133,6 +133,7 @@ export interface PreviaListaLimpa {
   totalNaLista: number;
   limpas: EmpresaParaListaLimpa[];
   removidasPorRegra: Array<{ regra: RegraListaLimpa; rotulo: string; quantidade: number }>;
+  meiNaoChecado: number;
 }
 
 /** Aplica a lista limpa numa lista da Conta e devolve as contagens por regra. */
@@ -161,6 +162,7 @@ export async function previaListaLimpa(
         quantidade: resultado.removidasPorRegra[regra],
       }),
     ),
+    meiNaoChecado: resultado.meiNaoChecado,
   };
 }
 

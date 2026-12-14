@@ -16,6 +16,7 @@ interface EmpresaResultado {
   situacaoCodigo: string;
   situacao: string;
   celular?: string;
+  ehMei: boolean | null;
 }
 
 interface UsoCnpjaUi {
@@ -266,6 +267,7 @@ export default function FormularioEmpresas() {
                 <th>Cidade</th>
                 <th>Situação</th>
                 <th>Celular</th>
+                <th>MEI</th>
               </tr>
             </thead>
             <tbody>
@@ -280,6 +282,7 @@ export default function FormularioEmpresas() {
                   </td>
                   <td>{ROTULOS_SITUACAO[empresa.situacao] ?? empresa.situacao}</td>
                   <td>{empresa.celular ?? '—'}</td>
+                  <td>{empresa.ehMei === null ? 'não checado' : empresa.ehMei ? 'sim' : 'não'}</td>
                 </tr>
               ))}
             </tbody>

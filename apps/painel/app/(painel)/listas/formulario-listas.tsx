@@ -21,6 +21,7 @@ interface PreviaLimpaUi {
   totalNaLista: number;
   limpas: Array<{ cnpj: string; razaoSocial: string; celular?: string | null }>;
   removidasPorRegra: RemocaoPorRegra[];
+  meiNaoChecado: number;
 }
 
 interface NaoAceitouUi {
@@ -318,6 +319,12 @@ export default function FormularioListas() {
               ))}
             </tbody>
           </table>
+          {previaLimpa.meiNaoChecado > 0 ? (
+            <p>
+              {previaLimpa.meiNaoChecado} empresa(s) da lista limpa sem MEI checado: a origem não
+              trouxe natureza jurídica nem SIMEI. Elas seguem na lista.
+            </p>
+          ) : null}
           {previaLimpa.limpas.length > 0 ? (
             <table>
               <thead>

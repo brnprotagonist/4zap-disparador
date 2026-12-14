@@ -83,6 +83,21 @@ describe('aplicarListaLimpa', () => {
     expect(resultado.limpas.map((item) => item.cnpj)).toEqual(['37335118000180']);
   });
 
+  it('mantém MEI não checado na lista e conta quantos são', () => {
+    const resultado = aplicarListaLimpa(
+      [
+        empresa('11222333000181', '+5511987654321', { ehMei: null }),
+        { cnpj: '37335118000180', razaoSocial: 'Sem MEI', celular: '+5511971564144' },
+        empresa('99888777000155', '', { ehMei: null }),
+        empresa('41222333000101', '+5511981110001'),
+      ],
+      CONTEXTO_VAZIO,
+    );
+    expect(resultado.removidasPorRegra.mei).toBe(0);
+    expect(resultado.limpas).toHaveLength(3);
+    expect(resultado.meiNaoChecado).toBe(2);
+  });
+
   it('remove telefone que aparece em vários CNPJs (os dois lados)', () => {
     const resultado = aplicarListaLimpa(
       [

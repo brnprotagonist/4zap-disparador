@@ -1,0 +1,228 @@
+{
+  "total": 5,
+  "limit": 5,
+  "nextCursor": null,
+  "records": [
+    {
+      "updatedAt": "2026-01-27T03:00:00.000Z",
+      "taxId": "41222333000101",
+      "incorporationDate": "2020-06-05",
+      "type": {
+        "code": "HEAD",
+        "label": "Matriz"
+      },
+      "tradeName": "Maria Silva Cabeleireira",
+      "status": {
+        "code": "ACTIVE",
+        "label": "Ativa"
+      },
+      "address": {
+        "city": "São Paulo",
+        "state": "SP",
+        "postalCode": "01452922",
+        "municipality": "3550308"
+      },
+      "phones": [
+        {
+          "number": "+5511981110001",
+          "type": {
+            "code": "MOBILE",
+            "label": "Celular"
+          }
+        }
+      ],
+      "primaryActivity": {
+        "code": "9602501",
+        "label": "Cabeleireiros, manicure e pedicure"
+      },
+      "company": {
+        "id": "41222333",
+        "legalName": "MARIA SILVA CABELEIREIRA",
+        "nature": {
+          "id": 2135,
+          "text": "Empresário (Individual)"
+        },
+        "size": {
+          "code": "MICRO",
+          "label": "Microempresa"
+        },
+        "simei": {
+          "optant": true,
+          "since": "2021-03-01"
+        }
+      }
+    },
+    {
+      "updatedAt": "2026-01-27T03:00:00.000Z",
+      "taxId": "41222333000282",
+      "incorporationDate": "2020-06-05",
+      "type": {
+        "code": "HEAD",
+        "label": "Matriz"
+      },
+      "tradeName": "Joao Souza Salao",
+      "status": {
+        "code": "ACTIVE",
+        "label": "Ativa"
+      },
+      "address": {
+        "city": "São Paulo",
+        "state": "SP",
+        "postalCode": "01452922",
+        "municipality": "3550308"
+      },
+      "phones": [
+        {
+          "number": "+5511981110002",
+          "type": {
+            "code": "MOBILE",
+            "label": "Celular"
+          }
+        }
+      ],
+      "primaryActivity": {
+        "code": "9602501",
+        "label": "Cabeleireiros, manicure e pedicure"
+      },
+      "company": {
+        "id": "41222333",
+        "legalName": "JOAO SOUZA SALAO",
+        "nature": {
+          "id": 2135,
+          "text": "Empresário (Individual)"
+        }
+      }
+    },
+    {
+      "updatedAt": "2026-01-27T03:00:00.000Z",
+      "taxId": "41222333000363",
+      "incorporationDate": "2020-06-05",
+      "type": {
+        "code": "HEAD",
+        "label": "Matriz"
+      },
+      "tradeName": "Ana Costa Beleza",
+      "status": {
+        "code": "ACTIVE",
+        "label": "Ativa"
+      },
+      "address": {
+        "city": "São Paulo",
+        "state": "SP",
+        "postalCode": "01452922",
+        "municipality": "3550308"
+      },
+      "phones": [
+        {
+          "number": "+5511981110003",
+          "type": {
+            "code": "MOBILE",
+            "label": "Celular"
+          }
+        }
+      ],
+      "primaryActivity": {
+        "code": "9602501",
+        "label": "Cabeleireiros, manicure e pedicure"
+      },
+      "company": {
+        "id": "41222333",
+        "legalName": "ANA COSTA BELEZA",
+        "nature": {
+          "id": 2135,
+          "text": "Empresário (Individual)"
+        },
+        "simei": {
+          "optant": false,
+          "since": null
+        }
+      }
+    },
+    {
+      "updatedAt": "2026-01-27T03:00:00.000Z",
+      "taxId": "41222333000444",
+      "incorporationDate": "2020-06-05",
+      "type": {
+        "code": "HEAD",
+        "label": "Matriz"
+      },
+      "tradeName": "Salao Exemplo Ltda",
+      "status": {
+        "code": "ACTIVE",
+        "label": "Ativa"
+      },
+      "address": {
+        "city": "São Paulo",
+        "state": "SP",
+        "postalCode": "01452922",
+        "municipality": "3550308"
+      },
+      "phones": [
+        {
+          "number": "+5511981110004",
+          "type": {
+            "code": "MOBILE",
+            "label": "Celular"
+          }
+        }
+      ],
+      "primaryActivity": {
+        "code": "9602501",
+        "label": "Cabeleireiros, manicure e pedicure"
+      },
+      "company": {
+        "id": "41222333",
+        "legalName": "SALAO EXEMPLO LTDA",
+        "nature": {
+          "id": 2062,
+          "text": "Sociedade Empresária Limitada"
+        },
+        "size": {
+          "code": "SMALL",
+          "label": "Empresa de Pequeno Porte"
+        }
+      }
+    },
+    {
+      "updatedAt": "2026-01-27T03:00:00.000Z",
+      "taxId": "41222333000525",
+      "incorporationDate": "2020-06-05",
+      "type": {
+        "code": "HEAD",
+        "label": "Matriz"
+      },
+      "tradeName": "Espaco Beleza Sem Sinal",
+      "status": {
+        "code": "ACTIVE",
+        "label": "Ativa"
+      },
+      "address": {
+        "city": "São Paulo",
+        "state": "SP",
+        "postalCode": "01452922",
+        "municipality": "3550308"
+      },
+      "phones": [
+        {
+          "number": "+5511981110005",
+          "type": {
+            "code": "MOBILE",
+            "label": "Celular"
+          }
+        }
+      ],
+      "primaryActivity": {
+        "code": "9602501",
+        "label": "Cabeleireiros, manicure e pedicure"
+      },
+      "company": {
+        "id": "41222333",
+        "legalName": "ESPACO BELEZA SEM SINAL",
+        "size": {
+          "code": "MICRO",
+          "label": "Microempresa"
+        }
+      }
+    }
+  ]
+}

@@ -18,7 +18,8 @@ export interface EmpresaParaListaLimpa {
   situacaoCodigo?: string;
   /** Situação em português, ex.: ativa. Vazio é tratado como ativa. */
   situacao?: string;
-  ehMei?: boolean;
+  /** true = MEI, false = não MEI; null ou ausente = MEI não checado (a origem não trouxe sinal). */
+  ehMei?: boolean | null;
 }
 
 export type RegraListaLimpa =
@@ -41,6 +42,8 @@ export const ROTULOS_REGRAS_LISTA_LIMPA: Readonly<Record<RegraListaLimpa, string
 export interface ResultadoListaLimpa {
   limpas: EmpresaParaListaLimpa[];
   removidasPorRegra: Record<RegraListaLimpa, number>;
+  /** Empresas da lista limpa cujo MEI não pôde ser checado; seguem na lista. */
+  meiNaoChecado: number;
 }
 
 export interface ContextoListaLimpa {
@@ -98,6 +101,7 @@ export function aplicarListaLimpa(
     naoAceitouContato: 0,
   };
   const limpas: EmpresaParaListaLimpa[] = [];
+  let meiNaoChecado = 0;
   for (const empresa of empresas) {
     const celular = celularValido(empresa);
     if (celular === undefined) {
@@ -114,7 +118,8 @@ export function aplicarListaLimpa(
       removidasPorRegra.naoAceitouContato += 1;
     } else {
       limpas.push(empresa);
+      if (typeof empresa.ehMei !== 'boolean') meiNaoChecado += 1;
     }
   }
-  return { limpas, removidasPorRegra };
+  return { limpas, removidasPorRegra, meiNaoChecado };
 }

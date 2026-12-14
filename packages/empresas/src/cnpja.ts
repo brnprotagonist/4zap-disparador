@@ -27,6 +27,7 @@
  */
 
 import { ErroCnpja, ErroCotaCnpjaEsgotada } from './erros.js';
+import { meiDoRegistroCnpja } from './mei.js';
 import { primeiroCelularE164 } from './telefone.js';
 
 export type FuncaoFetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -83,6 +84,8 @@ export interface EmpresaEncontrada {
   situacao: SituacaoEmpresa | 'desconhecida';
   /** Celular em E.164 do Brasil, quando houver telefone móvel. */
   celular?: string;
+  /** MEI pelo SIMEI ou pela natureza jurídica; null quando o CNPJá não traz sinal (ver mei.ts). */
+  ehMei: boolean | null;
 }
 
 export interface ResultadoBuscaEmpresas {
@@ -178,6 +181,7 @@ function empresaDeRegistro(registro: Record<string, unknown>): EmpresaEncontrada
     situacaoCodigo,
     situacao: SITUACAO_DO_CODIGO_CNPJA[situacaoCodigo] ?? 'desconhecida',
     ...(celular !== undefined ? { celular } : {}),
+    ehMei: meiDoRegistroCnpja(empresa),
   };
 }
 
