@@ -117,6 +117,17 @@ export class ErroEnvioLivreForaDoSandbox extends ErroCanalWhatsApp {
   }
 }
 
+/**
+ * O envio pode ter saído: o POST partiu, mas a resposta não chegou, veio
+ * 5xx, ou a prova do envio não foi guardada. Não se reenvia; o envio
+ * fica para conferir pelo webhook ou à mão.
+ */
+export class ErroEnvioIncerto extends ErroCanalWhatsApp {
+  constructor(mensagem: string, causa?: unknown) {
+    super(mensagem, causa === undefined ? undefined : { causa });
+  }
+}
+
 /** Assinatura de webhook inválida ou ausente. O evento não é processado. */
 export class ErroAssinaturaWebhookInvalida extends ErroCanalWhatsApp {
   constructor() {

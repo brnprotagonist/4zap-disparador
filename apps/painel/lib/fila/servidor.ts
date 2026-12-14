@@ -2,6 +2,8 @@ import 'server-only';
 
 import { configuracaoKapsoDeAmbiente, criarCanalKapso } from '@4zap/whatsapp';
 import { createAdminClient } from '@/lib/supabase/server-admin';
+import { criarDependenciasWebhook } from '@/lib/webhook/servidor';
+import { proximoInstanteNaJanela } from '../campanhas/ritmo';
 import { criarLojaIdempotenciaBanco } from './loja-banco';
 import { processarLote, type EnvioDaFila, type ResumoProcessamento } from './processar';
 
@@ -12,7 +14,7 @@ import { processarLote, type EnvioDaFila, type ResumoProcessamento } from './pro
  * pg_cron via POST /api/fila/processar, um lote por minuto.
  */
 
-// Daqui a 2 minutos o envio volta a estar vencido e pode ser reclamado.
+// Nova tentativa daqui a 2 minutos, ou na próxima abertura da janela.
 const MINUTOS_PARA_REAGENDAR = 2;
 
 interface LinhaClaim {
@@ -40,7 +42,14 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
   } catch {
     // Canal não configurado (ex.: sandbox sem IDs): nada sai, a fila
     // fica como está para a próxima chamada do cron.
-    return { reclamados: 0, enviadas: 0, falharam: 0, reagendadas: 0, ignoradas: 0 };
+    return {
+      reclamados: 0,
+      enviadas: 0,
+      falharam: 0,
+      reagendadas: 0,
+      incertos: 0,
+      ignoradas: 0,
+    };
   }
 
   const { data, error } = await supabase.rpc('claim_envios_vencidos', {
@@ -60,13 +69,20 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
     imagemUrlModelo: linha.imagem_url_modelo,
   }));
 
+  const contaDoEnvio = new Map(envios.map((envio) => [envio.id, envio.contaId]));
+
   async function atualizar(envioId: string, valores: Record<string, unknown>): Promise<void> {
+    const contaId = contaDoEnvio.get(envioId);
+    if (contaId === undefined) throw new Error(`Envio ${envioId} fora do lote reivindicado.`);
     const { error: erroAtualizacao } = await supabase
       .from('envios')
-      .update(valores)
+      .update({ ...valores, atualizado_em: new Date().toISOString() })
+      .eq('conta_id', contaId)
       .eq('id', envioId);
     if (erroAtualizacao) throw new Error(erroAtualizacao.message);
   }
+
+  const regrasDoWebhook = criarDependenciasWebhook(supabase);
 
   return processarLote(envios, {
     canal,
@@ -85,11 +101,22 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
       await atualizar(envioId, {
         status: 'na_fila',
         ultimo_erro: erro,
-        agendado_para: new Date(Date.now() + MINUTOS_PARA_REAGENDAR * 60_000).toISOString(),
+        agendado_para: proximoInstanteNaJanela(
+          new Date(Date.now() + MINUTOS_PARA_REAGENDAR * 60_000),
+        ).toISOString(),
       });
+    },
+    aoMarcarIncerto: async (envioId, erro) => {
+      await atualizar(envioId, { status: 'incerto', ultimo_erro: erro });
     },
     aoCancelar: async (envioId) => {
       await atualizar(envioId, { status: 'cancelada' });
     },
+    aoPausarCampanha: (contaId, campanhaId, codigoErro, aviso) =>
+      regrasDoWebhook.pausarCampanha(contaId, campanhaId, codigoErro, aviso),
+    aoAdicionarNaoAceitou: (contaId, telefoneE164, motivo) =>
+      regrasDoWebhook.adicionarNaoAceitou(contaId, telefoneE164, motivo),
+    aoRemoverNumeroDasListas: (contaId, telefoneE164) =>
+      regrasDoWebhook.removerNumeroDasListas(contaId, telefoneE164),
   });
 }

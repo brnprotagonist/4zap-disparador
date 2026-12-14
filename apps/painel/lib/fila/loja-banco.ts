@@ -1,7 +1,7 @@
 import 'server-only';
 
 import type { LojaIdempotencia, RegistroEnvio } from '@4zap/whatsapp';
-import { createAdminClient } from '@/lib/supabase/server-admin';
+import type { createAdminClient } from '@/lib/supabase/server-admin';
 import type { createSupabaseServerClient } from '@/lib/supabase/server';
 
 type ClienteAdmin = ReturnType<typeof createAdminClient>;
@@ -13,10 +13,10 @@ type ClienteBanco = ClienteAdmin | ClienteSupabase;
  * mensagem mora na própria linha da fila, e `id_mensagem_externo` prova
  * que o canal já aceitou o envio. Se o processo cair entre o envio e a
  * gravação do status, a próxima rodada encontra o registro aqui e não
- * chama a rede de novo (ver lib/fila/processar.ts).
+ * chama a rede de novo (ver lib/fila/processar.ts). Erro de banco na
+ * leitura lança: "não sei" nunca vale como "não enviado".
  */
-export function criarLojaIdempotenciaBanco(cliente?: ClienteBanco): LojaIdempotencia {
-  const supabase = cliente ?? createAdminClient();
+export function criarLojaIdempotenciaBanco(supabase: ClienteBanco): LojaIdempotencia {
   return {
     async obter(chaveIdempotencia: string): Promise<RegistroEnvio | undefined> {
       const { data, error } = await supabase
@@ -24,7 +24,8 @@ export function criarLojaIdempotenciaBanco(cliente?: ClienteBanco): LojaIdempote
         .select('id_mensagem_externo,telefone_e164')
         .eq('chave_idempotencia', chaveIdempotencia)
         .maybeSingle();
-      if (error || !data) return undefined;
+      if (error) throw new Error(`Não foi possível ler a prova do envio: ${error.message}`);
+      if (!data) return undefined;
       const linha = data as { id_mensagem_externo?: unknown; telefone_e164?: unknown };
       if (typeof linha.id_mensagem_externo !== 'string' || linha.id_mensagem_externo.length === 0) {
         return undefined;

@@ -1,19 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  ErroCanalWhatsApp,
   ErroDestinoBloqueadoNoSandbox,
+  ErroEnvioIncerto,
   ErroEnvioLivreForaDoSandbox,
   ErroLimiteDeEnvios,
   ErroLimiteMarketingPorPessoa,
   ErroNumeroSemWhatsApp,
   ErroParouDeReceberMarketing,
   configuracaoKapsoDeAmbiente,
+  criarCanalKapso,
+  type FuncaoFetch,
 } from '../src/index.js';
 import envioOk from './fixtures/envio-ok.json' with { type: 'json' };
 import erro131026 from './fixtures/erro-131026.json' with { type: 'json' };
 import erro131048 from './fixtures/erro-131048.json' with { type: 'json' };
 import erro131049 from './fixtures/erro-131049.json' with { type: 'json' };
 import erro131050 from './fixtures/erro-131050.json' with { type: 'json' };
-import { corpoDaChamada, criarCanal, criarFetchEspiao } from './helpers.js';
+import { CONFIG_BASE, corpoDaChamada, criarCanal, criarFetchEspiao } from './helpers.js';
 
 const BALAO = {
   nomeModelo: 'oferta_embalagens',
@@ -103,6 +107,48 @@ describe('trava de sandbox', () => {
         texto: 'oi',
       }),
     ).rejects.toBeInstanceOf(ErroEnvioLivreForaDoSandbox);
+    expect(chamadas).toHaveLength(0);
+  });
+
+  it('bloqueia imagem livre em produção antes da rede', async () => {
+    const { buscar, chamadas } = criarFetchEspiao(envioOk);
+    const canal = criarCanal('producao', buscar);
+
+    await expect(
+      canal.enviarImagemLivre({
+        chaveIdempotencia: 'imagem-prod',
+        destino: '5511999998888',
+        imagemUrl: 'https://exemplo.com/foto.jpg',
+      }),
+    ).rejects.toBeInstanceOf(ErroEnvioLivreForaDoSandbox);
+    expect(chamadas).toHaveLength(0);
+  });
+
+  it('bloqueia texto livre no sandbox para destino fora da lista de teste', async () => {
+    const { buscar, chamadas } = criarFetchEspiao(envioOk);
+    const canal = criarCanal('sandbox', buscar);
+
+    await expect(
+      canal.enviarTextoLivre({
+        chaveIdempotencia: 'texto-fora-da-lista',
+        destino: '5511777776666',
+        texto: 'oi',
+      }),
+    ).rejects.toBeInstanceOf(ErroDestinoBloqueadoNoSandbox);
+    expect(chamadas).toHaveLength(0);
+  });
+
+  it('bloqueia imagem livre no sandbox para destino fora da lista de teste', async () => {
+    const { buscar, chamadas } = criarFetchEspiao(envioOk);
+    const canal = criarCanal('sandbox', buscar);
+
+    await expect(
+      canal.enviarImagemLivre({
+        chaveIdempotencia: 'imagem-fora-da-lista',
+        destino: '5511777776666',
+        imagemUrl: 'https://exemplo.com/foto.jpg',
+      }),
+    ).rejects.toBeInstanceOf(ErroDestinoBloqueadoNoSandbox);
     expect(chamadas).toHaveLength(0);
   });
 
@@ -227,8 +273,91 @@ describe('configuracaoKapsoDeAmbiente', () => {
     expect(config.numerosTeste).toEqual(['5511999998888', '+55 11 97777-6666']);
   });
 
-  it('qualquer outro KAPSO_MODO é produção', () => {
-    expect(configuracaoKapsoDeAmbiente({}).modo).toBe('producao');
-    expect(configuracaoKapsoDeAmbiente({ KAPSO_MODO: 'live' }).modo).toBe('producao');
+  it('lê KAPSO_MODO=producao', () => {
+    expect(configuracaoKapsoDeAmbiente({ KAPSO_MODO: 'producao' }).modo).toBe('producao');
+  });
+
+  it.each([undefined, '', 'live', 'Sandbox', 'sandbox ', '"sandbox"', 'produção'])(
+    'KAPSO_MODO %o falha fechado com erro de configuração',
+    (valor) => {
+      const ambiente = valor === undefined ? {} : { KAPSO_MODO: valor };
+      expect(() => configuracaoKapsoDeAmbiente(ambiente)).toThrow(/KAPSO_MODO/);
+    },
+  );
+
+  it('o canal não sobe com um modo fora de sandbox/producao', () => {
+    const { buscar } = criarFetchEspiao(envioOk);
+    expect(() => criarCanalKapso({ ...CONFIG_BASE, modo: 'live' as 'producao', buscar })).toThrow(
+      /KAPSO_MODO/,
+    );
+  });
+});
+
+describe('falha ambígua depois do POST', () => {
+  const entrada = {
+    chaveIdempotencia: 'envio-ambiguo',
+    destino: '5511888887777',
+    balao: BALAO,
+  };
+
+  it('fetch que lança depois de a Kapso aceitar vira ErroEnvioIncerto', async () => {
+    const buscar = vi.fn<FuncaoFetch>(async () => {
+      throw new TypeError('fetch failed: socket hang up');
+    });
+    const canal = criarCanal('producao', buscar);
+
+    await expect(canal.enviarModelo(entrada)).rejects.toBeInstanceOf(ErroEnvioIncerto);
+    expect(buscar).toHaveBeenCalledOnce();
+  });
+
+  it('5xx vira ErroEnvioIncerto', async () => {
+    const { buscar } = criarFetchEspiao({ error: { message: 'Bad gateway', code: 1 } }, 502);
+    const canal = criarCanal('producao', buscar);
+
+    await expect(canal.enviarModelo(entrada)).rejects.toBeInstanceOf(ErroEnvioIncerto);
+  });
+
+  it('4xx sem corpo de erro da API vira ErroEnvioIncerto', async () => {
+    const buscar = vi.fn<FuncaoFetch>(async () => new Response('', { status: 408 }));
+    const canal = criarCanal('producao', buscar);
+
+    await expect(canal.enviarModelo(entrada)).rejects.toBeInstanceOf(ErroEnvioIncerto);
+  });
+
+  it('falha ao guardar a prova depois do aceite vira ErroEnvioIncerto', async () => {
+    const { buscar } = criarFetchEspiao(envioOk);
+    const canal = criarCanalKapso({
+      ...CONFIG_BASE,
+      modo: 'producao',
+      buscar,
+      lojaIdempotencia: {
+        obter: async () => undefined,
+        guardar: async () => {
+          throw new Error('banco fora do ar');
+        },
+      },
+    });
+
+    await expect(canal.enviarModelo(entrada)).rejects.toBeInstanceOf(ErroEnvioIncerto);
+  });
+
+  it('rejeição explícita 4xx da API não é incerta', async () => {
+    const { buscar } = criarFetchEspiao(
+      { error: { message: 'Invalid parameter', code: 100 } },
+      400,
+    );
+    const canal = criarCanal('producao', buscar);
+
+    const falha = await canal.enviarModelo(entrada).catch((erro: unknown) => erro);
+    expect(falha).toBeInstanceOf(ErroCanalWhatsApp);
+    expect(falha).not.toBeInstanceOf(ErroEnvioIncerto);
+  });
+
+  it('o envio tem tempo limite', async () => {
+    const { buscar, chamadas } = criarFetchEspiao(envioOk);
+    const canal = criarCanal('producao', buscar);
+
+    await canal.enviarModelo(entrada);
+    expect(chamadas[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
   });
 });

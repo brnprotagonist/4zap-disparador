@@ -2,18 +2,19 @@
  * Processamento de um lote da fila de envio.
  *
  * Quem reivindica as linhas é o banco (`claim_envios_vencidos`, com
- * SKIP LOCKED) — aqui entram só as já reivindicadas (`enviando`). A
- * idempotência é do canal: a chave de cada envio vai para a loja do
- * banco, então uma nova tentativa depois de uma queda do processo
- * devolve o resultado guardado em vez de enviar de novo. Uma linha em
- * `enviando` nunca é reenviada sem essa prova.
+ * SKIP LOCKED) — aqui entram só as já reivindicadas (`enviando`).
  *
- * entregue/lida/respondida chegam pelo webhook depois (tarefa #9);
- * aqui só saem `enviada`, `falhou` (após o teto de tentativas) ou volta
- * para `na_fila` para a próxima rodada.
+ * Uma mensagem nunca sai duas vezes: a Meta não deduplica pela chave
+ * de idempotência, então só volta para `na_fila` o envio que a API
+ * rejeitou de forma explícita (nada saiu). Falha ambígua depois do POST
+ * vira `incerto`, para conferir pelo webhook ou à mão, sem nova
+ * tentativa. Os erros 131026/131048/131049/131050 devolvidos no próprio
+ * POST seguem as mesmas regras do webhook e também não voltam à fila.
+ *
+ * entregue/lida/respondida chegam pelo webhook depois (tarefa #9).
  */
 
-import type { CanalWhatsApp } from '@4zap/whatsapp';
+import { ErroCanalWhatsApp, ErroEnvioIncerto, type CanalWhatsApp } from '@4zap/whatsapp';
 import { IDIOMA_MODELO } from '../modelos/validacao';
 
 export const MAX_TENTATIVAS_FILA = 3;
@@ -38,8 +39,21 @@ export interface DependenciasProcessamento {
   aoMarcarFalha(envioId: string, erro: string): Promise<void>;
   /** Volta o envio para a fila (status na_fila) com o erro registrado. */
   aoReagendar(envioId: string, erro: string): Promise<void>;
+  /** O envio pode ter saído: status incerto, sem nova tentativa. */
+  aoMarcarIncerto(envioId: string, erro: string): Promise<void>;
   /** Marca como cancelada quando a campanha já não está ativa. */
   aoCancelar(envioId: string): Promise<void>;
+  /** 131048/131049: a Campanha pausa com o aviso. */
+  aoPausarCampanha(
+    contaId: string,
+    campanhaId: string,
+    codigoErro: number,
+    aviso: string,
+  ): Promise<void>;
+  /** 131050: o telefone entra em "não aceitou contato". */
+  aoAdicionarNaoAceitou(contaId: string, telefoneE164: string, motivo: string): Promise<void>;
+  /** 131026: o número sai das listas. */
+  aoRemoverNumeroDasListas(contaId: string, telefoneE164: string): Promise<void>;
 }
 
 export interface ResumoProcessamento {
@@ -47,7 +61,27 @@ export interface ResumoProcessamento {
   enviadas: number;
   falharam: number;
   reagendadas: number;
+  incertos: number;
   ignoradas: number;
+}
+
+async function aplicarRegraDoCodigo(
+  deps: DependenciasProcessamento,
+  envio: EnvioDaFila,
+  codigo: number,
+  significado: string,
+): Promise<void> {
+  if (codigo === 131048 || codigo === 131049) {
+    await deps.aoPausarCampanha(envio.contaId, envio.campanhaId, codigo, significado);
+  } else if (codigo === 131050) {
+    await deps.aoAdicionarNaoAceitou(
+      envio.contaId,
+      envio.telefoneE164,
+      'Erro 131050: a pessoa parou de receber marketing desta empresa.',
+    );
+  } else if (codigo === 131026) {
+    await deps.aoRemoverNumeroDasListas(envio.contaId, envio.telefoneE164);
+  }
 }
 
 export async function processarLote(
@@ -59,6 +93,7 @@ export async function processarLote(
     enviadas: 0,
     falharam: 0,
     reagendadas: 0,
+    incertos: 0,
     ignoradas: 0,
   };
 
@@ -87,6 +122,18 @@ export async function processarLote(
       });
     } catch (causa) {
       const erro = causa instanceof Error ? causa.message : 'Falha ao enviar a mensagem.';
+      if (causa instanceof ErroEnvioIncerto) {
+        await deps.aoMarcarIncerto(envio.id, erro);
+        resumo.incertos += 1;
+        continue;
+      }
+      const mapeado = causa instanceof ErroCanalWhatsApp ? causa.infoMapeada : undefined;
+      if (mapeado !== undefined) {
+        await deps.aoMarcarFalha(envio.id, `Erro ${mapeado.codigo}: ${erro}`);
+        await aplicarRegraDoCodigo(deps, envio, mapeado.codigo, mapeado.significado);
+        resumo.falharam += 1;
+        continue;
+      }
       if (envio.tentativas >= MAX_TENTATIVAS_FILA) {
         await deps.aoMarcarFalha(envio.id, erro);
         resumo.falharam += 1;
@@ -97,10 +144,6 @@ export async function processarLote(
       continue;
     }
 
-    // Se o processo cair depois do envio e antes desta gravação, a
-    // próxima rodada encontra a chave na loja do canal e não envia de
-    // novo: só marca a linha como enviada. Um erro aqui propaga de
-    // propósito — é a queda simulada que o teste exercita.
     await deps.aoMarcarEnviada(envio.id, resultado.idMensagem);
     resumo.enviadas += 1;
   }

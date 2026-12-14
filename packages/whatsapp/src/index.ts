@@ -25,6 +25,7 @@ export {
   ErroAssinaturaWebhookInvalida,
   ErroCanalWhatsApp,
   ErroDestinoBloqueadoNoSandbox,
+  ErroEnvioIncerto,
   ErroEnvioLivreForaDoSandbox,
   ErroLimiteDeEnvios,
   ErroLimiteMarketingPorPessoa,
@@ -43,6 +44,7 @@ export {
   CanalKapso,
   configuracaoKapsoDeAmbiente,
   criarCanalKapso,
+  lerModoCanal,
   type ConfiguracaoKapso,
   type FuncaoFetch,
 } from './kapso.js';

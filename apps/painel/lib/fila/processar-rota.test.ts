@@ -7,6 +7,7 @@ const resumoOk: ResumoProcessamento = {
   enviadas: 2,
   falharam: 0,
   reagendadas: 0,
+  incertos: 0,
   ignoradas: 0,
 };
 

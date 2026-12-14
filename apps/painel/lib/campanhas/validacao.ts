@@ -126,3 +126,15 @@ export function baloesSemModeloAprovado(
 ): number[] {
   return pedidos.filter((balao) => !aprovados.includes(balao));
 }
+
+/**
+ * Primeiro contato só por modelo aprovado. No Modo sandbox a criação é
+ * simulada (status `pendente`, `simulado` verdadeiro) e também vale.
+ */
+export function modeloPodeDisparar(
+  modelo: { status: string; simulado: boolean },
+  modo: 'sandbox' | 'producao',
+): boolean {
+  if (modelo.status === 'aprovado') return true;
+  return modo === 'sandbox' && modelo.simulado;
+}

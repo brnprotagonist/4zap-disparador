@@ -11,12 +11,10 @@
 import type {
   BalaoModelo,
   CanalWhatsApp,
-  CategoriaModelo,
   InfoModelo,
   InfoNumero,
   ModoCanal,
   NovoModelo,
-  Qualidade,
   ResultadoEnvio,
   StatusModelo,
   UsoPeriodo,
@@ -24,11 +22,25 @@ import type {
 import {
   ErroCanalWhatsApp,
   ErroDestinoBloqueadoNoSandbox,
+  ErroEnvioIncerto,
   ErroEnvioLivreForaDoSandbox,
   criarErroDoCodigo,
   mapearCodigoErro,
 } from './erros.js';
 import { LojaIdempotenciaMemoria, type LojaIdempotencia } from './idempotencia.js';
+import {
+  CATEGORIA_DA_KAPSO,
+  LIMITE_24H_POR_TIER,
+  contarVariaveisPosicionais,
+  ehRegistro,
+  extrairErro,
+  extrairIdMensagem,
+  mapearCategoria,
+  mapearQualidade,
+  mapearStatusModelo,
+  numeroDe,
+  textoDe,
+} from './kapso-conversao.js';
 
 export type FuncaoFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -38,7 +50,7 @@ export interface ConfiguracaoKapso {
   idNumeroTelefone: string;
   /** ID da conta WhatsApp Business (WABA / business_account_id da Meta). */
   idContaWhatsApp: string;
-  /** Modo lido de KAPSO_MODO: 'sandbox' trava destinos; o resto é produção. */
+  /** Modo lido de KAPSO_MODO: 'sandbox' trava destinos; 'producao' envia de verdade. */
   modo: ModoCanal;
   /** Números de WHATSAPP_NUMEROS_TESTE (com ou sem formatação). */
   numerosTeste?: string[];
@@ -46,10 +58,24 @@ export interface ConfiguracaoKapso {
   buscar?: FuncaoFetch;
   baseMeta?: string;
   basePlataforma?: string;
+  /** Tempo máximo de cada chamada à Kapso, em milissegundos. */
+  tempoLimiteMs?: number;
 }
 
 const BASE_META_PADRAO = 'https://api.kapso.ai/meta/whatsapp/v24.0';
 const BASE_PLATAFORMA_PADRAO = 'https://api.kapso.ai/platform/v1';
+const TEMPO_LIMITE_PADRAO_MS = 15_000;
+
+/**
+ * Só `sandbox` e `producao` exatos valem. Ausente ou com qualquer outro
+ * valor, o canal não sobe: um deploy sem a variável nunca vira produção.
+ */
+export function lerModoCanal(valor: string | undefined): ModoCanal {
+  if (valor === 'sandbox' || valor === 'producao') return valor;
+  throw new ErroCanalWhatsApp(
+    'KAPSO_MODO precisa ser exatamente "sandbox" ou "producao". Sem isso o canal não envia nada.',
+  );
+}
 
 /** Lê a configuração das variáveis de ambiente usadas pelo painel. */
 export function configuracaoKapsoDeAmbiente(
@@ -63,7 +89,7 @@ export function configuracaoKapsoDeAmbiente(
     chaveApi: ambiente.KAPSO_API_KEY ?? '',
     idNumeroTelefone: ambiente.KAPSO_PHONE_NUMBER_ID ?? '',
     idContaWhatsApp: ambiente.KAPSO_WABA_ID ?? '',
-    modo: ambiente.KAPSO_MODO === 'sandbox' ? 'sandbox' : 'producao',
+    modo: lerModoCanal(ambiente.KAPSO_MODO),
     numerosTeste,
   };
 }
@@ -73,96 +99,6 @@ function normalizarNumero(numero: string): string {
   return numero.replace(/\D/g, '');
 }
 
-function ehRegistro(valor: unknown): valor is Record<string, unknown> {
-  return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
-}
-
-function textoDe(valor: unknown): string | undefined {
-  return typeof valor === 'string' && valor.length > 0 ? valor : undefined;
-}
-
-function numeroDe(valor: unknown): number | undefined {
-  return typeof valor === 'number' && Number.isFinite(valor) ? valor : undefined;
-}
-
-/** Extrai código e mensagem de um corpo de erro da Kapso/Meta. */
-function extrairErro(corpo: unknown): { codigo?: number; mensagem?: string } {
-  if (!ehRegistro(corpo)) return {};
-  const erro = corpo.error;
-  if (ehRegistro(erro)) {
-    const codigo = numeroDe(erro.code);
-    const mensagem = textoDe(erro.message);
-    return {
-      ...(codigo !== undefined ? { codigo } : {}),
-      ...(mensagem !== undefined ? { mensagem } : {}),
-    };
-  }
-  const codigoTexto = textoDe(corpo.code);
-  const codigoNumerico =
-    numeroDe(corpo.code) ?? (codigoTexto !== undefined ? Number(codigoTexto) : undefined);
-  const mensagem = textoDe(erro);
-  return {
-    ...(codigoNumerico !== undefined && Number.isFinite(codigoNumerico)
-      ? { codigo: codigoNumerico }
-      : {}),
-    ...(mensagem !== undefined ? { mensagem } : {}),
-  };
-}
-
-function mapearQualidade(bruto: unknown): Qualidade {
-  switch (bruto) {
-    case 'GREEN':
-      return 'verde';
-    case 'YELLOW':
-      return 'amarela';
-    case 'RED':
-      return 'vermelha';
-    default:
-      return 'desconhecida';
-  }
-}
-
-function mapearStatusModelo(bruto: unknown): StatusModelo {
-  switch (bruto) {
-    case 'APPROVED':
-      return 'aprovado';
-    case 'PENDING':
-      return 'pendente';
-    case 'REJECTED':
-      return 'reprovado';
-    default:
-      return 'desconhecido';
-  }
-}
-
-function mapearCategoria(bruto: unknown): CategoriaModelo {
-  switch (bruto) {
-    case 'MARKETING':
-      return 'marketing';
-    case 'UTILITY':
-      return 'utilidade';
-    case 'AUTHENTICATION':
-      return 'autenticacao';
-    default:
-      return 'desconhecida';
-  }
-}
-
-const CATEGORIA_DA_KAPSO: Record<Exclude<CategoriaModelo, 'desconhecida'>, string> = {
-  marketing: 'MARKETING',
-  utilidade: 'UTILITY',
-  autenticacao: 'AUTHENTICATION',
-};
-
-const LIMITE_24H_POR_TIER: Readonly<Record<string, number | null>> = {
-  TIER_50: 50,
-  TIER_250: 250,
-  TIER_1K: 1000,
-  TIER_10K: 10000,
-  TIER_100K: 100000,
-  TIER_UNLIMITED: null,
-};
-
 export class CanalKapso implements CanalWhatsApp {
   readonly #config: ConfiguracaoKapso;
   readonly #loja: LojaIdempotencia;
@@ -170,6 +106,7 @@ export class CanalKapso implements CanalWhatsApp {
   readonly #baseMeta: string;
   readonly #basePlataforma: string;
   readonly #numerosTeste: ReadonlySet<string>;
+  readonly #tempoLimiteMs: number;
   readonly #emAndamento = new Map<string, Promise<ResultadoEnvio>>();
 
   constructor(config: ConfiguracaoKapso) {
@@ -182,7 +119,9 @@ export class CanalKapso implements CanalWhatsApp {
     if (config.idContaWhatsApp.trim().length === 0) {
       throw new ErroCanalWhatsApp('Configuração Kapso sem o ID da conta WhatsApp (WABA).');
     }
+    lerModoCanal(config.modo);
     this.#config = config;
+    this.#tempoLimiteMs = config.tempoLimiteMs ?? TEMPO_LIMITE_PADRAO_MS;
     this.#loja = config.lojaIdempotencia ?? new LojaIdempotenciaMemoria();
     this.#buscar = config.buscar ?? ((url, init) => fetch(url, init));
     this.#baseMeta = (config.baseMeta ?? BASE_META_PADRAO).replace(/\/+$/, '');
@@ -400,6 +339,13 @@ export class CanalKapso implements CanalWhatsApp {
     return promessa;
   }
 
+  /**
+   * Depois que o POST sai, só uma rejeição explícita da API (HTTP 4xx com
+   * corpo de erro) prova que nada foi enviado. Rede, tempo esgotado, 5xx,
+   * resposta sem ID ou falha ao guardar a prova viram `ErroEnvioIncerto`:
+   * a Meta não deduplica por `biz_opaque_callback_data`, então uma nova
+   * tentativa poderia mandar a mesma mensagem duas vezes.
+   */
   async #enviarDeVerdade(
     chaveIdempotencia: string,
     destino: string,
@@ -411,20 +357,30 @@ export class CanalKapso implements CanalWhatsApp {
         method: 'POST',
         body: { ...corpo, biz_opaque_callback_data: chaveIdempotencia },
       },
+      true,
     );
     const idMensagem = extrairIdMensagem(resposta);
     if (idMensagem === undefined) {
-      throw new ErroCanalWhatsApp('A Kapso não devolveu o ID da mensagem enviada.');
+      throw new ErroEnvioIncerto('A Kapso aceitou o envio mas não devolveu o ID da mensagem.');
     }
-    await this.#loja.guardar({ chaveIdempotencia, idMensagem, destino });
+    try {
+      await this.#loja.guardar({ chaveIdempotencia, idMensagem, destino });
+    } catch (causa) {
+      throw new ErroEnvioIncerto(
+        `A mensagem ${idMensagem} saiu, mas a prova do envio não foi guardada.`,
+        causa,
+      );
+    }
     return { idMensagem, destino, chaveIdempotencia };
   }
 
   async #pedirJson(
     url: string,
     opcoes: { method: 'GET' | 'POST'; body?: Record<string, unknown> },
+    ehEnvio = false,
   ): Promise<unknown> {
     let resposta: Response;
+    let texto: string;
     try {
       resposta = await this.#buscar(url, {
         method: opcoes.method,
@@ -432,12 +388,16 @@ export class CanalKapso implements CanalWhatsApp {
           'X-API-Key': this.#config.chaveApi,
           'Content-Type': 'application/json',
         },
+        signal: AbortSignal.timeout(this.#tempoLimiteMs),
         ...(opcoes.body !== undefined ? { body: JSON.stringify(opcoes.body) } : {}),
       });
+      texto = await resposta.text();
     } catch (causa) {
+      if (ehEnvio) {
+        throw new ErroEnvioIncerto('Falha de rede ou tempo esgotado depois de enviar.', causa);
+      }
       throw new ErroCanalWhatsApp('Falha de rede ao falar com a Kapso.', { causa });
     }
-    const texto = await resposta.text();
     let corpo: unknown;
     try {
       corpo = texto.length > 0 ? (JSON.parse(texto) as unknown) : undefined;
@@ -446,6 +406,15 @@ export class CanalKapso implements CanalWhatsApp {
     }
     if (!resposta.ok) {
       const { codigo, mensagem } = extrairErro(corpo);
+      const rejeicaoExplicita =
+        resposta.status >= 400 &&
+        resposta.status < 500 &&
+        (codigo !== undefined || mensagem !== undefined);
+      if (ehEnvio && !rejeicaoExplicita) {
+        throw new ErroEnvioIncerto(
+          `A Kapso respondeu HTTP ${resposta.status} sem rejeitar o envio de forma explícita.`,
+        );
+      }
       const info = codigo !== undefined ? mapearCodigoErro(codigo) : undefined;
       throw criarErroDoCodigo(
         codigo,
@@ -470,19 +439,4 @@ function validarChaveIdempotencia(chave: string): void {
       'Chave de idempotência maior que 512 caracteres (limite do provedor).',
     );
   }
-}
-
-function contarVariaveisPosicionais(corpo: string): number {
-  let maior = 0;
-  for (const correspondencia of corpo.matchAll(/\{\{\s*(\d+)\s*\}\}/g)) {
-    const n = Number(correspondencia[1]);
-    if (Number.isFinite(n) && n > maior) maior = n;
-  }
-  return maior;
-}
-
-function extrairIdMensagem(corpo: unknown): string | undefined {
-  if (!ehRegistro(corpo) || !Array.isArray(corpo.messages)) return undefined;
-  const primeira = corpo.messages[0];
-  return ehRegistro(primeira) ? textoDe(primeira.id) : undefined;
 }

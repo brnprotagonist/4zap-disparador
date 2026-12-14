@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CanalKapso, LojaIdempotenciaMemoria } from '@4zap/whatsapp';
+import { CanalKapso, LojaIdempotenciaMemoria, type FuncaoFetch } from '@4zap/whatsapp';
 import type { RegistroEnvio } from '@4zap/whatsapp';
 import {
   processarLote,
@@ -9,6 +9,12 @@ import {
 } from './processar';
 
 const NUMERO_TESTE = '+5511999990000';
+
+const RESPOSTA_OK = {
+  messaging_product: 'whatsapp',
+  messages: [{ id: 'wamid.TESTE1', messaging_product: 'whatsapp' }],
+  contacts: [{ wa_id: '5511999990000' }],
+};
 
 function envio(parcial: Partial<EnvioDaFila> = {}): EnvioDaFila {
   return {
@@ -25,23 +31,27 @@ function envio(parcial: Partial<EnvioDaFila> = {}): EnvioDaFila {
   };
 }
 
+function respostaJson(corpo: unknown, status = 200): Response {
+  return new Response(JSON.stringify(corpo), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
 interface CanalDeTeste {
   canal: CanalKapso;
   chamadasFetch: Array<{ url: string; init?: RequestInit | undefined }>;
 }
 
-function criarCanal(loja: LojaIdempotenciaMemoria): CanalDeTeste {
+/** Canal sandbox cujo fetch registra cada POST (a Kapso "recebeu") e responde com `responder`. */
+function criarCanal(
+  loja: LojaIdempotenciaMemoria,
+  responder: () => Promise<Response> = async () => respostaJson(RESPOSTA_OK),
+): CanalDeTeste {
   const chamadasFetch: CanalDeTeste['chamadasFetch'] = [];
-  const buscar = vi.fn(async (url: string, init?: RequestInit) => {
+  const buscar = vi.fn<FuncaoFetch>(async (url, init) => {
     chamadasFetch.push({ url, init });
-    return new Response(
-      JSON.stringify({
-        messaging_product: 'whatsapp',
-        messages: [{ id: 'wamid.TESTE1', messaging_product: 'whatsapp' }],
-        contacts: [{ wa_id: '5511999990000' }],
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } },
-    );
+    return responder();
   });
   const canal = new CanalKapso({
     chaveApi: 'chave-de-teste',
@@ -50,7 +60,7 @@ function criarCanal(loja: LojaIdempotenciaMemoria): CanalDeTeste {
     modo: 'sandbox',
     numerosTeste: ['5511999990000'],
     lojaIdempotencia: loja,
-    buscar: buscar as never,
+    buscar,
   });
   return { canal, chamadasFetch };
 }
@@ -58,21 +68,47 @@ function criarCanal(loja: LojaIdempotenciaMemoria): CanalDeTeste {
 function dependencias(canal: CanalKapso): DependenciasProcessamento {
   return {
     canal,
-    aoMarcarEnviada: vi.fn(async (id: string, idMensagem: string) => {
-      void id;
-      void idMensagem;
-    }),
-    aoMarcarFalha: vi.fn(async (id: string, erro: string) => {
-      void id;
-      void erro;
-    }),
-    aoReagendar: vi.fn(async (id: string, erro: string) => {
-      void id;
-      void erro;
-    }),
-    aoCancelar: vi.fn(async (id: string) => {
-      void id;
-    }),
+    aoMarcarEnviada: vi.fn(async () => {}),
+    aoMarcarFalha: vi.fn(async () => {}),
+    aoReagendar: vi.fn(async () => {}),
+    aoMarcarIncerto: vi.fn(async () => {}),
+    aoCancelar: vi.fn(async () => {}),
+    aoPausarCampanha: vi.fn(async () => {}),
+    aoAdicionarNaoAceitou: vi.fn(async () => {}),
+    aoRemoverNumeroDasListas: vi.fn(async () => {}),
+  };
+}
+
+/**
+ * Fila em memória com a semântica do claim real: só `na_fila` é
+ * reivindicada, vira `enviando` e ganha uma tentativa.
+ */
+function filaEmMemoria(inicial: EnvioDaFila) {
+  const linha = { envio: { ...inicial, tentativas: 0 }, status: 'na_fila' };
+  return {
+    linha,
+    reivindicar(): EnvioDaFila[] {
+      if (linha.status !== 'na_fila') return [];
+      linha.status = 'enviando';
+      linha.envio = { ...linha.envio, tentativas: linha.envio.tentativas + 1 };
+      return [linha.envio];
+    },
+    dependencias(canal: CanalKapso): DependenciasProcessamento {
+      const deps = dependencias(canal);
+      deps.aoMarcarEnviada = vi.fn(async () => {
+        linha.status = 'enviada';
+      });
+      deps.aoMarcarFalha = vi.fn(async () => {
+        linha.status = 'falhou';
+      });
+      deps.aoReagendar = vi.fn(async () => {
+        linha.status = 'na_fila';
+      });
+      deps.aoMarcarIncerto = vi.fn(async () => {
+        linha.status = 'incerto';
+      });
+      return deps;
+    },
   };
 }
 
@@ -87,38 +123,122 @@ describe('processarLote', () => {
     expect(resumo.enviadas).toBe(1);
     expect(chamadasFetch).toHaveLength(1);
     expect(deps.aoMarcarEnviada).toHaveBeenCalledWith('envio-1', 'wamid.TESTE1');
-    // A chave de idempotência guardada prova o envio na próxima rodada.
     const registro: RegistroEnvio | undefined = await loja.obter('campanha-1:empresa-1');
     expect(registro?.idMensagem).toBe('wamid.TESTE1');
   });
 
-  it('nunca envia duas vezes: queda depois do envio, nova rodada com a mesma chave', async () => {
-    const loja = new LojaIdempotenciaMemoria();
-    const { canal, chamadasFetch } = criarCanal(loja);
-
-    // Rodada 1: a Kapso aceita, mas o processo "cai" antes de gravar o
-    // status (erro propagado pela dependência de gravação).
-    const primeira = dependencias(canal);
-    primeira.aoMarcarEnviada = vi.fn(async () => {
-      throw new Error('processo caiu depois do envio');
+  it('fetch que lança depois do aceite: linha fica incerto e não há 2º POST', async () => {
+    const { canal, chamadasFetch } = criarCanal(new LojaIdempotenciaMemoria(), async () => {
+      throw new TypeError('fetch failed: connection reset');
     });
-    await expect(processarLote([envio()], primeira)).rejects.toThrow('caiu');
-    expect(chamadasFetch).toHaveLength(1);
+    const fila = filaEmMemoria(envio());
+    const deps = fila.dependencias(canal);
 
-    // Rodada 2: a linha volta como `enviando` e é processada de novo.
-    // A loja de idempotência tem a chave: o canal devolve o resultado
-    // guardado SEM chamar a rede outra vez.
-    const segunda = dependencias(canal);
-    const resumo = await processarLote([envio({ tentativas: 2 })], segunda);
+    for (let rodada = 0; rodada < MAX_TENTATIVAS_FILA + 1; rodada += 1) {
+      await processarLote(fila.reivindicar(), deps);
+    }
 
-    expect(resumo.enviadas).toBe(1);
     expect(chamadasFetch).toHaveLength(1);
-    expect(segunda.aoMarcarEnviada).toHaveBeenCalledWith('envio-1', 'wamid.TESTE1');
+    expect(fila.linha.status).toBe('incerto');
+    expect(deps.aoReagendar).not.toHaveBeenCalled();
+  });
+
+  it('5xx depois do POST também fica incerto, sem nova tentativa', async () => {
+    const { canal, chamadasFetch } = criarCanal(new LojaIdempotenciaMemoria(), async () =>
+      respostaJson({ error: { message: 'upstream', code: 2 } }, 503),
+    );
+    const fila = filaEmMemoria(envio());
+    const deps = fila.dependencias(canal);
+
+    await processarLote(fila.reivindicar(), deps);
+    await processarLote(fila.reivindicar(), deps);
+
+    expect(chamadasFetch).toHaveLength(1);
+    expect(fila.linha.status).toBe('incerto');
+  });
+
+  it(`rejeição explícita da API volta para a fila até o teto de ${MAX_TENTATIVAS_FILA}`, async () => {
+    const { canal, chamadasFetch } = criarCanal(new LojaIdempotenciaMemoria(), async () =>
+      respostaJson({ error: { message: 'Invalid parameter', code: 100 } }, 400),
+    );
+    const fila = filaEmMemoria(envio());
+    const deps = fila.dependencias(canal);
+
+    for (let rodada = 0; rodada < MAX_TENTATIVAS_FILA + 1; rodada += 1) {
+      await processarLote(fila.reivindicar(), deps);
+    }
+
+    expect(chamadasFetch).toHaveLength(MAX_TENTATIVAS_FILA);
+    expect(deps.aoReagendar).toHaveBeenCalledTimes(MAX_TENTATIVAS_FILA - 1);
+    expect(fila.linha.status).toBe('falhou');
+  });
+
+  it('trava do sandbox (nada saiu) volta para a fila até o teto', async () => {
+    const { canal, chamadasFetch } = criarCanal(new LojaIdempotenciaMemoria());
+    const deps = dependencias(canal);
+
+    const primeira = await processarLote([envio({ telefoneE164: '+5511888880000' })], deps);
+    expect(primeira.reagendadas).toBe(1);
+
+    const ultima = await processarLote(
+      [envio({ telefoneE164: '+5511888880000', tentativas: MAX_TENTATIVAS_FILA })],
+      deps,
+    );
+    expect(ultima.falharam).toBe(1);
+    expect(chamadasFetch).toHaveLength(0);
+  });
+
+  it.each([131048, 131049])('erro %i no POST pausa a campanha e não reagenda', async (codigo) => {
+    const { canal } = criarCanal(new LojaIdempotenciaMemoria(), async () =>
+      respostaJson({ error: { message: 'limite', code: codigo } }, 400),
+    );
+    const deps = dependencias(canal);
+
+    const resumo = await processarLote([envio()], deps);
+
+    expect(deps.aoPausarCampanha).toHaveBeenCalledWith(
+      'conta-1',
+      'campanha-1',
+      codigo,
+      expect.stringMatching(/Pausar a campanha/),
+    );
+    expect(deps.aoMarcarFalha).toHaveBeenCalledOnce();
+    expect(deps.aoReagendar).not.toHaveBeenCalled();
+    expect(resumo.falharam).toBe(1);
+  });
+
+  it('erro 131050 no POST põe o telefone em "não aceitou contato" e não reagenda', async () => {
+    const { canal } = criarCanal(new LojaIdempotenciaMemoria(), async () =>
+      respostaJson({ error: { message: 'opt-out', code: 131050 } }, 400),
+    );
+    const deps = dependencias(canal);
+
+    await processarLote([envio()], deps);
+
+    expect(deps.aoAdicionarNaoAceitou).toHaveBeenCalledWith(
+      'conta-1',
+      NUMERO_TESTE,
+      expect.stringContaining('131050'),
+    );
+    expect(deps.aoPausarCampanha).not.toHaveBeenCalled();
+    expect(deps.aoReagendar).not.toHaveBeenCalled();
+  });
+
+  it('erro 131026 no POST tira o número das listas e não reagenda', async () => {
+    const { canal } = criarCanal(new LojaIdempotenciaMemoria(), async () =>
+      respostaJson({ error: { message: 'undeliverable', code: 131026 } }, 400),
+    );
+    const deps = dependencias(canal);
+
+    await processarLote([envio()], deps);
+
+    expect(deps.aoRemoverNumeroDasListas).toHaveBeenCalledWith('conta-1', NUMERO_TESTE);
+    expect(deps.aoReagendar).not.toHaveBeenCalled();
+    expect(deps.aoMarcarFalha).toHaveBeenCalledOnce();
   });
 
   it('mensagem de campanha pausada ou cancelada não sai', async () => {
-    const loja = new LojaIdempotenciaMemoria();
-    const { canal, chamadasFetch } = criarCanal(loja);
+    const { canal, chamadasFetch } = criarCanal(new LojaIdempotenciaMemoria());
     const deps = dependencias(canal);
 
     const resumo = await processarLote(
@@ -129,23 +249,5 @@ describe('processarLote', () => {
     expect(resumo.ignoradas).toBe(2);
     expect(chamadasFetch).toHaveLength(0);
     expect(deps.aoCancelar).toHaveBeenCalledTimes(2);
-  });
-
-  it(`falha de envio volta para a fila até o teto de ${MAX_TENTATIVAS_FILA} tentativas`, async () => {
-    const loja = new LojaIdempotenciaMemoria();
-    const { canal } = criarCanal(loja);
-    const deps = dependencias(canal);
-    const foraDaLista = envio({ telefoneE164: '+5511888880000' });
-
-    const primeira = await processarLote([foraDaLista], deps);
-    expect(primeira.reagendadas).toBe(1);
-    expect(deps.aoReagendar).toHaveBeenCalledOnce();
-
-    const ultima = await processarLote(
-      [envio({ telefoneE164: '+5511888880000', tentativas: MAX_TENTATIVAS_FILA })],
-      deps,
-    );
-    expect(ultima.falharam).toBe(1);
-    expect(deps.aoMarcarFalha).toHaveBeenCalledOnce();
   });
 });
