@@ -2,6 +2,10 @@ import 'server-only';
 
 import { configuracaoKapsoDeAmbiente, criarCanalKapso } from '@4zap/whatsapp';
 import { createAdminClient } from '@/lib/supabase/server-admin';
+import {
+  aplicarProtecoesQualidadeNoBanco,
+  obterTelefonesDistintos24h,
+} from '@/lib/protecoes/servidor';
 import { criarLojaIdempotenciaBanco } from './loja-banco';
 import { processarLote, type EnvioDaFila, type ResumoProcessamento } from './processar';
 
@@ -40,8 +44,21 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
   } catch {
     // Canal não configurado (ex.: sandbox sem IDs): nada sai, a fila
     // fica como está para a próxima chamada do cron.
-    return { reclamados: 0, enviadas: 0, falharam: 0, reagendadas: 0, ignoradas: 0 };
+    return {
+      reclamados: 0,
+      enviadas: 0,
+      falharam: 0,
+      reagendadas: 0,
+      ignoradas: 0,
+      adiadasLimite24h: 0,
+    };
   }
+
+  // Início da rodada, antes de qualquer envio: qualidade do Número e de
+  // cada Modelo das campanhas ativas. Amarela pausa, vermelha para — as
+  // pausadas/paradas saem do claim (status diferente de `ativa`).
+  await aplicarProtecoesQualidadeNoBanco(canal, undefined, supabase);
+  const telefones24h = await obterTelefonesDistintos24h(undefined, supabase);
 
   const { data, error } = await supabase.rpc('claim_envios_vencidos', {
     p_limite: limite,
@@ -70,6 +87,7 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
 
   return processarLote(envios, {
     canal,
+    telefonesDistintosUltimas24h: telefones24h,
     aoMarcarEnviada: async (envioId, idMensagem) => {
       await atualizar(envioId, {
         status: 'enviada',

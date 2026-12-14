@@ -8,6 +8,7 @@ const resumoOk: ResumoProcessamento = {
   falharam: 0,
   reagendadas: 0,
   ignoradas: 0,
+  adiadasLimite24h: 0,
 };
 
 describe('atenderPedidoFila', () => {
