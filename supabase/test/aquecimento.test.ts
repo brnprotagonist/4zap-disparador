@@ -142,11 +142,18 @@ describe('trajetória de aquecimento: a fila nunca passa do Degrau atual', () =>
     expect(await reivindicar(db)).toBe(30);
   });
 
-  it('sem trajetória registrada, vale só o limite da Meta', async () => {
+  it('sem trajetória registrada (pergunta da conexão sem resposta), a fila não libera nada', async () => {
+    await criarEnvios(db, base, 5, '92');
+
     const { rows } = await db.query<{ limite: number }>(
       'select public.limite_aquecimento() as limite',
     );
-    expect(rows[0]?.limite).toBe(250);
+    expect(rows[0]?.limite).toBe(0);
+    expect(await reivindicar(db)).toBe(0);
+    const fila = await db.query<{ total: number }>(
+      `select count(*)::integer as total from public.envios where status = 'na_fila'`,
+    );
+    expect(fila.rows[0]?.total).toBe(5);
   });
 
   it('o limite diário nunca passa de 250 e o Degrau só aceita 30, 60, 120 e 250', async () => {
