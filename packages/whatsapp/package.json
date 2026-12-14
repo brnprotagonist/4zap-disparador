@@ -1,0 +1,18 @@
+{
+  "name": "@4zap/whatsapp",
+  "version": "0.1.0",
+  "description": "Camada do 4zap que fala com a Kapso. Nenhum outro código chama a Kapso direto.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1"
+  },
+  "engines": {
+    "node": ">=24 <27"
+  }
+}

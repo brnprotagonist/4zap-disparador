@@ -1,0 +1,9 @@
+{
+  "error": {
+    "message": "Message failed to send because the recipient phone number does not exist on WhatsApp.",
+    "type": "OAuthException",
+    "code": 131026,
+    "error_subcode": 131026,
+    "fbtrace_id": "AXk7s_8dR4eVHp9Kq2MmNlO"
+  }
+}
