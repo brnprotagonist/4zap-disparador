@@ -338,6 +338,16 @@ export function resumirAquecimento(estado: EstadoAquecimento, hoje: string): Res
   };
 }
 
+export const MENSAGEM_SEM_TRAJETORIA =
+  'A trajetória de aquecimento ainda não começou: responda a pergunta da conexão na aba Número. ' +
+  'Até lá nenhuma campanha é confirmada, porque o Número pode ser novo.';
+
+/** Sem trajetória o Número pode ser novo: a confirmação da campanha para. */
+export function exigirTrajetoria(estado: EstadoAquecimento | null): EstadoAquecimento {
+  if (estado === null) throw new Error(MENSAGEM_SEM_TRAJETORIA);
+  return estado;
+}
+
 /**
  * Aviso da tela de Campanhas: o Ritmo pode pedir mais que o limite de hoje,
  * mas a fila não passa dele; o resto espera os dias seguintes.
@@ -347,7 +357,7 @@ export function avisoDoDegrau(
   resumo: Pick<ResumoAquecimento, 'etapa' | 'limiteDiario' | 'parado'> | null,
 ): string | null {
   if (resumo === null) {
-    return 'A trajetória de aquecimento ainda não começou: responda a pergunta da conexão na aba Número.';
+    return MENSAGEM_SEM_TRAJETORIA;
   }
   if (resumo.parado) {
     return 'Qualidade vermelha: a trajetória de aquecimento está parada e nenhuma empresa sai hoje.';
