@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   baloesAprovadosDoModelo,
   baloesSemModeloAprovado,
+  modeloPodeDisparar,
   validarCampanha,
   type EntradaCampanha,
 } from './validacao';
@@ -47,5 +48,28 @@ describe('balões aprovados', () => {
   it('aponta os balões pedidos sem modelo aprovado', () => {
     expect(baloesSemModeloAprovado([1, 2], [1])).toEqual([2]);
     expect(baloesSemModeloAprovado([1], [1])).toEqual([]);
+  });
+});
+
+describe('modeloPodeDisparar', () => {
+  it('modelo aprovado pode disparar em qualquer modo', () => {
+    expect(modeloPodeDisparar({ status: 'aprovado', simulado: false }, 'producao')).toBe(true);
+    expect(modeloPodeDisparar({ status: 'aprovado', simulado: false }, 'sandbox')).toBe(true);
+  });
+
+  it.each(['pendente', 'reprovado', 'desconhecido'])(
+    'modelo %s não dispara em produção',
+    (status) => {
+      expect(modeloPodeDisparar({ status, simulado: false }, 'producao')).toBe(false);
+    },
+  );
+
+  it('a criação simulada do sandbox vale só no sandbox', () => {
+    expect(modeloPodeDisparar({ status: 'pendente', simulado: true }, 'sandbox')).toBe(true);
+    expect(modeloPodeDisparar({ status: 'pendente', simulado: true }, 'producao')).toBe(false);
+  });
+
+  it('modelo real pendente não dispara nem no sandbox', () => {
+    expect(modeloPodeDisparar({ status: 'pendente', simulado: false }, 'sandbox')).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { CanalWhatsApp } from '@4zap/whatsapp';
+import { lerModoCanal, type CanalWhatsApp } from '@4zap/whatsapp';
 import { createAdminClient } from '@/lib/supabase/server-admin';
 import {
   aplicarListaLimpa,
@@ -12,12 +12,13 @@ import {
   obterTelefonesNaoAceitouContato,
   obterTelefonesRecentes90Dias,
 } from '@/lib/listas/servidor';
-import { LIMITE_KAPSO_MES } from './custo';
+import { LIMITE_KAPSO_MES, categoriaDoCusto } from './custo';
 import { reagendarPendentesDaCampanha } from './retomada';
 import { agendarEnvios } from './ritmo';
 import {
   baloesAprovadosDoModelo,
   baloesSemModeloAprovado,
+  modeloPodeDisparar,
   type CampanhaValidada,
 } from './validacao';
 import type {
@@ -55,9 +56,10 @@ interface LinhaEmpresaCampanha {
 }
 
 function categoriaEfetiva(modelo: LinhaModeloCampanha): 'marketing' | 'utilidade' {
-  const aprovada = modelo.categoria_aprovada;
-  if (aprovada === 'marketing' || aprovada === 'utilidade') return aprovada;
-  return modelo.categoria === 'utilidade' ? 'utilidade' : 'marketing';
+  return categoriaDoCusto({
+    categoria: modelo.categoria,
+    categoriaAprovada: modelo.categoria_aprovada,
+  });
 }
 
 /** Listas e modelos da Conta para o formulário de campanha. */
@@ -183,6 +185,12 @@ export async function criarCampanha(
   agora: Date = new Date(),
 ): Promise<ResultadoCriacaoCampanha> {
   const modelo = await obterModeloDaConta(contaId, entrada.modeloId);
+  if (!modeloPodeDisparar(modelo, lerModoCanal(process.env.KAPSO_MODO))) {
+    throw new Error(
+      `O modelo "${modelo.nome}" ainda não foi aprovado pela Meta (status: ${modelo.status}). ` +
+        'A campanha só pode usar modelo aprovado.',
+    );
+  }
   const aprovados = baloesAprovadosDoModelo({ balao2: modelo.balao_2, balao3: modelo.balao_3 });
   const semModelo = baloesSemModeloAprovado(entrada.baloes, aprovados);
   if (semModelo.length > 0) {

@@ -53,3 +53,16 @@ export function formatarReais(totalCentavos: number): string {
     currency: 'BRL',
   });
 }
+
+/**
+ * Categoria que a Meta cobra: a aprovada, quando já existe; senão a
+ * declarada no cadastro do modelo.
+ */
+export function categoriaDoCusto(modelo: {
+  categoria: string;
+  categoriaAprovada: string | null;
+}): 'marketing' | 'utilidade' {
+  const aprovada = modelo.categoriaAprovada;
+  if (aprovada === 'marketing' || aprovada === 'utilidade') return aprovada;
+  return modelo.categoria === 'utilidade' ? 'utilidade' : 'marketing';
+}
