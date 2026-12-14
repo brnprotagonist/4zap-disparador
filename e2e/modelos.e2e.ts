@@ -25,9 +25,9 @@ test('criar modelo com foto, legenda e 2º balão mostra a prévia e o status', 
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/empresas$/);
 
-  await page.getByRole('link', { name: 'Modelos' }).click();
+  await page.getByRole('link', { name: 'Modelos', exact: true }).click();
   await expect(page).toHaveURL(/\/modelos$/);
-  await expect(page.getByRole('heading', { name: 'Modelos' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Modelos', exact: true })).toBeVisible();
 
   await page.getByLabel('Nome do modelo').fill(nomeModelo);
   await page.getByLabel('URL da foto do cabeçalho').fill('https://exemplo.com/foto.jpg');

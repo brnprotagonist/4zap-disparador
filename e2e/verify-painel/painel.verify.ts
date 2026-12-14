@@ -50,9 +50,11 @@ test('login, visita as seis abas pelos links e faz logout', async ({ page }, tes
   await page.getByRole('button', { name: 'Entrar' }).click();
 
   await expect(page).toHaveURL(/\/empresas$/);
-  await expect(page.getByRole('heading', { name: 'Empresas' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Empresas', exact: true }),
+  ).toBeVisible();
   for (const aba of ABAS) {
-    await expect(page.getByRole('link', { name: aba.rotulo })).toBeVisible();
+    await expect(page.getByRole('link', { name: aba.rotulo, exact: true })).toBeVisible();
   }
 
   // A 390px um item da barra pode sobrepor o vizinho (ver gotcha em
@@ -68,10 +70,12 @@ test('login, visita as seis abas pelos links e faz logout', async ({ page }, tes
   };
 
   for (const aba of ABAS) {
-    const link = page.getByRole('link', { name: aba.rotulo });
+    const link = page.getByRole('link', { name: aba.rotulo, exact: true });
     await clicar(link);
     await expect(page).toHaveURL(new RegExp(`${aba.href}$`));
-    await expect(page.getByRole('heading', { name: aba.rotulo })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: aba.rotulo, exact: true }),
+    ).toBeVisible();
     await foto(slug(aba.rotulo));
   }
 

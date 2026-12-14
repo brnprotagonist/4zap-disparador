@@ -15,7 +15,9 @@ test('aba Respostas é só de leitura e avisa que a resposta é pelo app', async
   await expect(page).toHaveURL(/\/empresas$|\/listas$|\/campanhas$|\/respostas$/);
 
   await page.goto('/respostas');
-  await expect(page.getByRole('heading', { name: 'Respostas' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Respostas', exact: true }),
+  ).toBeVisible();
 
   // Só leitura: nenhum campo de texto livre para responder no painel.
   await expect(page.getByText(/app WhatsApp Business no celular/)).toBeVisible();
