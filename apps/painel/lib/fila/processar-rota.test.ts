@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { atenderPedidoFila, segredoConfere } from './processar-rota';
+import { configuracaoKapsoDeAmbiente } from '@4zap/whatsapp';
+import {
+  atenderPedidoFila,
+  canalConfigurado,
+  ErroFilaNaoConfigurada,
+  segredoConfere,
+} from './processar-rota';
 import type { ResumoProcessamento } from './processar';
 
 const resumoOk: ResumoProcessamento = {
@@ -55,6 +61,47 @@ describe('atenderPedidoFila', () => {
     });
     expect(resposta.status).toBe(503);
     expect(processar).not.toHaveBeenCalled();
+  });
+});
+
+describe('canal não configurado', () => {
+  it('KAPSO_MODO ausente vira ErroFilaNaoConfigurada com a mensagem do canal', () => {
+    expect(() =>
+      canalConfigurado(() => configuracaoKapsoDeAmbiente({ KAPSO_API_KEY: 'chave-secreta' })),
+    ).toThrow(ErroFilaNaoConfigurada);
+    expect(() =>
+      canalConfigurado(() => configuracaoKapsoDeAmbiente({ KAPSO_API_KEY: 'chave-secreta' })),
+    ).toThrow(/KAPSO_MODO/);
+  });
+
+  it('a rota responde 503 com o motivo, sem segredo, em vez de um resumo zerado', async () => {
+    const processar = vi.fn(async () =>
+      canalConfigurado(() => {
+        configuracaoKapsoDeAmbiente({ KAPSO_API_KEY: 'chave-secreta' });
+        return resumoOk;
+      }),
+    );
+    const resposta = await atenderPedidoFila({
+      segredoInformado: 'segredo-certo',
+      segredoEsperado: 'segredo-certo',
+      processar,
+    });
+    expect(resposta.status).toBe(503);
+    expect(resposta.corpo.ok).toBe(false);
+    expect(resposta.corpo.erro).toMatch(/canal do WhatsApp não configurado.*KAPSO_MODO/i);
+    expect(JSON.stringify(resposta.corpo)).not.toContain('chave-secreta');
+    expect(resposta.corpo.enviadas).toBeUndefined();
+  });
+
+  it('outro erro do processamento continua subindo (500 da rota)', async () => {
+    const resposta = atenderPedidoFila({
+      segredoInformado: 'segredo-certo',
+      segredoEsperado: 'segredo-certo',
+      processar: async () => {
+        throw new Error('banco fora do ar');
+      },
+    });
+    await expect(resposta).rejects.toThrow('banco fora do ar');
   });
 });
 

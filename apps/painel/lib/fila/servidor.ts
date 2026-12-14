@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/server-admin';
 import { criarDependenciasWebhook } from '@/lib/webhook/servidor';
 import { proximoInstanteNaJanela } from '../campanhas/ritmo';
 import { criarLojaIdempotenciaBanco } from './loja-banco';
+import { canalConfigurado } from './processar-rota';
 import { processarLote, type EnvioDaFila, type ResumoProcessamento } from './processar';
 
 /**
@@ -33,24 +34,14 @@ interface LinhaClaim {
 export async function processarFilaPendente(limite = 10): Promise<ResumoProcessamento> {
   const supabase = createAdminClient();
 
-  let canal;
-  try {
-    canal = criarCanalKapso({
+  // Antes do claim: com o canal fora do ar a fila fica intacta e a rota
+  // responde 503 com o motivo.
+  const canal = canalConfigurado(() =>
+    criarCanalKapso({
       ...configuracaoKapsoDeAmbiente(process.env),
       lojaIdempotencia: criarLojaIdempotenciaBanco(supabase),
-    });
-  } catch {
-    // Canal não configurado (ex.: sandbox sem IDs): nada sai, a fila
-    // fica como está para a próxima chamada do cron.
-    return {
-      reclamados: 0,
-      enviadas: 0,
-      falharam: 0,
-      reagendadas: 0,
-      incertos: 0,
-      ignoradas: 0,
-    };
-  }
+    }),
+  );
 
   const { data, error } = await supabase.rpc('claim_envios_vencidos', {
     p_limite: limite,
