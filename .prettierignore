@@ -9,3 +9,5 @@ landing/**
 .claude/skills/
 .next/
 .vercel/
+next-env.d.ts
+supabase/
