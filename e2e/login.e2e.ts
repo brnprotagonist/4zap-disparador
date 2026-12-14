@@ -25,7 +25,7 @@ test('login com o usuário do cliente abre o painel e sair volta ao login', asyn
 
   await expect(page).toHaveURL(/\/empresas$/);
   for (const rotulo of ['Empresas', 'Listas', 'Modelos', 'Campanhas', 'Respostas', 'Número']) {
-    await expect(page.getByRole('link', { name: rotulo })).toBeVisible();
+    await expect(page.getByRole('link', { name: rotulo, exact: true })).toBeVisible();
   }
 
   await page.getByRole('button', { name: 'Sair' }).click();

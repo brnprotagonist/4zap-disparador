@@ -14,13 +14,15 @@ test('aba Empresas abre com frase, filtros, busca e uso do CNPJá', async ({ pag
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/empresas$/);
 
-  await expect(page.getByRole('heading', { name: 'Empresas' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Empresas', exact: true }),
+  ).toBeVisible();
   await expect(page.getByLabel('Descreva o público numa frase')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Converter frase em filtros' })).toBeVisible();
   await expect(page.getByLabel(/Atividades \(CNAE/)).toBeVisible();
   await expect(page.getByLabel(/Cidades \(uma por linha/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Buscar empresas' })).toBeVisible();
-  await expect(page.getByText(/Uso do CNPJá/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Uso do CNPJá', exact: true })).toBeVisible();
   await expect(page.getByText(/consultas em cache/)).toBeVisible();
 
   // Editar os filtros antes de buscar é parte do fluxo: os campos aceitam texto.

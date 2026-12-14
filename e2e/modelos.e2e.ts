@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { FRASE_SAIDA } from '../apps/painel/lib/modelos/validacao.ts';
+import { limparCriadosPeloE2E } from './limpeza.ts';
+
+const nomeModelo = `modelo_e2e_${Date.now()}`;
+
+test.afterAll(async () => {
+  const email = process.env.E2E_EMAIL;
+  const senha = process.env.E2E_PASSWORD;
+  if (!email || !senha) return;
+  await limparCriadosPeloE2E(email, senha, [{ tabela: 'modelos', filtros: { nome: nomeModelo } }]);
+});
 
 test('sem login, visitar Modelos volta para a página de login', async ({ page }) => {
   await page.goto('/modelos');
@@ -16,7 +26,6 @@ test('criar modelo com foto, legenda e 2º balão mostra a prévia e o status', 
     'E2E_EMAIL e E2E_PASSWORD não definidos: defina o usuário único do cliente para rodar o cenário completo de Modelos.',
   );
 
-  const nomeModelo = `modelo_e2e_${Date.now()}`;
   const legenda = `Conheça nossa linha de embalagens para a sua empresa. ${FRASE_SAIDA}`;
 
   await page.goto('/login');
@@ -25,9 +34,9 @@ test('criar modelo com foto, legenda e 2º balão mostra a prévia e o status', 
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/empresas$/);
 
-  await page.getByRole('link', { name: 'Modelos' }).click();
+  await page.getByRole('link', { name: 'Modelos', exact: true }).click();
   await expect(page).toHaveURL(/\/modelos$/);
-  await expect(page.getByRole('heading', { name: 'Modelos' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Modelos', exact: true })).toBeVisible();
 
   await page.getByLabel('Nome do modelo').fill(nomeModelo);
   await page.getByLabel('URL da foto do cabeçalho').fill('https://exemplo.com/foto.jpg');

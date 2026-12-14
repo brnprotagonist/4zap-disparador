@@ -32,6 +32,9 @@ usuário, como o Playwright dirige e os tropeços conhecidos.
 - [Login e sair](login-e-sair.md) — entrar com e-mail/senha, voltar ao login
   sem sessão, sair. Verificado.
 - [Abas do painel](abas-do-painel.md) — as seis abas pelos links da navegação.
-  Verificado (só casca + título; conteúdo das páginas ainda não existe).
+  Verificado quando as páginas eram cascas. Depois que ganharam formulários,
+  não foi rodado de novo: o título ambíguo (strict mode) e o servidor sem
+  `--webpack` foram corrigidos, mas falta uma execução de ponta a ponta.
+  Conteúdo das abas: não verificado aqui (é dos cenários `e2e/`).
 - [Responsivo e evidência](responsivo-evidencia.md) — as mesmas telas em
   1440×900 e 390×844, com print por viewport. Verificado.

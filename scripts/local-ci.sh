@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Prova local de uma PR: replica o job `engineering` de .github/workflows/preflight.yml.
+# Prova local de uma PR (AGENTS.md, "Prova"): o job `engineering` de
+# .github/workflows/preflight.yml mais build do painel, conferência das migrations
+# e a lista dos cenários Playwright.
 # Uso (Git Bash): scripts/local-ci.sh [commit]   (padrão: HEAD)
 # Variável opcional:
 #   LOCAL_CI_DIR  worktree descartável, num caminho só com ASCII (padrão ~/.local/4zap-local-ci)
@@ -35,6 +37,14 @@ step lint pnpm lint
 step format pnpm format:check
 step test pnpm test
 grep -E "^\s*(Test Files|Tests) " "$LOGS/test.log" | tail -2
+step build pnpm --filter @4zap/painel build
+if grep -q '"db:check"' package.json; then
+  step db pnpm db:check
+else
+  echo "db skip (package.json sem o script db:check; migrations não conferidas)"
+fi
+step e2e-list pnpm exec playwright test --list
+grep -E "^Total: " "$LOGS/e2e-list.log" | tail -1
 
 cd "$REPO" && git worktree remove --force "$WT" 2>/dev/null
 echo "logs=$LOGS"

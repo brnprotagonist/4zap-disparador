@@ -57,7 +57,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `pnpm --filter @4zap/painel exec next dev --port ${porta}`,
+    // O script dev do painel já leva --webpack: o Turbopack não resolve os imports .js dos pacotes.
+    command: `pnpm --filter @4zap/painel dev --port ${porta}`,
     url: `${baseURL}/login`,
     reuseExistingServer: false,
     timeout: 180_000,
