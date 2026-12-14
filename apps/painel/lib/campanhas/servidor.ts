@@ -13,6 +13,8 @@ import {
   obterTelefonesRecentes90Dias,
 } from '@/lib/listas/servidor';
 import { obterCanalEModo } from '@/lib/modelos/canal-servidor';
+import { lerEstadoAquecimento } from '../aquecimento/servidor';
+import { exigirTrajetoria } from '../aquecimento/trajetoria';
 import { avaliarUsoKapsoMes, janelaMesAtual } from '../protecoes/uso-kapso';
 import { LIMITE_KAPSO_MES, categoriaDoCusto } from './custo';
 import { reagendarPendentesDaCampanha } from './retomada';
@@ -208,6 +210,8 @@ export async function criarCampanha(
         'A campanha só pode usar modelo aprovado.',
     );
   }
+  const supabase = createAdminClient();
+  exigirTrajetoria(await lerEstadoAquecimento(supabase, contaId));
   await garantirUsoKapsoDisponivel();
   const aprovados = baloesAprovadosDoModelo({ balao2: modelo.balao_2, balao3: modelo.balao_3 });
   const semModelo = baloesSemModeloAprovado(entrada.baloes, aprovados);
@@ -218,7 +222,6 @@ export async function criarCampanha(
     );
   }
 
-  const supabase = createAdminClient();
   const nome = entrada.nome.trim() || `Campanha — ${modelo.nome}`;
 
   const [linhas, naoAceitou, recentes] = await Promise.all([

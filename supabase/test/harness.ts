@@ -126,3 +126,14 @@ export async function comoUsuario<T>(
     await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
   }
 }
+
+// Sem trajetória de aquecimento a fila não libera nada (0009). Os testes que
+// provam outras regras do claim partem de um Número já no Degrau de 250.
+export async function registrarTrajetoriaNoDegrau250(db: PGlite, contaId: string): Promise<void> {
+  await db.query(
+    `insert into public.aquecimento_numero
+       (conta_id, resposta_conexao, origem, inicio, degrau, degrau_desde, limite_diario)
+     values ($1, 'usado', 'usado', '2026-11-01', 250, '2026-11-20', 250)`,
+    [contaId],
+  );
+}

@@ -1,6 +1,6 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { criarBancoMigrado, MIGRAR_TIMEOUT } from './harness';
+import { criarBancoMigrado, MIGRAR_TIMEOUT, registrarTrajetoriaNoDegrau250 } from './harness';
 
 // Segunda-feira, 14/12/2026, 10h em Brasília (UTC-3).
 const DENTRO_DA_JANELA = '2026-12-14T13:00:00Z';
@@ -101,6 +101,7 @@ describe('claim_envios_vencidos: única porta de saída da fila', () => {
   beforeEach(async () => {
     await db.exec('begin');
     base = await criarBase(db);
+    await registrarTrajetoriaNoDegrau250(db, base.contaId);
   });
 
   afterEach(async () => {

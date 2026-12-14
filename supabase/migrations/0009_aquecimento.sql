@@ -38,7 +38,8 @@ create policy aquecimento_numero_select_da_sua_conta
   );
 
 -- Na primeira versão há um Número só por ambiente: vale o menor limite
--- entre as Contas. Sem trajetória registrada, só o limite da Meta (250).
+-- entre as Contas. Sem trajetória registrada (pergunta da conexão sem
+-- resposta), o Número pode ser novo: limite 0, a fila não libera nada.
 create or replace function public.limite_aquecimento()
 returns integer
 language sql
@@ -46,7 +47,7 @@ stable
 security definer
 set search_path = public
 as $$
-  select coalesce(min(a.limite_diario), 250)::integer from public.aquecimento_numero as a;
+  select coalesce(min(a.limite_diario), 0)::integer from public.aquecimento_numero as a;
 $$;
 
 revoke all on function public.limite_aquecimento() from public;
@@ -57,8 +58,8 @@ grant execute on function public.limite_aquecimento() to service_role;
 -- "não aceitou contato" e dos 90 dias, um envio por telefone no lote, teto
 -- de 100, SKIP LOCKED, advisory lock), com o teto das 24 horas trocado pelo
 -- menor entre 250 e o limite diário da Trajetória de aquecimento. Limite 0
--- (antes do primeiro disparo ou com Qualidade vermelha) não libera nem
--- telefone já contado: para tudo.
+-- (sem trajetória, antes do primeiro disparo ou com Qualidade vermelha) não
+-- libera nem telefone já contado: para tudo.
 create or replace function public.claim_envios_vencidos(
   p_limite integer default 10,
   p_agora timestamptz default now()

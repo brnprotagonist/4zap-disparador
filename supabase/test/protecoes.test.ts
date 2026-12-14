@@ -1,6 +1,6 @@
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { criarBancoMigrado, MIGRAR_TIMEOUT } from './harness';
+import { criarBancoMigrado, MIGRAR_TIMEOUT, registrarTrajetoriaNoDegrau250 } from './harness';
 
 // Segunda-feira, 14/12/2026, 10h em Brasília (UTC-3).
 const AGORA = '2026-12-14T13:00:00Z';
@@ -103,6 +103,7 @@ describe('limite da Meta: 250 telefones distintos por 24 horas na fila', () => {
   beforeEach(async () => {
     await db.exec('begin');
     base = await criarBase(db);
+    await registrarTrajetoriaNoDegrau250(db, base.contaId);
   });
 
   afterEach(async () => {
@@ -225,6 +226,22 @@ describe('limite da Meta: 250 telefones distintos por 24 horas na fila', () => {
     expect(rows).toEqual([
       { dia: '2026-12-14', qualidade: 'vermelha' },
     ]);
+  });
+
+  // O PGlite tem uma conexão só: a concorrência entre processadores da fila
+  // não roda aqui. O que garante o limite entre claims simultâneos é o
+  // advisory lock antes de qualquer leitura, então o teste confere o corpo.
+  it('o claim serializa claims concorrentes: o advisory lock vem antes da contagem de 24 horas', async () => {
+    const { rows } = await db.query<{ corpo: string }>(
+      `select pg_get_functiondef(
+         'public.claim_envios_vencidos(integer, timestamptz)'::regprocedure
+       ) as corpo`,
+    );
+    const corpo = rows[0]?.corpo ?? '';
+    const lock = corpo.search(/perform\s+pg_advisory_xact_lock\s*\(/i);
+    expect(lock).toBeGreaterThan(-1);
+    expect(lock).toBeLessThan(corpo.indexOf('public.contar_telefones_24h'));
+    expect(lock).toBeLessThan(corpo.indexOf('from public.envios'));
   });
 
   it('anon e authenticated não executam as funções novas; service_role executa', async () => {
