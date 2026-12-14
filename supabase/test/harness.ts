@@ -103,16 +103,24 @@ export async function criarBancoMigrado(): Promise<PGlite> {
   return db;
 }
 
+// Roda `fn` com o papel e o usuário do JWT dentro de um savepoint: um erro
+// (permissão, RLS) desfaz só o que `fn` fez. Chame dentro de uma transação.
 export async function comoUsuario<T>(
   db: PGlite,
   papel: 'anon' | 'authenticated' | 'service_role',
   userId: string | null,
   fn: () => Promise<T>,
 ): Promise<T> {
+  await db.exec('savepoint como_usuario');
   await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [userId ?? '']);
   await db.exec(`set role ${papel}`);
   try {
-    return await fn();
+    const resultado = await fn();
+    await db.exec('release savepoint como_usuario');
+    return resultado;
+  } catch (erro) {
+    await db.exec('rollback to savepoint como_usuario');
+    throw erro;
   } finally {
     await db.exec('reset role');
     await db.query(`select set_config('request.jwt.claim.sub', '', false)`);

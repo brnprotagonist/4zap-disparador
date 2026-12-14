@@ -33,6 +33,8 @@ Igual à da Raquetada, para reaproveitar código:
 
 O painel (`apps/painel`) tem login por e-mail e senha do Supabase Auth, sem cadastro público. Na primeira versão existe um usuário só, o do cliente.
 
+O cadastro público precisa ficar desligado no projeto Supabase: em **Authentication → Sign In / Providers**, deixe **Allow new users to sign up** desligado. A chave anon é pública, e com o cadastro ligado qualquer pessoa cria uma sessão `authenticated`. O vínculo usuário–Conta (`conta_usuarios`) é só leitura para o usuário (migration `0010`): ele nasce pelo SQL Editor ou pela `service_role`, como no passo 2 abaixo.
+
 Para criar esse usuário:
 
 1. No painel do Supabase do projeto `4zap`, em **Authentication → Users → Add user**, crie o usuário com e-mail e senha (sem confirmação de e-mail).
