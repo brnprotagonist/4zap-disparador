@@ -33,6 +33,8 @@ Igual à da Raquetada, para reaproveitar código:
 
 O painel (`apps/painel`) tem login por e-mail e senha do Supabase Auth, sem cadastro público. Na primeira versão existe um usuário só, o do cliente.
 
+O cadastro público precisa ficar desligado no projeto Supabase: em **Authentication → Sign In / Providers**, deixe **Allow new users to sign up** desligado. A chave anon é pública, e com o cadastro ligado qualquer pessoa cria uma sessão `authenticated`. O vínculo usuário–Conta (`conta_usuarios`) é só leitura para o usuário (migration `0010`): ele nasce pelo SQL Editor ou pela `service_role`, como no passo 2 abaixo.
+
 Para criar esse usuário:
 
 1. No painel do Supabase do projeto `4zap`, em **Authentication → Users → Add user**, crie o usuário com e-mail e senha (sem confirmação de e-mail).
@@ -55,6 +57,19 @@ supabase db push
 ```
 
 ou rode o SQL de cada arquivo, em ordem, no SQL Editor do Supabase. Os segredos locais ficam em `~/.4zap/.env` (fora do Git); o painel e o Playwright carregam esse arquivo quando presente.
+
+### Fila de envio: segredos do pg_cron no Vault
+
+O pg_cron chama `POST <PAINEL_URL>/api/fila/processar` a cada minuto, com o cabeçalho `x-fila-segredo`. A função `disparar_fila_painel()` lê a URL e o segredo do Supabase Vault, porque no Supabase gerenciado `set_config` vale só na sessão e `ALTER DATABASE ... SET app.*` exige superusuário. Depois de aplicar as migrations, rode uma vez no SQL Editor, com os mesmos valores de `PAINEL_URL` e `FILA_SEGREDO` do painel:
+
+```sql
+select vault.create_secret('https://<url-publica-do-painel>', 'painel_url');
+select vault.create_secret('<mesmo-valor-de-FILA_SEGREDO>', 'fila_segredo');
+```
+
+Para trocar um valor depois, use `vault.update_secret(<id>, '<novo-valor>')` com o `id` de `select id, name from vault.secrets`. Sem os dois segredos, o cron não chama o painel e registra a cada minuto o aviso `fila de envio parada: crie os segredos painel_url e fila_segredo no Supabase Vault` nos logs do Postgres (**Logs → Postgres**).
+
+Para conferir as migrations sem Postgres instalado, rode `pnpm db:check`: ele aplica `supabase/migrations/*.sql` em ordem num Postgres em memória (PGlite) e testa a fila, os grants e o RLS do vínculo.
 
 Para rodar o painel e os testes:
 
