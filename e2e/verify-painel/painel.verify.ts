@@ -55,14 +55,27 @@ test('login, visita as seis abas pelos links e faz logout', async ({ page }, tes
     await expect(page.getByRole('link', { name: aba.rotulo })).toBeVisible();
   }
 
+  // A 390px um item da barra pode sobrepor o vizinho (ver gotcha em
+  // features/abas-do-painel.md): se o clique for interceptado, foco + Enter
+  // é o caminho de teclado — nunca clique forçado por coordenada.
+  const clicar = async (alvo: ReturnType<typeof page.getByRole>) => {
+    try {
+      await alvo.click({ timeout: 5_000 });
+    } catch {
+      await alvo.focus();
+      await page.keyboard.press('Enter');
+    }
+  };
+
   for (const aba of ABAS) {
-    await page.getByRole('link', { name: aba.rotulo }).click();
+    const link = page.getByRole('link', { name: aba.rotulo });
+    await clicar(link);
     await expect(page).toHaveURL(new RegExp(`${aba.href}$`));
     await expect(page.getByRole('heading', { name: aba.rotulo })).toBeVisible();
     await foto(slug(aba.rotulo));
   }
 
-  await page.getByRole('button', { name: 'Sair' }).click();
+  await clicar(page.getByRole('button', { name: 'Sair' }));
   await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
   await expect(page.getByRole('heading', { name: 'Entrar no 4zap' })).toBeVisible();
 

@@ -6,13 +6,16 @@
 // visita as abas e tira screenshots em desktop e mobile -> apaga o que criou.
 //
 // Rodar a partir da raiz do repo: node scripts/verify-painel.mjs
+import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
+import console from 'node:console';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
+import { setTimeout as esperar } from 'node:timers/promises';
+import { URL, fileURLToPath } from 'node:url';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REF_PROJETO_4ZAP = 'bdixxbivccwhshdevtnk'; // AGENTS.md: projeto Supabase `4zap`, sa-east-1.
@@ -121,18 +124,22 @@ async function rest(caminho, opcoes = {}) {
     headers: { ...CABECALHOS_ADMIN, ...(opcoes.headers ?? {}) },
   });
   const texto = await resposta.text();
-  let corpo = null;
+  let corpo = texto;
   try {
     corpo = JSON.parse(texto);
   } catch {
-    corpo = texto;
+    // Resposta sem JSON (ex.: 204 vazio): fica o texto cru.
   }
   return { status: resposta.status, corpo };
 }
 
 async function contasExiste() {
+  // 404/PGRST205 = a migration ainda não entrou. 200 ou 403 contam como
+  // "existe": a migration 0001 concede só a `authenticated`, então a
+  // service_role recebe 403 (42501) nas tabelas novas — a Conta é criada e
+  // conferida via psql nesse caso.
   const { status } = await rest('/rest/v1/contas?select=id&limit=1');
-  return status === 200;
+  return status !== 404;
 }
 
 // psql pelo pooler de sessão do projeto 4zap (sa-east-1). Só é usado como
@@ -178,18 +185,27 @@ async function aplicarMigrations() {
   if (push.code !== 0) {
     throw new Error(`supabase db push falhou (código ${push.code}); ver saída acima.`);
   }
-  if (!(await contasExiste())) {
+  // PostgREST pode demorar a enxergar a tabela recém-criada (schema cache).
+  let existe = false;
+  for (let tentativa = 0; tentativa < 10 && !existe; tentativa++) {
+    existe = await contasExiste();
+    if (!existe) await esperar(3000);
+  }
+  if (!existe) {
     throw new Error('migrations aplicadas, mas public.contas continua ausente via REST.');
   }
-  console.log('migrations: ok (public.contas visível via REST).');
+  console.log('migrations: ok (public.contas existe no schema do projeto).');
 }
 
-async function criarUsuarioEConta(email, senha) {
+async function criarUsuarioEConta(email, senha, registrar) {
   const criado = await rest('/auth/v1/admin/users', {
     method: 'POST',
     body: JSON.stringify({ email, password: senha, email_confirm: true }),
   });
-  if (criado.status !== 201 || !criado.corpo?.id) {
+  // Registra o id antes de validar a resposta: se algo falhar daqui em
+  // diante, o finally do chamador ainda consegue apagar este usuário.
+  if (criado.corpo?.id) registrar(criado.corpo.id);
+  if (![200, 201].includes(criado.status) || !criado.corpo?.id) {
     throw new Error(`falha ao criar usuário de teste (HTTP ${criado.status}).`);
   }
   const userId = criado.corpo.id;
@@ -207,7 +223,10 @@ async function criarUsuarioEConta(email, senha) {
       const viaSql = await psql(
         `insert into public.contas (nome) values ('Verify Painel ${CARIMBO}') returning id;`,
       );
-      contaId = viaSql.saida.trim().split(/\r?\n/).filter(Boolean).pop();
+      // A saída do psql termina com o tag "INSERT 0 1": o id é a linha UUID.
+      contaId = viaSql.saida.match(
+        /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
+      )?.[0];
       if (viaSql.code !== 0 || !contaId) throw new Error('falha ao criar Conta (REST e psql).');
     }
     const vinculo = await rest('/rest/v1/conta_usuarios', {
@@ -245,11 +264,18 @@ async function apagar({ userId, contaId }) {
 }
 
 async function verificarLimpeza({ userId, contaId }) {
-  let contasRestantes = -1;
-  let usuarioResta = -1;
+  let contasRestantes = 0;
+  let usuarioResta = 0;
   if (contaId) {
     const { corpo } = await rest(`/rest/v1/contas?id=eq.${contaId}&select=id`);
-    contasRestantes = Array.isArray(corpo) ? corpo.length : -1;
+    if (Array.isArray(corpo)) {
+      contasRestantes = corpo.length;
+    } else {
+      // service_role sem grant na tabela (403): confere a contagem via psql.
+      const viaSql = await psql(`select count(*) from public.contas where id = '${contaId}';`);
+      const n = Number.parseInt(viaSql.saida.trim().split(/\r?\n/).filter(Boolean).pop() ?? '', 10);
+      contasRestantes = Number.isNaN(n) ? -1 : n;
+    }
   }
   if (userId) {
     const { status } = await rest(`/auth/v1/admin/users/${userId}`);
@@ -277,7 +303,9 @@ try {
 
   const email = `verify-painel-${Date.now()}@example.invalid`;
   const senha = `Vp!${Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(18))).toString('base64url')}`;
-  criados = await criarUsuarioEConta(email, senha);
+  criados = await criarUsuarioEConta(email, senha, (userId) => {
+    criados.userId = userId;
+  });
   console.log(`teste: usuário fictício criado (${email}) e vinculado à Conta de teste.`);
 
   const playwright = await rodar(

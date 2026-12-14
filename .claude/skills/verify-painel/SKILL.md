@@ -55,8 +55,11 @@ ignora de propósito.
 5. Cria o usuário fictício pela API admin do Supabase Auth (service_role,
    chave só em memória): e-mail `verify-painel-<timestamp>@example.invalid`,
    senha aleatória que vive só na memória do script e no ambiente do processo
-   filho. Cria a Conta `Verify Painel <carimbo>` e o vínculo `conta_usuarios`
-   (REST service_role; `psql` pelo pooler só como reserva).
+   filho. Cria a Conta `Verify Painel <carimbo>` e o vínculo `conta_usuarios`:
+   a migration 0001 concede as tabelas só a `authenticated`, então a
+   service_role não escreve nelas via REST (403) e o caminho real é o SQL
+   pelo `psql` do pooler (o mesmo do SQL Editor do README) — 404 na leitura
+   é o sinal de "migration pendente", 403 é "existe, sem grant".
 6. Sobe o painel com o Playwright como dono do processo
    (`pnpm --filter @4zap/painel exec next dev --port <porta>`,
    `reuseExistingServer: false` em
