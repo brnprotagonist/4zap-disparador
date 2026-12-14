@@ -12,6 +12,8 @@ import {
   obterTelefonesNaoAceitouContato,
   obterTelefonesRecentes90Dias,
 } from '@/lib/listas/servidor';
+import { obterCanalEModo } from '@/lib/modelos/canal-servidor';
+import { avaliarUsoKapsoMes, janelaMesAtual } from '../protecoes/uso-kapso';
 import { LIMITE_KAPSO_MES, categoriaDoCusto } from './custo';
 import { reagendarPendentesDaCampanha } from './retomada';
 import { agendarEnvios } from './ritmo';
@@ -152,17 +154,32 @@ export async function lerUsoKapsoMes(canal: CanalWhatsApp | null): Promise<UsoKa
   if (!canal) {
     return { mensagensFaturaveis: 0, limite: LIMITE_KAPSO_MES, simulado: true };
   }
-  const agora = new Date();
-  const mes = String(agora.getUTCMonth() + 1).padStart(2, '0');
-  const inicio = `${agora.getUTCFullYear()}-${mes}-01`;
-  const proximo = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth() + 1, 1));
-  const fim = `${proximo.getUTCFullYear()}-${String(proximo.getUTCMonth() + 1).padStart(2, '0')}-01`;
-  const uso = await canal.lerUsoMes({ inicio, fim });
+  const uso = await canal.lerUsoMes(janelaMesAtual());
   return {
     mensagensFaturaveis: uso.mensagensFaturaveis,
     limite: LIMITE_KAPSO_MES,
     simulado: false,
   };
+}
+
+/**
+ * Em produção, a confirmação para quando o mês da Kapso chegou a 100%.
+ * Sem conseguir ler o uso, também não confirma: passar do plano grátis
+ * gera cobrança.
+ */
+async function garantirUsoKapsoDisponivel(): Promise<void> {
+  const { canal, modo } = obterCanalEModo();
+  if (modo === 'sandbox' || !canal) return;
+  let uso: UsoKapsoMes;
+  try {
+    uso = await lerUsoKapsoMes(canal);
+  } catch {
+    throw new Error(
+      'Não foi possível ler o uso da Kapso no mês; a campanha não foi confirmada. Tente de novo.',
+    );
+  }
+  const avaliacao = avaliarUsoKapsoMes(uso);
+  if (!avaliacao.podeConfirmar) throw new Error(avaliacao.mensagem);
 }
 
 export interface ResultadoCriacaoCampanha {
@@ -191,6 +208,7 @@ export async function criarCampanha(
         'A campanha só pode usar modelo aprovado.',
     );
   }
+  await garantirUsoKapsoDisponivel();
   const aprovados = baloesAprovadosDoModelo({ balao2: modelo.balao_2, balao3: modelo.balao_3 });
   const semModelo = baloesSemModeloAprovado(entrada.baloes, aprovados);
   if (semModelo.length > 0) {
@@ -298,6 +316,7 @@ interface LinhaCampanha {
   empresas_por_dia: number;
   baloes: number[] | null;
   status: string;
+  aviso_pausa: string | null;
   criado_em: string;
 }
 
@@ -307,7 +326,9 @@ export async function listarCampanhasDaConta(contaId: string): Promise<CampanhaG
   const [{ data: campanhas, error }, { data: envios }, modelos] = await Promise.all([
     supabase
       .from('campanhas')
-      .select('id,nome,lista_id,modelo_id,quantidade,dias,empresas_por_dia,baloes,status,criado_em')
+      .select(
+        'id,nome,lista_id,modelo_id,quantidade,dias,empresas_por_dia,baloes,status,aviso_pausa,criado_em',
+      )
       .eq('conta_id', contaId)
       .order('criado_em', { ascending: false }),
     supabase.from('envios').select('campanha_id,status').eq('conta_id', contaId),
@@ -339,6 +360,7 @@ export async function listarCampanhasDaConta(contaId: string): Promise<CampanhaG
       empresasPorDia: linha.empresas_por_dia,
       baloes: linha.baloes ?? [1],
       status: linha.status as StatusCampanha,
+      avisoPausa: linha.aviso_pausa ?? null,
       criadoEm: linha.criado_em,
       enviosPorStatus: contagem.get(linha.id) ?? {},
     };
@@ -379,7 +401,8 @@ export type AcaoCampanha = 'pausar' | 'retomar' | 'cancelar';
  * Pausa, retoma ou cancela a campanha. Retomar reagenda os envios na
  * fila pelo Ritmo antes de reativar. Cancelar também cancela os
  * envios que ainda estão na fila; os já enviados ficam como estão.
- * (As pausas automáticas da tarefa #10 usam estes mesmos status.)
+ * A campanha parada por qualidade vermelha também é retomada aqui: a
+ * qualidade é lida de novo no começo da rodada seguinte da fila.
  */
 export async function mudarStatusCampanha(
   contaId: string,
@@ -403,7 +426,9 @@ export async function mudarStatusCampanha(
     if (statusAtual !== 'ativa') throw new Error('Só uma campanha ativa pode ser pausada.');
     novo = 'pausada';
   } else if (acao === 'retomar') {
-    if (statusAtual !== 'pausada') throw new Error('Só uma campanha pausada pode ser retomada.');
+    if (statusAtual !== 'pausada' && statusAtual !== 'parada') {
+      throw new Error('Só uma campanha pausada ou parada pode ser retomada.');
+    }
     await reagendarPendentesDaCampanha(supabase, {
       contaId,
       campanhaId,
