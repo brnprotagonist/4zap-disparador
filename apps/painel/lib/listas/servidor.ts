@@ -110,10 +110,22 @@ export async function obterTelefonesNaoAceitouContato(
   return new Set((data ?? []).map((linha) => linha.telefone_e164 as string));
 }
 
-// A tarefa de Campanhas (#8) liga esta função à tabela de envios.
+/**
+ * Telefones (E.164) da Conta que receberam mensagem nos últimos 90 dias,
+ * lidos da tabela de envios (aba Campanhas): uma linha enviada, entregue,
+ * lida ou respondida com `enviado_em` dentro da janela.
+ */
 export async function obterTelefonesRecentes90Dias(contaId: string): Promise<ReadonlySet<string>> {
-  void contaId;
-  return new Set<string>();
+  const supabase = createAdminClient();
+  const desde = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await supabase
+    .from('envios')
+    .select('telefone_e164')
+    .eq('conta_id', contaId)
+    .in('status', ['enviada', 'entregue', 'lida', 'respondida'])
+    .gte('enviado_em', desde);
+  if (error) throw new Error(error.message);
+  return new Set((data ?? []).map((linha) => linha.telefone_e164 as string));
 }
 
 export interface PreviaListaLimpa {
