@@ -76,6 +76,12 @@ importers:
         specifier: 4.1.12
         version: 4.1.12(@types/node@24.10.1)(vite@8.4.2(@types/node@24.10.1))
 
+  packages/empresas:
+    devDependencies:
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+
   packages/whatsapp:
     devDependencies:
       '@types/node':

@@ -1,0 +1,53 @@
+{
+  "total": 3,
+  "limit": 2,
+  "nextCursor": null,
+  "records": [
+    {
+      "updatedAt": "2026-01-27T03:00:00.000Z",
+      "taxId": "37335118000180",
+      "incorporationDate": "2020-06-05",
+      "type": { "code": "HEAD", "label": "Matriz" },
+      "tradeName": "Cnpja",
+      "status": { "code": "ACTIVE", "label": "Ativa" },
+      "address": {
+        "city": "São Paulo",
+        "state": "SP",
+        "postalCode": "01452922",
+        "municipality": "3550308"
+      },
+      "phones": [{ "number": "+5511971564144", "type": { "code": "MOBILE", "label": "Celular" } }],
+      "primaryActivity": {
+        "code": "6311900",
+        "label": "Tratamento de dados, provedores de serviços de aplicação e serviços de hospedagem na internet"
+      },
+      "company": {
+        "id": "37335118",
+        "legalName": "CNPJA TECNOLOGIA LTDA"
+      }
+    },
+    {
+      "updatedAt": "2026-01-27T03:00:00.000Z",
+      "taxId": "99888777000155",
+      "incorporationDate": "2021-08-02",
+      "type": { "code": "BRANCH", "label": "Filial" },
+      "tradeName": "Padaria Exemplo",
+      "status": { "code": "SUSPENDED", "label": "Suspensa" },
+      "address": {
+        "city": "São Paulo",
+        "state": "SP",
+        "postalCode": "05001000",
+        "municipality": "3550308"
+      },
+      "phones": [{ "number": "11987654321", "type": { "code": "MOBILE", "label": "Celular" } }],
+      "primaryActivity": {
+        "code": "1091102",
+        "label": "Fabricação de produtos de panificação industrial"
+      },
+      "company": {
+        "id": "99888777",
+        "legalName": "PADARIA EXEMPLO SA"
+      }
+    }
+  ]
+}
