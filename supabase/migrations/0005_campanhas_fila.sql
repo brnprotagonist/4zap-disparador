@@ -5,7 +5,9 @@
 -- /api/fila/processar, com o segredo FILA_SEGREDO); quem reivindica as
 -- linhas vencidas é a função `claim_envios_vencidos`, atômica com
 -- FOR UPDATE SKIP LOCKED, para dois processadores nunca pegarem a mesma
--- linha. Campanhas pausadas ou canceladas são ignoradas na reivindicação.
+-- linha. Campanhas pausadas ou canceladas são ignoradas na reivindicação,
+-- e o claim é a única porta de saída: confere janela de horário, "não
+-- aceitou contato" e a regra dos 90 dias na hora de enviar.
 -- Status entregue/lida/respondida serão gravados pelo webhook (tarefa #9);
 -- as pausas automáticas por qualidade/erros são da tarefa #10 e usam o
 -- campo `status` da campanha.
@@ -39,10 +41,12 @@ create table public.envios (
   telefone_e164 text not null,
   razao_social text not null default '',
   agendado_para timestamptz not null,
+  -- `incerto`: falha ambígua do canal (a mensagem pode ter saído); não
+  -- volta para a fila sozinha.
   status text not null default 'na_fila' check (
     status in (
       'na_fila', 'enviando', 'enviada', 'entregue',
-      'lida', 'respondida', 'falhou', 'cancelada'
+      'lida', 'respondida', 'falhou', 'cancelada', 'incerto'
     )
   ),
   -- Chave de idempotência passada ao canal (biz_opaque_callback_data):
@@ -191,11 +195,45 @@ create policy envios_delete_da_sua_conta
     )
   );
 
--- Reivindica atomicamente o próximo lote da fila: só linhas vencidas de
--- campanhas ativas, marcadas `enviando`. SKIP LOCKED garante que dois
--- processadores peguem lotes diferentes. Devolve os dados do modelo para
--- o painel enviar sem outra consulta.
-create or replace function public.claim_envios_vencidos(p_limite integer default 10)
+-- Quem entra em "não aceitou contato" sai da fila na hora: os envios ainda
+-- na fila daquele telefone, na mesma Conta, viram `cancelada`.
+create or replace function public.cancelar_envios_nao_aceitou()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.envios
+  set status = 'cancelada',
+      ultimo_erro = 'nao_aceitou_contato',
+      atualizado_em = now()
+  where envios.conta_id = new.conta_id
+    and envios.telefone_e164 = new.telefone_e164
+    and envios.status = 'na_fila';
+  return null;
+end;
+$$;
+
+revoke all on function public.cancelar_envios_nao_aceitou() from public;
+revoke execute on function public.cancelar_envios_nao_aceitou() from anon, authenticated;
+
+create trigger nao_aceitou_contato_cancela_envios
+  after insert or update of conta_id, telefone_e164 on public.nao_aceitou_contato
+  for each row
+  execute function public.cancelar_envios_nao_aceitou();
+
+-- Única porta de saída da fila. Reivindica atomicamente o próximo lote
+-- (no máximo 100): só linhas vencidas de campanhas ativas, e só de segunda
+-- a sexta, das 9h às 17h de Brasília. Antes, cancela as vencidas cujo
+-- telefone está em "não aceitou contato" ou já tem envio de outra campanha
+-- da Conta nos últimos 90 dias; no mesmo lote sai no máximo um envio por
+-- telefone. SKIP LOCKED garante que dois processadores peguem lotes
+-- diferentes. `p_agora` existe para os testes; o painel não o passa.
+create or replace function public.claim_envios_vencidos(
+  p_limite integer default 10,
+  p_agora timestamptz default now()
+)
 returns table (
   envio_id uuid,
   conta_id uuid,
@@ -208,44 +246,117 @@ returns table (
   idioma_modelo text,
   imagem_url_modelo text
 )
-language sql
+language plpgsql
 security definer
 set search_path = public
 as $$
-  with vencidos as (
-    select e.id
+#variable_conflict use_column
+declare
+  v_local timestamp := p_agora at time zone 'America/Sao_Paulo';
+begin
+  if extract(isodow from v_local) not between 1 and 5
+    or v_local::time < time '09:00'
+    or v_local::time >= time '17:00'
+  then
+    return;
+  end if;
+
+  with bloqueados as (
+    select
+      e.id,
+      case
+        when exists (
+          select 1
+          from public.nao_aceitou_contato as n
+          where n.conta_id = e.conta_id
+            and n.telefone_e164 = e.telefone_e164
+        ) then 'nao_aceitou_contato'
+        else 'enviado_nos_90_dias'
+      end as motivo
     from public.envios as e
     join public.campanhas as c on c.id = e.campanha_id
     where e.status = 'na_fila'
-      and e.agendado_para <= now()
+      and e.agendado_para <= p_agora
+      and c.status = 'ativa'
+      and (
+        exists (
+          select 1
+          from public.nao_aceitou_contato as n
+          where n.conta_id = e.conta_id
+            and n.telefone_e164 = e.telefone_e164
+        )
+        or exists (
+          select 1
+          from public.envios as o
+          where o.conta_id = e.conta_id
+            and o.telefone_e164 = e.telefone_e164
+            and o.campanha_id <> e.campanha_id
+            and o.status in ('enviando', 'enviada', 'entregue', 'lida', 'respondida', 'incerto')
+            and coalesce(o.enviado_em, o.atualizado_em) >= p_agora - interval '90 days'
+        )
+      )
+    for update of e skip locked
+  )
+  update public.envios as e
+  set status = 'cancelada',
+      ultimo_erro = bloqueados.motivo,
+      atualizado_em = p_agora
+  from bloqueados
+  where e.id = bloqueados.id;
+
+  return query
+  with candidatos as (
+    select e.id, e.conta_id, e.telefone_e164, e.agendado_para, e.criado_em
+    from public.envios as e
+    join public.campanhas as c on c.id = e.campanha_id
+    where e.status = 'na_fila'
+      and e.agendado_para <= p_agora
       and c.status = 'ativa'
     order by e.agendado_para, e.criado_em
     for update of e skip locked
-    limit greatest(p_limite, 1)
+    limit least(greatest(p_limite, 1), 100)
+  ),
+  vencidos as (
+    select candidatos.id
+    from (
+      select
+        candidatos.id,
+        row_number() over (
+          partition by candidatos.conta_id, candidatos.telefone_e164
+          order by candidatos.agendado_para, candidatos.criado_em
+        ) as ordem
+      from candidatos
+    ) as candidatos
+    where candidatos.ordem = 1
   )
   update public.envios as e
   set status = 'enviando',
       tentativas = e.tentativas + 1,
-      atualizado_em = now()
+      atualizado_em = p_agora
   from vencidos, public.campanhas as c, public.modelos as m
   where e.id = vencidos.id
     and c.id = e.campanha_id
     and m.id = c.modelo_id
   returning
-    e.id as envio_id,
+    e.id,
     e.conta_id,
     e.campanha_id,
-    c.status as campanha_status,
+    c.status,
     e.telefone_e164,
     e.chave_idempotencia,
     e.tentativas,
-    m.nome as nome_modelo,
-    m.idioma as idioma_modelo,
-    m.imagem_url as imagem_url_modelo;
+    m.nome,
+    m.idioma,
+    m.imagem_url;
+end;
 $$;
 
-revoke all on function public.claim_envios_vencidos(integer) from public;
-grant execute on function public.claim_envios_vencidos(integer) to service_role;
+-- O Supabase dá execute em toda função nova do schema public para anon e
+-- authenticated (default privileges); `from public` não tira esses grants.
+revoke all on function public.claim_envios_vencidos(integer, timestamptz) from public;
+revoke execute on function public.claim_envios_vencidos(integer, timestamptz)
+  from anon, authenticated;
+grant execute on function public.claim_envios_vencidos(integer, timestamptz) to service_role;
 
 -- Toda hora... não: todo minuto o cron acorda o painel, que reivindica o
 -- lote e envia. A URL e o segredo vivem em configurações do banco
@@ -280,6 +391,7 @@ end;
 $$;
 
 revoke all on function public.disparar_fila_painel() from public;
+revoke execute on function public.disparar_fila_painel() from anon, authenticated;
 grant execute on function public.disparar_fila_painel() to service_role;
 
 select cron.schedule(

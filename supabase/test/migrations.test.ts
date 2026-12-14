@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aplicarMigration, criarBancoVazio, listarMigrations } from './harness';
+import { aplicarMigration, criarBancoVazio, listarMigrations, MIGRAR_TIMEOUT } from './harness';
 
 describe('migrations do Supabase', () => {
   it('aplicam todas, em ordem, sem erro', async () => {
@@ -11,5 +11,5 @@ describe('migrations do Supabase', () => {
     }
     expect(aplicadas.length).toBeGreaterThanOrEqual(7);
     await db.close();
-  });
+  }, MIGRAR_TIMEOUT);
 });

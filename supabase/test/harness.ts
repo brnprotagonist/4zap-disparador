@@ -3,6 +3,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 
+// Subir o PGlite e aplicar todas as migrations leva alguns segundos.
+export const MIGRAR_TIMEOUT = 60_000;
+
 const PASTA_MIGRATIONS = fileURLToPath(new URL('../migrations/', import.meta.url));
 
 // O que o Supabase gerenciado já traz e o PGlite não tem: papéis da API,
