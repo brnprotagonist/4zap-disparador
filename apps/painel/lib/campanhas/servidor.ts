@@ -12,6 +12,8 @@ import {
   obterTelefonesNaoAceitouContato,
   obterTelefonesRecentes90Dias,
 } from '@/lib/listas/servidor';
+import { obterCanalEModo } from '@/lib/modelos/canal-servidor';
+import { avaliarUsoKapsoMes, erroBloqueioUsoKapso } from '@/lib/protecoes/uso-kapso';
 import { LIMITE_KAPSO_MES } from './custo';
 import { agendarEnvios } from './ritmo';
 import {
@@ -155,11 +157,32 @@ export async function lerUsoKapsoMes(canal: CanalWhatsApp | null): Promise<UsoKa
   const proximo = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth() + 1, 1));
   const fim = `${proximo.getUTCFullYear()}-${String(proximo.getUTCMonth() + 1).padStart(2, '0')}-01`;
   const uso = await canal.lerUsoMes({ inicio, fim });
+  const avaliacao = avaliarUsoKapsoMes({ mensagensFaturaveis: uso.mensagensFaturaveis });
   return {
     mensagensFaturaveis: uso.mensagensFaturaveis,
     limite: LIMITE_KAPSO_MES,
     simulado: false,
+    nivel: avaliacao.nivel,
+    mensagem: avaliacao.mensagem,
   };
+}
+
+/**
+ * Bloqueia a confirmação de nova Campanha com o uso da Kapso no limite
+ * do plano grátis (100% de 2.000). Falha de leitura não bloqueia: a
+ * fila e o teto de 250/24h seguem protegendo os envios.
+ */
+async function bloquearSeUsoKapsoEstourado(): Promise<void> {
+  let uso: UsoKapsoMes;
+  try {
+    const { canal } = obterCanalEModo();
+    uso = await lerUsoKapsoMes(canal);
+  } catch {
+    return;
+  }
+  const avaliacao = avaliarUsoKapsoMes({ mensagensFaturaveis: uso.mensagensFaturaveis });
+  const erro = erroBloqueioUsoKapso(avaliacao);
+  if (erro) throw new Error(erro);
 }
 
 export interface ResultadoCriacaoCampanha {
@@ -181,6 +204,7 @@ export async function criarCampanha(
   entrada: CampanhaValidada,
   agora: Date = new Date(),
 ): Promise<ResultadoCriacaoCampanha> {
+  await bloquearSeUsoKapsoEstourado();
   const modelo = await obterModeloDaConta(contaId, entrada.modeloId);
   const aprovados = baloesAprovadosDoModelo({ balao2: modelo.balao_2, balao3: modelo.balao_3 });
   const semModelo = baloesSemModeloAprovado(entrada.baloes, aprovados);
@@ -289,6 +313,7 @@ interface LinhaCampanha {
   empresas_por_dia: number;
   baloes: number[] | null;
   status: string;
+  aviso_pausa: string | null;
   criado_em: string;
 }
 
@@ -298,7 +323,9 @@ export async function listarCampanhasDaConta(contaId: string): Promise<CampanhaG
   const [{ data: campanhas, error }, { data: envios }, modelos] = await Promise.all([
     supabase
       .from('campanhas')
-      .select('id,nome,lista_id,modelo_id,quantidade,dias,empresas_por_dia,baloes,status,criado_em')
+      .select(
+        'id,nome,lista_id,modelo_id,quantidade,dias,empresas_por_dia,baloes,status,aviso_pausa,criado_em',
+      )
       .eq('conta_id', contaId)
       .order('criado_em', { ascending: false }),
     supabase.from('envios').select('campanha_id,status').eq('conta_id', contaId),
@@ -330,6 +357,7 @@ export async function listarCampanhasDaConta(contaId: string): Promise<CampanhaG
       empresasPorDia: linha.empresas_por_dia,
       baloes: linha.baloes ?? [1],
       status: linha.status as StatusCampanha,
+      avisoPausa: linha.aviso_pausa ?? null,
       criadoEm: linha.criado_em,
       enviosPorStatus: contagem.get(linha.id) ?? {},
     };
@@ -392,16 +420,28 @@ export async function mudarStatusCampanha(
     if (statusAtual !== 'ativa') throw new Error('Só uma campanha ativa pode ser pausada.');
     novo = 'pausada';
   } else if (acao === 'retomar') {
-    if (statusAtual !== 'pausada') throw new Error('Só uma campanha pausada pode ser retomada.');
+    if (statusAtual !== 'pausada' && statusAtual !== 'parada') {
+      throw new Error('Só uma campanha pausada ou parada pode ser retomada.');
+    }
     novo = 'ativa';
   } else {
     if (statusAtual === 'cancelada') throw new Error('Esta campanha já está cancelada.');
     novo = 'cancelada';
   }
 
+  const valores: Record<string, unknown> = {
+    status: novo,
+    atualizado_em: new Date().toISOString(),
+  };
+  if (acao === 'retomar') {
+    // Quem retoma passou pela aba Número e conferiu a qualidade: limpa o aviso.
+    valores.aviso_pausa = null;
+    valores.erro_pausa_codigo = null;
+    valores.pausa_em = null;
+  }
   const { error: erroUpdate } = await supabase
     .from('campanhas')
-    .update({ status: novo, atualizado_em: new Date().toISOString() })
+    .update(valores)
     .eq('conta_id', contaId)
     .eq('id', campanhaId);
   if (erroUpdate) throw new Error(erroUpdate.message);

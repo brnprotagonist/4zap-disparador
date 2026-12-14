@@ -15,6 +15,7 @@
 
 import type { CanalWhatsApp } from '@4zap/whatsapp';
 import { IDIOMA_MODELO } from '../modelos/validacao';
+import { limitarLote24h } from '../protecoes/limite-24h';
 
 export const MAX_TENTATIVAS_FILA = 3;
 
@@ -40,6 +41,13 @@ export interface DependenciasProcessamento {
   aoReagendar(envioId: string, erro: string): Promise<void>;
   /** Marca como cancelada quando a campanha já não está ativa. */
   aoCancelar(envioId: string): Promise<void>;
+  /**
+   * Telefones distintos já enviados nas últimas 24h (teto da Meta de
+   * 250 empresas diferentes/24h). O lote é cortado pelo restante; o que
+   * passa do teto volta para a fila pela mesma `aoReagendar`.
+   */
+  telefonesDistintosUltimas24h?: readonly string[];
+  limiteDiario24h?: number;
 }
 
 export interface ResumoProcessamento {
@@ -48,6 +56,8 @@ export interface ResumoProcessamento {
   falharam: number;
   reagendadas: number;
   ignoradas: number;
+  /** Voltaram para a fila sem sair: teto de 250 empresas distintas/24h. */
+  adiadasLimite24h: number;
 }
 
 export async function processarLote(
@@ -60,9 +70,25 @@ export async function processarLote(
     falharam: 0,
     reagendadas: 0,
     ignoradas: 0,
+    adiadasLimite24h: 0,
   };
 
-  for (const envio of envios) {
+  // Segunda trava do teto de 250 empresas distintas em 24h (a primeira é
+  // o SQL da migração 0008): o que passa do restante nem tenta sair e
+  // volta para a fila para a próxima rodada.
+  const { aceitos, adiados } = limitarLote24h(envios, {
+    telefonesJaEnviados: deps.telefonesDistintosUltimas24h ?? [],
+    ...(deps.limiteDiario24h !== undefined ? { limite: deps.limiteDiario24h } : {}),
+  });
+  for (const envio of adiados) {
+    await deps.aoReagendar(
+      envio.id,
+      'Limite da Meta de 250 empresas diferentes em 24 horas: envio adiado para a próxima rodada da fila.',
+    );
+    resumo.adiadasLimite24h += 1;
+  }
+
+  for (const envio of aceitos) {
     // Campanha pausada/cancelada nunca envia (o claim já filtra; isto é
     // a segunda trava, caso ela tenha sido pausada entre o claim e aqui).
     if (envio.campanhaStatus !== 'ativa') {
