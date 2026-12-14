@@ -6,6 +6,7 @@ import { adicionarNaoAceitouContato } from '@/lib/listas/servidor';
 import { classificarResposta } from '../respostas/classificador';
 import {
   processarEventosWebhook,
+  STATUS_EM_CONVERSA,
   statusDeOndePodeMover,
   type DependenciasWebhook,
   type EnvioDoWebhook,
@@ -29,6 +30,7 @@ interface LinhaEnvioWebhook {
   telefone_e164: string;
   razao_social: string;
   status: string;
+  enviado_em: string | null;
 }
 
 function paraEnvio(linha: LinhaEnvioWebhook): EnvioDoWebhook {
@@ -40,10 +42,12 @@ function paraEnvio(linha: LinhaEnvioWebhook): EnvioDoWebhook {
     telefoneE164: linha.telefone_e164,
     razaoSocial: linha.razao_social,
     status: linha.status as StatusEnvioBanco,
+    enviadoEm: linha.enviado_em,
   };
 }
 
-const COLUNAS_ENVIO = 'id,conta_id,campanha_id,empresa_id,telefone_e164,razao_social,status';
+const COLUNAS_ENVIO =
+  'id,conta_id,campanha_id,empresa_id,telefone_e164,razao_social,status,enviado_em';
 
 async function buscarEnvioPorMensagem(
   supabase: ClienteAdmin,
@@ -69,7 +73,7 @@ async function buscarEnvioPorTelefone(
     .from('envios')
     .select(COLUNAS_ENVIO)
     .eq('telefone_e164', telefoneE164)
-    .in('status', ['enviando', 'enviada', 'entregue', 'lida'])
+    .in('status', [...STATUS_EM_CONVERSA])
     .order('criado_em', { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -127,12 +131,13 @@ export function criarDependenciasWebhook(
       return data && data.length === 1 ? (data[0]?.id as string) : null;
     },
 
-    async atualizarStatusEnvio(envio, novoStatus, ultimoErro) {
+    async atualizarStatusEnvio(envio, novoStatus, ultimoErro, enviadoEm) {
       const valores: Record<string, unknown> = {
         status: novoStatus,
         atualizado_em: new Date().toISOString(),
       };
       if (ultimoErro !== null) valores.ultimo_erro = ultimoErro;
+      if (enviadoEm !== null) valores.enviado_em = enviadoEm;
       const { error } = await supabase
         .from('envios')
         .update(valores)

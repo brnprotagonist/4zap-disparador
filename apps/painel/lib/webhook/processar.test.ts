@@ -7,6 +7,7 @@ import {
   podeMoverStatus,
   processarEventoWebhook,
   processarEventosWebhook,
+  STATUS_EM_CONVERSA,
   statusBancoDe,
   statusDeOndePodeMover,
   type DependenciasWebhook,
@@ -43,7 +44,7 @@ interface Mundo {
   naoAceitou: Array<{ contaId: string; telefone: string }>;
   removidos: Array<{ contaId: string; telefone: string }>;
   pausas: Array<{ contaId: string; campanhaId: string; codigo: number; aviso: string }>;
-  status: Array<{ envioId: string; novo: string }>;
+  status: Array<{ envioId: string; novo: string; enviadoEm: string | null }>;
 }
 
 function envio(parcial: Partial<EnvioDoWebhook> = {}): EnvioDoWebhook {
@@ -55,6 +56,7 @@ function envio(parcial: Partial<EnvioDoWebhook> = {}): EnvioDoWebhook {
     telefoneE164: '+5511999998888',
     razaoSocial: 'Empresa Exemplo',
     status: 'enviada',
+    enviadoEm: '2026-12-14T11:00:00.000Z',
     ...parcial,
   };
 }
@@ -84,10 +86,14 @@ function criarMundo(inicial: EnvioDoWebhook = envio()): Mundo {
         telefone === '+5511999998888' ? (mundo.envios.get('envio-1') ?? null) : null,
       ),
       contaUnica: vi.fn(async () => 'conta-1'),
-      atualizarStatusEnvio: vi.fn(async (env, novoStatus) => {
-        mundo.status.push({ envioId: env.id, novo: novoStatus });
+      atualizarStatusEnvio: vi.fn(async (env, novoStatus, _ultimoErro, enviadoEm) => {
+        void _ultimoErro;
+        mundo.status.push({ envioId: env.id, novo: novoStatus, enviadoEm });
         const guardado = mundo.envios.get(env.id);
-        if (guardado) guardado.status = novoStatus;
+        // Mesmo filtro do UPDATE no banco (servidor.ts).
+        if (!guardado || !statusDeOndePodeMover(novoStatus).includes(guardado.status)) return;
+        guardado.status = novoStatus;
+        if (enviadoEm !== null) guardado.enviadoEm = enviadoEm;
       }),
       adicionarNaoAceitou: vi.fn(async (contaId: string, telefone: string) => {
         mundo.naoAceitou.push({ contaId, telefone });
@@ -127,8 +133,61 @@ describe('podeMoverStatus', () => {
     expect(podeMoverStatus('enviada', 'falhou')).toBe(true);
     expect(statusBancoDe('lido')).toBe('lida');
     expect(statusBancoDe('naoEnviado')).toBe('falhou');
-    expect(statusDeOndePodeMover('lida')).toEqual(['na_fila', 'enviando', 'enviada', 'entregue']);
+    expect(statusDeOndePodeMover('lida')).toEqual([
+      'na_fila',
+      'enviando',
+      'incerto',
+      'enviada',
+      'entregue',
+    ]);
     expect(statusDeOndePodeMover('falhou')).not.toContain('respondida');
+  });
+});
+
+describe('envio incerto (falha ambígua depois do POST)', () => {
+  const agora = new Date('2026-12-14T12:00:00.000Z');
+
+  function mundoIncerto(): Mundo {
+    const mundo = criarMundo(envio({ status: 'incerto', enviadoEm: null }));
+    // O envio incerto não tem id externo: o casamento vem pelo telefone.
+    vi.mocked(mundo.deps.buscarEnvioPorMensagem).mockResolvedValue(null);
+    return mundo;
+  }
+
+  it('a busca por telefone considera o envio incerto como em conversa', () => {
+    expect(STATUS_EM_CONVERSA).toContain('incerto');
+  });
+
+  it('delivered para envio incerto vira entregue e preenche enviado_em', async () => {
+    const mundo = mundoIncerto();
+    const resumo = await processarEventoWebhook(ler(entregue), mundo.deps, agora);
+    expect(resumo.statusAtualizado).toBe('entregue');
+    expect(mundo.deps.buscarEnvioPorTelefone).toHaveBeenCalledWith('+5511999998888');
+    expect(mundo.envios.get('envio-1')).toMatchObject({
+      status: 'entregue',
+      enviadoEm: '2026-12-14T12:00:00.000Z',
+    });
+  });
+
+  it('failed para envio incerto vira falhou sem enviado_em', async () => {
+    const mundo = mundoIncerto();
+    const falhou: EventoWebhook = {
+      tipo: 'statusMensagem',
+      nomeEvento: 'whatsapp.message.failed',
+      idMensagem: 'wamid.789',
+      status: 'falhou',
+      destino: '5511999998888',
+    };
+    const resumo = await processarEventoWebhook(falhou, mundo.deps, agora);
+    expect(resumo.statusAtualizado).toBe('falhou');
+    expect(mundo.envios.get('envio-1')).toMatchObject({ status: 'falhou', enviadoEm: null });
+  });
+
+  it('envio que já tem enviado_em não tem o instante sobrescrito', async () => {
+    const mundo = criarMundo();
+    await processarEventoWebhook(ler(entregue), mundo.deps, agora);
+    expect(mundo.status).toEqual([{ envioId: 'envio-1', novo: 'entregue', enviadoEm: null }]);
+    expect(mundo.envios.get('envio-1')?.enviadoEm).toBe('2026-12-14T11:00:00.000Z');
   });
 });
 

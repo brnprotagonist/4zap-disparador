@@ -22,6 +22,23 @@ export interface RespostaPedidoFila {
   corpo: { ok: boolean; erro?: string } & Partial<ResumoProcessamento>;
 }
 
+/** O canal do WhatsApp não sobe (variável ausente ou inválida): nada sai. */
+export class ErroFilaNaoConfigurada extends Error {
+  override name = 'ErroFilaNaoConfigurada';
+}
+
+/** Cria o canal ou recusa o lote com o motivo, que não carrega segredo. */
+export function canalConfigurado<T>(criar: () => T): T {
+  try {
+    return criar();
+  } catch (causa) {
+    const motivo = causa instanceof Error ? causa.message : 'erro desconhecido';
+    throw new ErroFilaNaoConfigurada(`Canal do WhatsApp não configurado: ${motivo}`, {
+      cause: causa,
+    });
+  }
+}
+
 /** Atende o pedido do cron: confere o segredo e processa o lote devido. */
 export async function atenderPedidoFila(entrada: {
   segredoInformado: string | null;
@@ -40,6 +57,13 @@ export async function atenderPedidoFila(entrada: {
   if (!segredoConfere(entrada.segredoInformado, entrada.segredoEsperado)) {
     return { status: 401, corpo: { ok: false, erro: 'Segredo da fila inválido.' } };
   }
-  const resumo = await entrada.processar();
-  return { status: 200, corpo: { ok: true, ...resumo } };
+  try {
+    const resumo = await entrada.processar();
+    return { status: 200, corpo: { ok: true, ...resumo } };
+  } catch (erro) {
+    if (erro instanceof ErroFilaNaoConfigurada) {
+      return { status: 503, corpo: { ok: false, erro: erro.message } };
+    }
+    throw erro;
+  }
 }

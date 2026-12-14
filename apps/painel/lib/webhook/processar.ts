@@ -8,7 +8,9 @@
  * efeito é idempotente). Evento já concluído volta como duplicado sem
  * mudar nada e sem chamar a IA. A chave vem só do corpo assinado. Os
  * status do Envio só andam para a frente (enviada -> entregue -> lida
- * -> respondida; falhou é terminal).
+ * -> respondida; falhou é terminal). Um Envio `incerto` (falha ambígua
+ * depois do POST, sem id externo) casa pelo telefone e se reconcilia
+ * pelo primeiro status que a Meta mandar.
  *
  * Regras dos erros mapeados (ver packages/whatsapp/src/erros.ts):
  * - 131050: o contato entra em "não aceitou contato" (silencioso);
@@ -34,7 +36,24 @@ import {
 
 /** Status do Envio no banco (tabela envios da migração 0005). */
 export type StatusEnvioBanco =
-  'na_fila' | 'enviando' | 'enviada' | 'entregue' | 'lida' | 'respondida' | 'falhou' | 'cancelada';
+  | 'na_fila'
+  | 'enviando'
+  | 'incerto'
+  | 'enviada'
+  | 'entregue'
+  | 'lida'
+  | 'respondida'
+  | 'falhou'
+  | 'cancelada';
+
+/** Status de um Envio que ainda pode receber status ou resposta da Meta. */
+export const STATUS_EM_CONVERSA: readonly StatusEnvioBanco[] = [
+  'enviando',
+  'incerto',
+  'enviada',
+  'entregue',
+  'lida',
+];
 
 /** Linha do Envio casado com o evento, já com a Conta resolvida. */
 export interface EnvioDoWebhook {
@@ -45,6 +64,7 @@ export interface EnvioDoWebhook {
   telefoneE164: string;
   razaoSocial: string;
   status: StatusEnvioBanco;
+  enviadoEm: string | null;
 }
 
 /** Resposta a gravar na caixa de entrada (sem enviar nada de volta). */
@@ -85,10 +105,12 @@ export interface DependenciasWebhook {
   buscarEnvioPorTelefone(telefoneE164: string): Promise<EnvioDoWebhook | null>;
   /** Conta única do sistema (primeira versão), ou null se houver várias. */
   contaUnica(): Promise<string | null>;
+  /** `enviadoEm` não nulo preenche enviado_em (o Envio ainda não tinha). */
   atualizarStatusEnvio(
     envio: EnvioDoWebhook,
     novoStatus: StatusEnvioBanco,
     ultimoErro: string | null,
+    enviadoEm: string | null,
   ): Promise<void>;
   adicionarNaoAceitou(contaId: string, telefoneE164: string, motivo: string): Promise<void>;
   removerNumeroDasListas(contaId: string, telefoneE164: string): Promise<void>;
@@ -116,6 +138,7 @@ export interface ResumoEventoWebhook {
 const ORDEM_STATUS: Readonly<Record<StatusEnvioBanco, number>> = {
   na_fila: 0,
   enviando: 1,
+  incerto: 1,
   enviada: 2,
   entregue: 3,
   lida: 4,
@@ -141,6 +164,22 @@ export function statusDeOndePodeMover(novo: StatusEnvioBanco): StatusEnvioBanco[
   return (Object.keys(ORDEM_STATUS) as StatusEnvioBanco[]).filter((atual) =>
     podeMoverStatus(atual, novo),
   );
+}
+
+const STATUS_DE_QUEM_SAIU: ReadonlySet<StatusEnvioBanco> = new Set([
+  'enviada',
+  'entregue',
+  'lida',
+  'respondida',
+]);
+
+/** Instante a gravar em enviado_em: só se a mensagem saiu e ainda não tinha. */
+export function enviadoEmAoMover(
+  envio: EnvioDoWebhook,
+  novo: StatusEnvioBanco,
+  agora: Date,
+): string | null {
+  return envio.enviadoEm === null && STATUS_DE_QUEM_SAIU.has(novo) ? agora.toISOString() : null;
 }
 
 /** Status próprio do canal virado status do banco. */
@@ -271,13 +310,14 @@ export async function processarEventoWebhook(
   if (evento.tipo === 'mensagemRecebida') {
     return processarMensagemRecebida(evento, chave, deps, agora, resumo);
   }
-  return processarStatusOuErro(evento, chave, deps, resumo);
+  return processarStatusOuErro(evento, chave, deps, agora, resumo);
 }
 
 async function processarStatusOuErro(
   evento: Extract<EventoWebhook, { tipo: 'statusMensagem' | 'erroMensagem' }>,
   chave: string,
   deps: DependenciasWebhook,
+  agora: Date,
   resumo: ResumoEventoWebhook,
 ): Promise<ResumoEventoWebhook> {
   const destino = evento.destino;
@@ -310,6 +350,7 @@ async function processarStatusOuErro(
       envio,
       statusNovo,
       statusNovo === 'falhou' ? detalheErro : null,
+      enviadoEmAoMover(envio, statusNovo, agora),
     );
     resumo.statusAtualizado = statusNovo;
   }
@@ -392,7 +433,12 @@ async function processarMensagemRecebida(
   resumo.respostaSalva = true;
 
   if (envio && podeMoverStatus(envio.status, 'respondida')) {
-    await deps.atualizarStatusEnvio(envio, 'respondida', null);
+    await deps.atualizarStatusEnvio(
+      envio,
+      'respondida',
+      null,
+      enviadoEmAoMover(envio, 'respondida', agora),
+    );
     resumo.statusAtualizado = 'respondida';
   }
 

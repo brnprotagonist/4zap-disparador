@@ -13,8 +13,10 @@ create table public.nao_aceitou_contato (
 );
 
 -- MEI entra como coluna (não existia em 0002): a lista limpa exclui MEI.
+-- null = MEI não checado (a origem não trouxe natureza jurídica nem
+-- SIMEI, ou a planilha não tem a coluna `mei`); a empresa segue na lista.
 alter table public.empresas
-  add column eh_mei boolean not null default false;
+  add column eh_mei boolean;
 
 create index nao_aceitou_contato_conta_id_idx
   on public.nao_aceitou_contato (conta_id);
