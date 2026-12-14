@@ -1,4 +1,19 @@
 import { expect, test } from '@playwright/test';
+import { limparCriadosPeloE2E } from './limpeza.ts';
+
+const carimbo = Date.now();
+const nomeLista = `E2E Listas ${carimbo}`;
+const razaoSocialAceita = `Empresa E2E Uma ${carimbo}`;
+
+test.afterAll(async () => {
+  const email = process.env.E2E_EMAIL;
+  const senha = process.env.E2E_PASSWORD;
+  if (!email || !senha) return;
+  await limparCriadosPeloE2E(email, senha, [
+    { tabela: 'listas', filtros: { nome: nomeLista } },
+    { tabela: 'empresas', filtros: { cnpj: '11222333000181', razao_social: razaoSocialAceita } },
+  ]);
+});
 
 test('aba Listas importa CSV com prévia/recusadas e mostra contagens da lista limpa', async ({
   page,
@@ -22,10 +37,9 @@ test('aba Listas importa CSV com prévia/recusadas e mostra contagens da lista l
     page.getByRole('heading', { name: 'Não aceitou contato', exact: true }),
   ).toBeVisible();
 
-  const nomeLista = `E2E Listas ${Date.now()}`;
   const csv = [
     'cnpj,razao_social,celular',
-    '11222333000181,Empresa E2E Uma,(11) 98765-4321',
+    `11222333000181,${razaoSocialAceita},(11) 98765-4321`,
     '37335118000180,Empresa E2E Fixo,1130000000',
     '99888777000155,Empresa E2E Invalida,123',
   ].join('\n');

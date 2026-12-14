@@ -45,7 +45,8 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL,
-    trace: 'retain-on-failure',
+    // O trace gravaria o fill de E2E_PASSWORD num zip em test-results/.
+    trace: 'off',
   },
   projects: [
     {
