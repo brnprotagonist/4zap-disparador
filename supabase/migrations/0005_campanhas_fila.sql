@@ -358,10 +358,12 @@ revoke execute on function public.claim_envios_vencidos(integer, timestamptz)
   from anon, authenticated;
 grant execute on function public.claim_envios_vencidos(integer, timestamptz) to service_role;
 
--- Toda hora... não: todo minuto o cron acorda o painel, que reivindica o
--- lote e envia. A URL e o segredo vivem em configurações do banco
--- (PAINEL_URL e FILA_SEGREDO no .env do painel; no banco, via
--- `select set_config('app.painel_url', '...', false)` etc.), nunca no SQL.
+-- Todo minuto o cron acorda o painel, que reivindica o lote e envia. A URL
+-- e o segredo (PAINEL_URL e FILA_SEGREDO no .env do painel) ficam no
+-- Supabase Vault, com os nomes `painel_url` e `fila_segredo`: no Supabase
+-- gerenciado, `set_config` vale só na sessão e `ALTER DATABASE SET app.*`
+-- exige superusuário. Sem os dois segredos, o cron avisa nos logs do
+-- Postgres e não chama o painel. Passo a passo no README.
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
@@ -372,12 +374,22 @@ security definer
 set search_path = public
 as $$
 declare
-  v_url text := current_setting('app.painel_url', true);
-  v_segredo text := current_setting('app.fila_segredo', true);
+  v_url text;
+  v_segredo text;
 begin
-  if v_url is null or v_url = '' or v_segredo is null or v_segredo = '' then
+  select decrypted_secret into v_url
+  from vault.decrypted_secrets
+  where name = 'painel_url';
+
+  select decrypted_secret into v_segredo
+  from vault.decrypted_secrets
+  where name = 'fila_segredo';
+
+  if coalesce(v_url, '') = '' or coalesce(v_segredo, '') = '' then
+    raise warning 'fila de envio parada: crie os segredos painel_url e fila_segredo no Supabase Vault (README, seção do painel)';
     return;
   end if;
+
   perform net.http_post(
     url := rtrim(v_url, '/') || '/api/fila/processar',
     headers := jsonb_build_object(
