@@ -1,0 +1,85 @@
+/**
+ * Tipos da aba Campanhas e da fila (CONTEXT.md: Campanha, Envio).
+ * Os status de envio entregue/lido/respondida serão gravados pelo
+ * webhook (tarefa #9); aqui eles já existem para a fila e a tela.
+ */
+
+export type StatusCampanha = 'ativa' | 'pausada' | 'cancelada' | 'concluida';
+
+export type StatusEnvio =
+  'na_fila' | 'enviando' | 'enviada' | 'entregue' | 'lida' | 'respondida' | 'falhou' | 'cancelada';
+
+export const ROTULOS_STATUS_ENVIO: Readonly<Record<StatusEnvio, string>> = {
+  na_fila: 'Na fila',
+  enviando: 'Enviando',
+  enviada: 'Enviada',
+  entregue: 'Entregue',
+  lida: 'Lida',
+  respondida: 'Respondida',
+  falhou: 'Falhou',
+  cancelada: 'Cancelada',
+};
+
+export const ROTULOS_STATUS_CAMPANHA: Readonly<Record<StatusCampanha, string>> = {
+  ativa: 'Ativa',
+  pausada: 'Pausada',
+  cancelada: 'Cancelada',
+  concluida: 'Concluída',
+};
+
+export interface EnvioGuardado {
+  id: string;
+  telefoneE164: string;
+  razaoSocial: string;
+  agendadoPara: string;
+  status: StatusEnvio;
+  tentativas: number;
+  ultimoErro: string | null;
+  enviadoEm: string | null;
+}
+
+export interface CampanhaGuardada {
+  id: string;
+  nome: string;
+  listaId: string;
+  modeloId: string;
+  nomeModelo: string;
+  categoria: 'marketing' | 'utilidade';
+  quantidade: number;
+  dias: number;
+  empresasPorDia: number;
+  baloes: number[];
+  status: StatusCampanha;
+  criadoEm: string;
+  /** Contagem de envios por status (para a tela e o resumo da campanha). */
+  enviosPorStatus: Partial<Record<StatusEnvio, number>>;
+}
+
+/** Opção de lista para o formulário (resumo da aba Listas). */
+export interface OpcaoLista {
+  id: string;
+  nome: string;
+  quantidadeEmpresas: number;
+}
+
+/** Opção de modelo para o formulário, com os balões que têm modelo aprovado. */
+export interface OpcaoModelo {
+  id: string;
+  nome: string;
+  categoria: 'marketing' | 'utilidade';
+  categoriaAprovada: string | null;
+  status: string;
+  simulado: boolean;
+  /** Balões que podem ser escolhidos: só os com modelo aprovado próprio. */
+  baloesAprovados: number[];
+  temBalao2: boolean;
+  temBalao3: boolean;
+}
+
+/** Uso da Kapso no mês, para mostrar antes de confirmar o disparo. */
+export interface UsoKapsoMes {
+  mensagensFaturaveis: number;
+  limite: number;
+  /** Verdadeiro no Modo sandbox: nenhuma leitura real foi feita. */
+  simulado: boolean;
+}
