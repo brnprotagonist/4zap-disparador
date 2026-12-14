@@ -13,7 +13,8 @@ create table public.eventos_webhook (
   -- evento não casa com nenhum Envio conhecido.
   conta_id uuid references public.contas (id) on delete cascade,
   -- Chave estável do evento (nome + id da mensagem + status/erro):
-  -- única no sistema inteiro, então a repetição é ignorada.
+  -- única no sistema inteiro. Gravada depois dos efeitos; a entrega
+  -- repetida de um evento concluído é ignorada.
   chave_evento text not null unique,
   nome_evento text not null default '',
   tipo text not null default '',

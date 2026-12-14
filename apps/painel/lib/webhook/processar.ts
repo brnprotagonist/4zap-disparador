@@ -1,11 +1,13 @@
 /**
  * Processamento dos eventos do webhook da Kapso (tarefa #9).
  *
- * Cada evento convertido pelo leitor do pacote @4zap/whatsapp é
- * aplicado uma única vez: a chave do evento é gravada antes de qualquer
- * efeito, e a repetição da mesma entrega volta como duplicada sem mudar
- * nada. Os status do Envio só andam para a frente
- * (enviada -> entregue -> lida -> respondida; falhou é terminal).
+ * Cada evento convertido pelo leitor do pacote @4zap/whatsapp conta
+ * como concluído só depois que todos os efeitos deram certo: a chave do
+ * evento é gravada no fim. Se um efeito falha, a rota responde 500, a
+ * Kapso entrega de novo e a nova entrega aplica o que faltou (todo
+ * efeito é idempotente). Evento já concluído volta como duplicado sem
+ * mudar nada e sem chamar a IA. Os status do Envio só andam para a
+ * frente (enviada -> entregue -> lida -> respondida; falhou é terminal).
  *
  * Regras dos erros mapeados (ver packages/whatsapp/src/erros.ts):
  * - 131050: o contato entra em "não aceitou contato" (silencioso);
@@ -62,7 +64,12 @@ export interface RespostaDoWebhook {
 
 /** Efeitos que o processamento pode pedir a quem chama. */
 export interface DependenciasWebhook {
-  /** Grava a chave do evento; `false` quando o evento já foi processado. */
+  /** Verdadeiro quando o evento já foi concluído por outra entrega. */
+  eventoConcluido(chaveEvento: string): Promise<boolean>;
+  /**
+   * Marca o evento como concluído, depois de todos os efeitos. Chave já
+   * gravada (entrega concorrente) também é sucesso.
+   */
   registrarEvento(entrada: {
     chaveEvento: string;
     contaId: string | null;
@@ -72,7 +79,7 @@ export interface DependenciasWebhook {
     statusNovo: string | null;
     codigoErro: number | null;
     detalhe: string;
-  }): Promise<boolean>;
+  }): Promise<void>;
   buscarEnvioPorMensagem(idMensagem: string): Promise<EnvioDoWebhook | null>;
   buscarEnvioPorTelefone(telefoneE164: string): Promise<EnvioDoWebhook | null>;
   /** Conta única do sistema (primeira versão), ou null se houver várias. */
@@ -126,6 +133,13 @@ export function podeMoverStatus(atual: StatusEnvioBanco, novo: StatusEnvioBanco)
   if (novo === 'falhou') return atual !== 'respondida';
   if (atual === 'respondida') return false;
   return ORDEM_STATUS[novo] > ORDEM_STATUS[atual];
+}
+
+/** Status atuais a partir dos quais o Envio pode ir para `novo`. */
+export function statusDeOndePodeMover(novo: StatusEnvioBanco): StatusEnvioBanco[] {
+  return (Object.keys(ORDEM_STATUS) as StatusEnvioBanco[]).filter((atual) =>
+    podeMoverStatus(atual, novo),
+  );
 }
 
 /** Status próprio do canal virado status do banco. */
@@ -247,6 +261,10 @@ export async function processarEventoWebhook(
     return resumo;
   }
 
+  if (await deps.eventoConcluido(chave)) {
+    resumo.duplicado = true;
+    return resumo;
+  }
   if (evento.tipo === 'mensagemRecebida') {
     return processarMensagemRecebida(evento, chave, deps, agora, resumo);
   }
@@ -266,21 +284,19 @@ async function processarStatusOuErro(
   const statusNovo: StatusEnvioBanco =
     evento.tipo === 'erroMensagem' ? 'falhou' : statusBancoDe(evento.status);
 
-  const novo = await deps.registrarEvento({
-    chaveEvento: chave,
-    contaId: envio?.contaId ?? null,
-    nomeEvento: evento.nomeEvento,
-    tipo: evento.tipo,
-    idMensagem: evento.idMensagem,
-    statusNovo,
-    codigoErro: codigo,
-    detalhe: erro !== undefined ? textoDoErro({ erro }) : '',
-  });
-  if (!novo) {
-    resumo.duplicado = true;
-    return resumo;
-  }
+  const concluir = () =>
+    deps.registrarEvento({
+      chaveEvento: chave,
+      contaId: envio?.contaId ?? null,
+      nomeEvento: evento.nomeEvento,
+      tipo: evento.tipo,
+      idMensagem: evento.idMensagem,
+      statusNovo,
+      codigoErro: codigo,
+      detalhe: erro !== undefined ? textoDoErro({ erro }) : '',
+    });
   if (!envio) {
+    await concluir();
     resumo.ignorado = true;
     return resumo;
   }
@@ -305,6 +321,7 @@ async function processarStatusOuErro(
     resumo.numeroSaiuDaLista = codigo === 131026;
     resumo.campanhaPausada = codigo === 131048 || codigo === 131049;
   }
+  await concluir();
   return resumo;
 }
 
@@ -319,6 +336,22 @@ async function processarMensagemRecebida(
   const envio = telefone !== null ? await deps.buscarEnvioPorTelefone(telefone) : null;
   const contaId = envio?.contaId ?? (await deps.contaUnica());
   const texto = evento.texto ?? '';
+  const concluir = () =>
+    deps.registrarEvento({
+      chaveEvento: chave,
+      contaId,
+      nomeEvento: evento.nomeEvento,
+      tipo: evento.tipo,
+      idMensagem: evento.idMensagem,
+      statusNovo: 'respondida',
+      codigoErro: null,
+      detalhe: texto.slice(0, 200),
+    });
+  if (!contaId) {
+    await concluir();
+    resumo.ignorado = true;
+    return resumo;
+  }
 
   // A classificação nunca derruba o webhook: sem chave, sem rede ou
   // custo acima do teto, a Resposta fica sem rótulo para revisão.
@@ -336,25 +369,6 @@ async function processarMensagemRecebida(
   } else {
     classificacao = 'outro';
     custoIaUsd = null;
-  }
-
-  const novo = await deps.registrarEvento({
-    chaveEvento: chave,
-    contaId,
-    nomeEvento: evento.nomeEvento,
-    tipo: evento.tipo,
-    idMensagem: evento.idMensagem,
-    statusNovo: 'respondida',
-    codigoErro: null,
-    detalhe: texto.slice(0, 200),
-  });
-  if (!novo) {
-    resumo.duplicado = true;
-    return resumo;
-  }
-  if (!contaId) {
-    resumo.ignorado = true;
-    return resumo;
   }
 
   const resposta: RespostaDoWebhook = {
@@ -390,6 +404,7 @@ async function processarMensagemRecebida(
       resumo.entrouNaoAceitou = true;
     }
   }
+  await concluir();
   return resumo;
 }
 
