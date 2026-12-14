@@ -1,0 +1,32 @@
+{
+  "data": {
+    "start_time": "2026-12-01T00:00:00Z",
+    "end_time": "2026-12-31T00:00:00Z",
+    "time_basis": "recorded_at",
+    "currency": "USD",
+    "charge_scope": "kapso_recorded_charges",
+    "totals": { "customer_charge_micro_usd": 115000 },
+    "breakdown": [
+      {
+        "usage_kind": "messaging",
+        "customer_charge_micro_usd": 90000,
+        "billable_messages": 1234,
+        "sync": {
+          "status": "synced",
+          "last_synced_at": "2026-12-12T23:30:00Z",
+          "usage_through": "2026-12-12T23:25:00Z"
+        }
+      },
+      {
+        "usage_kind": "calling",
+        "customer_charge_micro_usd": 25000,
+        "coverage": { "status": "supported", "reason": null },
+        "sync": {
+          "status": "synced",
+          "last_synced_at": null,
+          "usage_through": "2026-12-13T00:00:00Z"
+        }
+      }
+    ]
+  }
+}

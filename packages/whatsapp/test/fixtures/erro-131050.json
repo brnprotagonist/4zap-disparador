@@ -1,0 +1,9 @@
+{
+  "error": {
+    "message": "User has opted out of receiving marketing messages from this business.",
+    "type": "OAuthException",
+    "code": 131050,
+    "error_subcode": 131050,
+    "fbtrace_id": "AXk7s_8dR4eVHp9Kq2MmNlO"
+  }
+}
