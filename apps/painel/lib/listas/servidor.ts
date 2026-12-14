@@ -4,8 +4,10 @@ import { normalizarTelefoneBrasil } from '@4zap/empresas';
 import { createAdminClient } from '@/lib/supabase/server-admin';
 import { obterContaIdDoUsuario } from '@/lib/empresas/servidor';
 import { analisarCsv, type EmpresaDoCsv, type ResultadoAnaliseCsv } from './csv';
+import { telefonesEmNaoAceitouContato, telefonesRecentes90Dias } from './impedimentos';
 import {
   aplicarListaLimpa,
+  celularValido,
   ROTULOS_REGRAS_LISTA_LIMPA,
   type EmpresaParaListaLimpa,
   type RegraListaLimpa,
@@ -97,35 +99,20 @@ async function obterEmpresasDaLista(contaId: string, listaId: string): Promise<L
   return empresas as unknown as LinhaEmpresa[];
 }
 
-/** Telefones da Conta que estão em "não aceitou contato" (E.164). */
-export async function obterTelefonesNaoAceitouContato(
+/** Telefones da Conta em "não aceitou contato" (E.164); com `telefones`, só esses. */
+export function obterTelefonesNaoAceitouContato(
   contaId: string,
+  telefones?: Iterable<string>,
 ): Promise<ReadonlySet<string>> {
-  const supabase = createAdminClient();
-  const { data, error } = await supabase
-    .from('nao_aceitou_contato')
-    .select('telefone_e164')
-    .eq('conta_id', contaId);
-  if (error) throw new Error(error.message);
-  return new Set((data ?? []).map((linha) => linha.telefone_e164 as string));
+  return telefonesEmNaoAceitouContato(createAdminClient(), contaId, telefones);
 }
 
-/**
- * Telefones (E.164) da Conta que receberam mensagem nos últimos 90 dias,
- * lidos da tabela de envios (aba Campanhas): uma linha enviada, entregue,
- * lida ou respondida com `enviado_em` dentro da janela.
- */
-export async function obterTelefonesRecentes90Dias(contaId: string): Promise<ReadonlySet<string>> {
-  const supabase = createAdminClient();
-  const desde = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
-  const { data, error } = await supabase
-    .from('envios')
-    .select('telefone_e164')
-    .eq('conta_id', contaId)
-    .in('status', ['enviada', 'entregue', 'lida', 'respondida'])
-    .gte('enviado_em', desde);
-  if (error) throw new Error(error.message);
-  return new Set((data ?? []).map((linha) => linha.telefone_e164 as string));
+/** Telefones da Conta que receberam ou vão receber nos últimos 90 dias; com `telefones`, só esses. */
+export function obterTelefonesRecentes90Dias(
+  contaId: string,
+  telefones?: Iterable<string>,
+): Promise<ReadonlySet<string>> {
+  return telefonesRecentes90Dias(createAdminClient(), contaId, telefones);
 }
 
 export interface PreviaListaLimpa {
@@ -143,9 +130,12 @@ export async function previaListaLimpa(
 ): Promise<PreviaListaLimpa> {
   const linhas = await obterEmpresasDaLista(contaId, listaId);
   const empresas = linhas.map(paraEmpresaDaLista);
+  const telefones = empresas
+    .map(celularValido)
+    .filter((celular): celular is string => celular !== undefined);
   const [naoAceitou, recentes] = await Promise.all([
-    obterTelefonesNaoAceitouContato(contaId),
-    obterTelefonesRecentes90Dias(contaId),
+    obterTelefonesNaoAceitouContato(contaId, telefones),
+    obterTelefonesRecentes90Dias(contaId, telefones),
   ]);
   const resultado: ResultadoListaLimpa = aplicarListaLimpa(empresas, {
     telefonesRecentes90Dias: recentes,
