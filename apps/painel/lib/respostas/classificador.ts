@@ -216,7 +216,8 @@ export async function classificarResposta(
     throw new ErroClassificadorResposta('A IA não devolveu resposta para classificar.');
   }
   const primeira = corpo.choices[0];
-  const mensagem = ehRegistro(primeira) && ehRegistro(primeira.message) ? primeira.message : undefined;
+  const mensagem =
+    ehRegistro(primeira) && ehRegistro(primeira.message) ? primeira.message : undefined;
   const conteudo = mensagem ? textoDe(mensagem.content) : undefined;
   if (conteudo === undefined) {
     throw new ErroClassificadorResposta('A IA devolveu resposta sem texto para classificar.');
@@ -225,7 +226,8 @@ export async function classificarResposta(
   const uso = ehRegistro(corpo.usage) ? corpo.usage : undefined;
   const tokensEntrada = uso ? (numeroDe(uso.prompt_tokens) ?? 0) : 0;
   const tokensSaida = uso ? (numeroDe(uso.completion_tokens) ?? 0) : 0;
-  const custoUsd = custoDeListCost(corpo) ?? estimarCustoClassificadorUsd(tokensEntrada, tokensSaida);
+  const custoUsd =
+    custoDeListCost(corpo) ?? estimarCustoClassificadorUsd(tokensEntrada, tokensSaida);
   if (custoUsd > tetoCustoUsd) {
     throw new ErroClassificadorResposta(
       `Custo da chamada (US$ ${custoUsd.toFixed(6)}) acima do teto de US$ ${tetoCustoUsd}.`,

@@ -65,9 +65,7 @@ describe('classificarResposta', () => {
   it('lança quando o custo devolvido passa do teto', async () => {
     const caro = { ...respostaSair, opencode: { list_cost: 0.02 } };
     const { buscar } = criarFetchEspiao(caro);
-    await expect(
-      classificarResposta('sair', { chaveApi: 'x', buscar }),
-    ).rejects.toThrow(/teto/);
+    await expect(classificarResposta('sair', { chaveApi: 'x', buscar })).rejects.toThrow(/teto/);
   });
 
   it('texto vazio vira "outro" sem chamar a rede', async () => {

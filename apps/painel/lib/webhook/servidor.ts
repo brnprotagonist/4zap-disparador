@@ -1,0 +1,203 @@
+import 'server-only';
+
+import type { EventoWebhook } from '@4zap/whatsapp';
+import { createAdminClient } from '@/lib/supabase/server-admin';
+import { adicionarNaoAceitouContato } from '@/lib/listas/servidor';
+import { classificarResposta } from '../respostas/classificador';
+import {
+  processarEventosWebhook,
+  type DependenciasWebhook,
+  type EnvioDoWebhook,
+  type ResumoEventoWebhook,
+  type StatusEnvioBanco,
+} from './processar';
+
+/**
+ * Dependências do webhook sobre o banco: o cliente administrativo
+ * ignora o RLS, então toda escrita filtra por conta_id explicitamente
+ * (a Conta vem do Envio casado pelo id externo ou pelo telefone).
+ */
+
+type ClienteAdmin = ReturnType<typeof createAdminClient>;
+
+interface LinhaEnvioWebhook {
+  id: string;
+  conta_id: string;
+  campanha_id: string;
+  empresa_id: string | null;
+  telefone_e164: string;
+  razao_social: string;
+  status: string;
+}
+
+function paraEnvio(linha: LinhaEnvioWebhook): EnvioDoWebhook {
+  return {
+    id: linha.id,
+    contaId: linha.conta_id,
+    campanhaId: linha.campanha_id,
+    empresaId: linha.empresa_id,
+    telefoneE164: linha.telefone_e164,
+    razaoSocial: linha.razao_social,
+    status: linha.status as StatusEnvioBanco,
+  };
+}
+
+const COLUNAS_ENVIO = 'id,conta_id,campanha_id,empresa_id,telefone_e164,razao_social,status';
+
+async function buscarEnvioPorMensagem(
+  supabase: ClienteAdmin,
+  idMensagem: string,
+): Promise<EnvioDoWebhook | null> {
+  if (idMensagem.length === 0) return null;
+  const { data, error } = await supabase
+    .from('envios')
+    .select(COLUNAS_ENVIO)
+    .eq('id_mensagem_externo', idMensagem)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? paraEnvio(data as unknown as LinhaEnvioWebhook) : null;
+}
+
+async function buscarEnvioPorTelefone(
+  supabase: ClienteAdmin,
+  telefoneE164: string,
+): Promise<EnvioDoWebhook | null> {
+  // Primeiro os envios ainda em conversa; qualquer outro como reserva.
+  const emConversa = await supabase
+    .from('envios')
+    .select(COLUNAS_ENVIO)
+    .eq('telefone_e164', telefoneE164)
+    .in('status', ['enviando', 'enviada', 'entregue', 'lida'])
+    .order('criado_em', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (emConversa.error) throw new Error(emConversa.error.message);
+  if (emConversa.data) return paraEnvio(emConversa.data as unknown as LinhaEnvioWebhook);
+
+  const { data, error } = await supabase
+    .from('envios')
+    .select(COLUNAS_ENVIO)
+    .eq('telefone_e164', telefoneE164)
+    .order('criado_em', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? paraEnvio(data as unknown as LinhaEnvioWebhook) : null;
+}
+
+/** Monta as dependências do processamento do webhook sobre o Supabase. */
+export function criarDependenciasWebhook(
+  supabase: ClienteAdmin = createAdminClient(),
+): DependenciasWebhook {
+  return {
+    async registrarEvento(entrada) {
+      const { error } = await supabase.from('eventos_webhook').insert({
+        conta_id: entrada.contaId,
+        chave_evento: entrada.chaveEvento,
+        nome_evento: entrada.nomeEvento,
+        tipo: entrada.tipo,
+        id_mensagem: entrada.idMensagem,
+        status_novo: entrada.statusNovo,
+        codigo_erro: entrada.codigoErro,
+        detalhe: entrada.detalhe,
+      });
+      if (!error) return true;
+      // 23505 = unique_violation: a mesma entrega já foi processada.
+      if (error.code === '23505') return false;
+      throw new Error(error.message);
+    },
+
+    buscarEnvioPorMensagem: (idMensagem) => buscarEnvioPorMensagem(supabase, idMensagem),
+    buscarEnvioPorTelefone: (telefone) => buscarEnvioPorTelefone(supabase, telefone),
+
+    async contaUnica() {
+      const { data, error } = await supabase.from('contas').select('id').limit(2);
+      if (error) throw new Error(error.message);
+      return data && data.length === 1 ? (data[0]?.id as string) : null;
+    },
+
+    async atualizarStatusEnvio(envio, novoStatus, ultimoErro) {
+      const valores: Record<string, unknown> = {
+        status: novoStatus,
+        atualizado_em: new Date().toISOString(),
+      };
+      if (ultimoErro !== null) valores.ultimo_erro = ultimoErro;
+      const { error } = await supabase
+        .from('envios')
+        .update(valores)
+        .eq('conta_id', envio.contaId)
+        .eq('id', envio.id);
+      if (error) throw new Error(error.message);
+    },
+
+    async adicionarNaoAceitou(contaId, telefoneE164, motivo) {
+      await adicionarNaoAceitouContato(contaId, telefoneE164, motivo);
+    },
+
+    async removerNumeroDasListas(contaId, telefoneE164) {
+      const { data: empresas, error } = await supabase
+        .from('empresas')
+        .select('id')
+        .eq('conta_id', contaId)
+        .eq('celular', telefoneE164);
+      if (error) throw new Error(error.message);
+      const ids = (empresas ?? []).map((linha) => linha.id as string);
+      if (ids.length === 0) return;
+      const { error: erroRemocao } = await supabase
+        .from('lista_empresas')
+        .delete()
+        .eq('conta_id', contaId)
+        .in('empresa_id', ids);
+      if (erroRemocao) throw new Error(erroRemocao.message);
+    },
+
+    async pausarCampanha(contaId, campanhaId, codigoErro, aviso) {
+      const agora = new Date().toISOString();
+      const { error } = await supabase
+        .from('campanhas')
+        .update({
+          status: 'pausada',
+          aviso_pausa: aviso,
+          erro_pausa_codigo: codigoErro,
+          pausa_em: agora,
+          atualizado_em: agora,
+        })
+        .eq('conta_id', contaId)
+        .eq('id', campanhaId)
+        .in('status', ['ativa', 'pausada']);
+      if (error) throw new Error(error.message);
+    },
+
+    async salvarResposta(resposta) {
+      const { error } = await supabase.from('respostas').insert({
+        conta_id: resposta.contaId,
+        envio_id: resposta.envioId,
+        campanha_id: resposta.campanhaId,
+        empresa_id: resposta.empresaId,
+        telefone_e164: resposta.telefoneE164,
+        razao_social: resposta.razaoSocial,
+        texto: resposta.texto,
+        tipo_mensagem: resposta.tipoMensagem,
+        id_mensagem_externo: resposta.idMensagemExterno,
+        classificacao: resposta.classificacao,
+        custo_ia_usd: resposta.custoIaUsd,
+        recebida_em: resposta.recebidaEm,
+      });
+      if (error) throw new Error(error.message);
+    },
+
+    async classificar(texto) {
+      return classificarResposta(texto, {
+        chaveApi: process.env.OPENCODE_GO_API_KEY ?? '',
+      });
+    },
+  };
+}
+
+/** Processa os eventos de um webhook já com a assinatura verificada. */
+export async function processarEventosDoWebhook(
+  eventos: readonly EventoWebhook[],
+): Promise<ResumoEventoWebhook[]> {
+  return processarEventosWebhook(eventos, criarDependenciasWebhook());
+}

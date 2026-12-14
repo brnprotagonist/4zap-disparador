@@ -31,14 +31,7 @@ import {
 
 /** Status do Envio no banco (tabela envios da migração 0005). */
 export type StatusEnvioBanco =
-  | 'na_fila'
-  | 'enviando'
-  | 'enviada'
-  | 'entregue'
-  | 'lida'
-  | 'respondida'
-  | 'falhou'
-  | 'cancelada';
+  'na_fila' | 'enviando' | 'enviada' | 'entregue' | 'lida' | 'respondida' | 'falhou' | 'cancelada';
 
 /** Linha do Envio casado com o evento, já com a Conta resolvida. */
 export interface EnvioDoWebhook {
@@ -128,10 +121,7 @@ const ORDEM_STATUS: Readonly<Record<StatusEnvioBanco, number>> = {
  * topo da conversa e falhou só entra de quem ainda não terminou nem
  * respondeu.
  */
-export function podeMoverStatus(
-  atual: StatusEnvioBanco,
-  novo: StatusEnvioBanco,
-): boolean {
+export function podeMoverStatus(atual: StatusEnvioBanco, novo: StatusEnvioBanco): boolean {
   if (atual === 'falhou' || atual === 'cancelada') return false;
   if (novo === 'falhou') return atual !== 'respondida';
   if (atual === 'respondida') return false;
@@ -297,7 +287,11 @@ async function processarStatusOuErro(
 
   const detalheErro = erro !== undefined ? textoDoErro({ erro }) : null;
   if (podeMoverStatus(envio.status, statusNovo)) {
-    await deps.atualizarStatusEnvio(envio, statusNovo, statusNovo === 'falhou' ? detalheErro : null);
+    await deps.atualizarStatusEnvio(
+      envio,
+      statusNovo,
+      statusNovo === 'falhou' ? detalheErro : null,
+    );
     resumo.statusAtualizado = statusNovo;
   }
 
@@ -328,8 +322,8 @@ async function processarMensagemRecebida(
 
   // A classificação nunca derruba o webhook: sem chave, sem rede ou
   // custo acima do teto, a Resposta fica sem rótulo para revisão.
-  let classificacao: RotuloResposta | null = null;
-  let custoIaUsd: number | null = null;
+  let classificacao: RotuloResposta | null;
+  let custoIaUsd: number | null;
   if (texto.trim().length > 0) {
     try {
       const resultado = await deps.classificar(texto);
@@ -337,9 +331,11 @@ async function processarMensagemRecebida(
       custoIaUsd = resultado.custoUsd;
     } catch {
       classificacao = null;
+      custoIaUsd = null;
     }
   } else {
     classificacao = 'outro';
+    custoIaUsd = null;
   }
 
   const novo = await deps.registrarEvento({

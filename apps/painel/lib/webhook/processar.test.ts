@@ -91,9 +91,11 @@ function criarMundo(inicial: EnvioDoWebhook = envio()): Mundo {
       removerNumeroDasListas: vi.fn(async (contaId: string, telefone: string) => {
         mundo.removidos.push({ contaId, telefone });
       }),
-      pausarCampanha: vi.fn(async (contaId: string, campanhaId: string, codigo: number, aviso: string) => {
-        mundo.pausas.push({ contaId, campanhaId, codigo, aviso });
-      }),
+      pausarCampanha: vi.fn(
+        async (contaId: string, campanhaId: string, codigo: number, aviso: string) => {
+          mundo.pausas.push({ contaId, campanhaId, codigo, aviso });
+        },
+      ),
       salvarResposta: vi.fn(async (resposta: RespostaDoWebhook) => {
         mundo.respostas.push(resposta);
       }),
@@ -148,20 +150,29 @@ describe('processarEventoWebhook com eventos gravados', () => {
 
   it('erro 131050 põe o contato em "não aceitou contato" e marca falhou', async () => {
     const mundo = criarMundo();
-    const resumo = await processarEventoWebhook(ler(falhou131050, 'whatsapp.message.failed'), mundo.deps);
+    const resumo = await processarEventoWebhook(
+      ler(falhou131050, 'whatsapp.message.failed'),
+      mundo.deps,
+    );
     expect(resumo.codigoErroAplicado).toBe(131050);
     expect(resumo.entrouNaoAceitou).toBe(true);
     expect(mundo.naoAceitou).toEqual([{ contaId: 'conta-1', telefone: '+5511999998888' }]);
     expect(mundo.envios.get('envio-1')?.status).toBe('falhou');
     // Repetição do mesmo evento: nenhum efeito de novo.
-    const repetido = await processarEventoWebhook(ler(falhou131050, 'whatsapp.message.failed'), mundo.deps);
+    const repetido = await processarEventoWebhook(
+      ler(falhou131050, 'whatsapp.message.failed'),
+      mundo.deps,
+    );
     expect(repetido.duplicado).toBe(true);
     expect(mundo.naoAceitou).toHaveLength(1);
   });
 
   it('erro 131026 tira o número da lista', async () => {
     const mundo = criarMundo();
-    const resumo = await processarEventoWebhook(ler(falhou131026, 'whatsapp.message.failed'), mundo.deps);
+    const resumo = await processarEventoWebhook(
+      ler(falhou131026, 'whatsapp.message.failed'),
+      mundo.deps,
+    );
     expect(resumo.numeroSaiuDaLista).toBe(true);
     expect(mundo.removidos).toEqual([{ contaId: 'conta-1', telefone: '+5511999998888' }]);
     expect(mundo.naoAceitou).toHaveLength(0);
