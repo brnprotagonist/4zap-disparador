@@ -43,9 +43,13 @@ ignora de propósito.
 3. Confere que a porta está livre (padrão `3110`; outra com
    `VERIFY_PAINEL_PORT=<porta>`). Porta ocupada = aborta. Nunca dirige nem
    derruba um servidor que já estava rodando.
-4. Migrations pendentes, só se `public.contas` ainda não existir via REST:
-   `supabase db push --remote=bdixxbivccwhshdevtnk --password *** --yes`
-   (a senha vai da env para o processo; o script redige a saída).
+4. Migrations pendentes: `supabase migration list --remote=bdixxbivccwhshdevtnk`
+   compara `supabase/migrations/` com o histórico do banco. Pendente é a versão
+   que só tem a coluna Local. Sem pendência, segue; com pendência, imprime as
+   versões e roda `supabase db push --yes --remote=bdixxbivccwhshdevtnk`.
+   A senha do banco vai só por `SUPABASE_DB_PASSWORD` no ambiente do processo
+   filho, nunca em argv (`--password` apareceria no `ps`), e o script redige a
+   saída. Saída da CLI sem a tabela de versões = falha, sem push às cegas.
    - **Guarda inviolável:** isso só é permitido enquanto o `4zap` for o banco
      de construção/demo, até a primeira campanha real (AGENTS.md, "Segredos e
      banco"). Depois disso, aplicar migration em banco real pede autorização
@@ -55,13 +59,15 @@ ignora de propósito.
 5. Cria o usuário fictício pela API admin do Supabase Auth (service_role,
    chave só em memória): e-mail `verify-painel-<timestamp>@example.invalid`,
    senha aleatória que vive só na memória do script e no ambiente do processo
-   filho. Cria a Conta `Verify Painel <carimbo>` e o vínculo `conta_usuarios`:
-   a migration 0001 concede as tabelas só a `authenticated`, então a
-   service_role não escreve nelas via REST (403) e o caminho real é o SQL
-   pelo `psql` do pooler (o mesmo do SQL Editor do README) — 404 na leitura
-   é o sinal de "migration pendente", 403 é "existe, sem grant".
+   filho. Cria a Conta `Verify Painel <carimbo>` e o vínculo `conta_usuarios`
+   pela REST com a service_role: a migration 0006 dá à service_role grant em
+   todas as tabelas e sequências do schema `public` (e nas futuras). O SQL
+   pelo `psql` do pooler fica só como reserva, se a REST responder 403
+   (banco sem a 0006).
 6. Sobe o painel com o Playwright como dono do processo
-   (`pnpm --filter @4zap/painel exec next dev --port <porta>`,
+   (`pnpm --filter @4zap/painel dev --port <porta>`, o script `dev` do painel,
+   que já leva `--webpack`: o Turbopack não resolve os imports `.js` dos
+   pacotes do workspace e Listas e Respostas não compilam sem ele;
    `reuseExistingServer: false` em
    [e2e/verify-painel/playwright.verify.config.ts](../../../e2e/verify-painel/playwright.verify.config.ts)):
    quem sobe é quem derruba, ao fim da suíte.
@@ -94,10 +100,16 @@ Duas viewports, um fluxo cada: `desktop-1440x900` e `mobile-390x844`
 Erros de console são registrados, não reprovam a suíte (o painel pode logar
 ruído de dev); falha de navegação/título reprova.
 
+O título conferido é o `<h1>` da aba com nome exato
+(`getByRole('heading', { level: 1, name, exact: true })`): sem `exact`, o
+Playwright casa substring sem diferenciar maiúsculas, e "Listas" casaria
+também o `<h2>` "Minhas listas" (strict mode violation).
+
 Fora do escopo, de propósito: nenhuma ação de envio, cadastro ou clique dentro
-das abas. As páginas são cascas com `<h1>`; provar formulário é tarefa futura
-quando ele existir (ver o mapa em `features/`). Nunca dispare WhatsApp por
-esta skill — nem em `sandbox`.
+das abas. As abas já têm formulários (busca de empresas, importação de CSV,
+modelos, campanhas, caixa de respostas), mas esta skill só prova navegação e
+render; os fluxos dentro de cada aba são dos cenários de `e2e/*.e2e.ts`
+(`pnpm test:e2e`). Nunca dispare WhatsApp por esta skill — nem em `sandbox`.
 
 ## Evidence
 
@@ -111,7 +123,9 @@ em `test-results/` e perder no próximo checkout.
 
 ## Cleanup
 
-No `finally`, mesmo se o Playwright falhar: apaga a linha em `contas` (o
+No `finally`, mesmo se o Playwright falhar, e também em Ctrl+C (SIGINT) ou
+SIGTERM, que repassam o sinal ao processo filho e rodam a mesma limpeza antes
+de sair com 130/143: apaga a linha em `contas` (o
 vínculo `conta_usuarios` cai por `on delete cascade`), apaga o usuário no
 Auth admin, remove `supabase/.temp/` se o push o criou, e **não toca em mais
 nada** — nem outros usuários, nem outras Contas, nem o `~/.4zap/.env`.

@@ -22,7 +22,9 @@ Resultado esperado: 6 prints por viewport, 12 no total, cada um com a sua aba ab
 
 ## Gotchas
 
-- As páginas hoje são cascas (só o `<h1>`): esta feature prova navegação e título, **não** conteúdo. Quando uma página ganhar formulário ou lista, estenda a feature dela em vez de presumir cobertura.
+- As abas já têm formulários e listas, mas esta feature prova só navegação e título, **não** conteúdo: os fluxos de dentro de cada aba ficam nos cenários `e2e/*.e2e.ts`. Não presuma cobertura de conteúdo por aqui.
+- O título é conferido com `getByRole('heading', { level: 1, name, exact: true })`. Sem `exact`, o nome casa substring sem diferenciar maiúsculas: "Listas" casaria também "Minhas listas", "Modelos" casaria "Modelos guardados", "Campanhas" casaria "Campanhas criadas" (strict mode violation).
+- Listas e Respostas só compilam com webpack: o servidor da skill sobe pelo script `dev` do painel (`next dev --webpack`). Com Turbopack, elas abrem com `Can't resolve './cnpja.js'`.
 - `Número` tem acento: o nome acessível é `Número`, mas o arquivo do print é `numero-*.png` (slug sem diacríticos).
 - No mobile a barra pode quebrar em mais de uma linha; visibilidade do link continua sendo o critério, não a posição.
 - Achado real a 390px (2026-12-14): o link **Número** fica sobreposto pelos vizinhos e o tap é interceptado (`<a href="/campanhas"> intercepts pointer events`). A spec cai para foco + Enter nesse caso; o conserto do layout é tarefa do painel, não desta skill — se o print `numero-mobile-390x844.png` mostrar a barra sobreposta, esse é o bug, não a prova.

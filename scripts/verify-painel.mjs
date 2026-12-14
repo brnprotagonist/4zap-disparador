@@ -16,6 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { URL, fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REF_PROJETO_4ZAP = 'bdixxbivccwhshdevtnk'; // AGENTS.md: projeto Supabase `4zap`, sa-east-1.
@@ -54,6 +55,8 @@ function citar(arg) {
   return `'${String(arg).replace(/'/g, `'\\''`)}'`;
 }
 
+let filhoAtual = null;
+
 // Roda um comando e devolve {code, saida}; nunca ecoa segredos (redige antes).
 function rodar(comando, args, opcoes = {}) {
   const segredos = opcoes.segredos ?? [];
@@ -69,6 +72,7 @@ function rodar(comando, args, opcoes = {}) {
         stdio: ['ignore', 'pipe', 'pipe'],
       },
     );
+    filhoAtual = filho;
     let saida = '';
     const coletar = (prefixo) => (chunk) => {
       let texto = chunk.toString();
@@ -81,7 +85,10 @@ function rodar(comando, args, opcoes = {}) {
     filho.stdout?.on('data', coletar('out'));
     filho.stderr?.on('data', coletar('err'));
     filho.on('error', (erro) => resolvePromise({ code: -1, saida: `${saida}\n${erro.message}` }));
-    filho.on('close', (code) => resolvePromise({ code: code ?? -1, saida }));
+    filho.on('close', (code) => {
+      if (filhoAtual === filho) filhoAtual = null;
+      resolvePromise({ code: code ?? -1, saida });
+    });
   });
 }
 
@@ -134,10 +141,6 @@ async function rest(caminho, opcoes = {}) {
 }
 
 async function contasExiste() {
-  // 404/PGRST205 = a migration ainda não entrou. 200 ou 403 contam como
-  // "existe": a migration 0001 concede só a `authenticated`, então a
-  // service_role recebe 403 (42501) nas tabelas novas — a Conta é criada e
-  // conferida via psql nesse caso.
   const { status } = await rest('/rest/v1/contas?select=id&limit=1');
   return status !== 404;
 }
@@ -165,25 +168,57 @@ function psql(sql) {
   );
 }
 
+// A CLI lê a senha de SUPABASE_DB_PASSWORD: em argv (--password) ela ficaria visível no `ps`.
+function supabase(args) {
+  return rodar('supabase', [...args, `--remote=${REF}`], {
+    env: { SUPABASE_DB_PASSWORD: ENV.SUPABASE_DB_SENHA },
+    segredos: [ENV.SUPABASE_DB_SENHA, ENV.SUPABASE_SERVICE_ROLE_KEY],
+  });
+}
+
+// `supabase migration list` imprime a tabela "Local | Remote | Time (UTC)";
+// pendente é a versão que só tem a coluna Local preenchida.
+function migrationsPendentes(saida) {
+  const linhas = stripVTControlCharacters(saida)
+    .split(/\r?\n/)
+    .map((linha) => linha.split('|').map((celula) => celula.trim()))
+    .filter(
+      (celulas) => celulas.length >= 2 && (/^\d+$/.test(celulas[0]) || /^\d+$/.test(celulas[1])),
+    );
+  if (linhas.length === 0) return null;
+  return linhas.filter(([local, remota]) => local && !remota).map(([local]) => local);
+}
+
 async function aplicarMigrations() {
-  if (await contasExiste()) {
-    console.log('migrations: tabela public.contas já existe; nada pendente.');
-    return;
-  }
-  console.log(
-    'migrations: aplicando as pendentes no projeto 4zap (banco de construção/demo ' +
-      'até a primeira campanha real — AGENTS.md, "Segredos e banco").',
-  );
   const tempExistia = existsSync(join(RAIZ, 'supabase', '.temp'));
-  const push = await rodar(
-    'supabase',
-    ['db', 'push', `--remote=${REF}`, '--password', ENV.SUPABASE_DB_SENHA, '--yes'],
-    { segredos: [ENV.SUPABASE_DB_SENHA, ENV.SUPABASE_SERVICE_ROLE_KEY] },
-  );
-  process.stdout.write(push.saida);
-  if (!tempExistia) rmSync(join(RAIZ, 'supabase', '.temp'), { recursive: true, force: true });
-  if (push.code !== 0) {
-    throw new Error(`supabase db push falhou (código ${push.code}); ver saída acima.`);
+  try {
+    const lista = await supabase(['migration', 'list']);
+    if (lista.code !== 0) {
+      process.stdout.write(lista.saida);
+      throw new Error(`supabase migration list falhou (código ${lista.code}); ver saída acima.`);
+    }
+    const pendentes = migrationsPendentes(lista.saida);
+    if (pendentes === null) {
+      process.stdout.write(lista.saida);
+      throw new Error(
+        'supabase migration list: tabela de versões não reconhecida; ver saída acima.',
+      );
+    }
+    if (pendentes.length === 0) {
+      console.log('migrations: nenhuma pendente no projeto 4zap.');
+      return;
+    }
+    console.log(
+      `migrations: pendentes ${pendentes.join(', ')}; aplicando no projeto 4zap (banco de ` +
+        'construção/demo até a primeira campanha real — AGENTS.md, "Segredos e banco").',
+    );
+    const push = await supabase(['db', 'push', '--yes']);
+    process.stdout.write(push.saida);
+    if (push.code !== 0) {
+      throw new Error(`supabase db push falhou (código ${push.code}); ver saída acima.`);
+    }
+  } finally {
+    if (!tempExistia) rmSync(join(RAIZ, 'supabase', '.temp'), { recursive: true, force: true });
   }
   // PostgREST pode demorar a enxergar a tabela recém-criada (schema cache).
   let existe = false;
@@ -204,7 +239,7 @@ async function criarUsuarioEConta(email, senha, registrar) {
   });
   // Registra o id antes de validar a resposta: se algo falhar daqui em
   // diante, o finally do chamador ainda consegue apagar este usuário.
-  if (criado.corpo?.id) registrar(criado.corpo.id);
+  if (criado.corpo?.id) registrar({ userId: criado.corpo.id });
   if (![200, 201].includes(criado.status) || !criado.corpo?.id) {
     throw new Error(`falha ao criar usuário de teste (HTTP ${criado.status}).`);
   }
@@ -229,6 +264,7 @@ async function criarUsuarioEConta(email, senha, registrar) {
       )?.[0];
       if (viaSql.code !== 0 || !contaId) throw new Error('falha ao criar Conta (REST e psql).');
     }
+    registrar({ contaId });
     const vinculo = await rest('/rest/v1/conta_usuarios', {
       method: 'POST',
       body: JSON.stringify({ conta_id: contaId, user_id: userId }),
@@ -285,8 +321,57 @@ async function verificarLimpeza({ userId, contaId }) {
 }
 
 mkdirSync(DIR_EVIDENCIA, { recursive: true });
-let criados = { userId: null, contaId: null };
+const criados = { userId: null, contaId: null };
 let codigoPlaywright = 1;
+let codigoSinal = null;
+let limpeza = null;
+
+function limparEResumir() {
+  limpeza ??= (async () => {
+    if (criados.userId || criados.contaId) {
+      await apagar(criados);
+    }
+    const restos = await verificarLimpeza(criados);
+    const fotos = readdirSync(DIR_EVIDENCIA).filter((nome) => nome.endsWith('.png'));
+    writeFileSync(
+      join(DIR_EVIDENCIA, 'resumo.txt'),
+      [
+        `carimbo: ${CARIMBO}`,
+        `projeto supabase: ${REF}`,
+        `porta do painel: ${PORTA}`,
+        `playwright exit: ${codigoPlaywright}`,
+        ...(codigoSinal === null ? [] : [`interrompido por sinal: código ${codigoSinal}`]),
+        `screenshots: ${fotos.length}`,
+        ...fotos.map((nome) => `screenshot: ${nome}`),
+        `cleanup contas restantes: ${restos.contasRestantes}`,
+        `cleanup usuário restante: ${restos.usuarioResta}`,
+        `porta livre ao final: ${await portaLivre(PORTA)}`,
+        '',
+      ].join('\n'),
+    );
+    console.log(
+      `cleanup: contas restantes=${restos.contasRestantes} usuário restante=${restos.usuarioResta}`,
+    );
+    console.log(`cleanup: porta ${PORTA} livre=${await portaLivre(PORTA)}`);
+    console.log(`evidência: ${DIR_EVIDENCIA}`);
+    console.log(`screenshots: ${fotos.length} em ${DIR_EVIDENCIA}`);
+  })();
+  return limpeza;
+}
+
+// Ctrl+C ou kill pulariam o finally: a mesma limpeza roda aqui antes de sair.
+for (const [sinal, codigo] of [
+  ['SIGINT', 130],
+  ['SIGTERM', 143],
+]) {
+  process.once(sinal, () => {
+    console.error(`verify-painel: ${sinal} recebido; limpando antes de sair.`);
+    codigoSinal = codigo;
+    filhoAtual?.kill(sinal);
+    limparEResumir().finally(() => process.exit(codigo));
+  });
+}
+
 try {
   if (REF !== REF_PROJETO_4ZAP) {
     throw new Error(
@@ -303,9 +388,7 @@ try {
 
   const email = `verify-painel-${Date.now()}@example.invalid`;
   const senha = `Vp!${Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(18))).toString('base64url')}`;
-  criados = await criarUsuarioEConta(email, senha, (userId) => {
-    criados.userId = userId;
-  });
+  await criarUsuarioEConta(email, senha, (parcial) => Object.assign(criados, parcial));
   console.log(`teste: usuário fictício criado (${email}) e vinculado à Conta de teste.`);
 
   const playwright = await rodar(
@@ -328,31 +411,6 @@ try {
   console.error(`verify-painel falhou: ${erro.message}`);
   codigoPlaywright = codigoPlaywright === 1 && criados.userId ? 1 : codigoPlaywright || 1;
 } finally {
-  if (criados.userId || criados.contaId) {
-    await apagar(criados);
-  }
-  const limpeza = await verificarLimpeza(criados);
-  const fotos = readdirSync(DIR_EVIDENCIA).filter((nome) => nome.endsWith('.png'));
-  writeFileSync(
-    join(DIR_EVIDENCIA, 'resumo.txt'),
-    [
-      `carimbo: ${CARIMBO}`,
-      `projeto supabase: ${REF}`,
-      `porta do painel: ${PORTA}`,
-      `playwright exit: ${codigoPlaywright}`,
-      `screenshots: ${fotos.length}`,
-      ...fotos.map((nome) => `screenshot: ${nome}`),
-      `cleanup contas restantes: ${limpeza.contasRestantes}`,
-      `cleanup usuário restante: ${limpeza.usuarioResta}`,
-      `porta livre ao final: ${await portaLivre(PORTA)}`,
-      '',
-    ].join('\n'),
-  );
-  console.log(
-    `cleanup: contas restantes=${limpeza.contasRestantes} usuário restante=${limpeza.usuarioResta}`,
-  );
-  console.log(`cleanup: porta ${PORTA} livre=${await portaLivre(PORTA)}`);
-  console.log(`evidência: ${DIR_EVIDENCIA}`);
-  console.log(`screenshots: ${fotos.length} em ${DIR_EVIDENCIA}`);
+  await limparEResumir();
 }
-process.exit(codigoPlaywright);
+process.exit(codigoSinal ?? codigoPlaywright);
