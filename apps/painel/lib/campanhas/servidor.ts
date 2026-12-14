@@ -52,7 +52,7 @@ interface LinhaEmpresaCampanha {
   celular: string | null;
   situacao_codigo: string;
   situacao: string;
-  eh_mei: boolean;
+  eh_mei: boolean | null;
 }
 
 function categoriaEfetiva(modelo: LinhaModeloCampanha): 'marketing' | 'utilidade' {
