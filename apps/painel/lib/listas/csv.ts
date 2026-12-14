@@ -18,7 +18,17 @@ export interface EmpresaDoCsv {
   uf: string;
   situacaoCodigo: string;
   situacao: string;
-  ehMei: boolean;
+  /** null quando a planilha não diz se é MEI (sem a coluna ou valor fora de sim/não). */
+  ehMei: boolean | null;
+}
+
+const MEI_SIM = ['sim', 's', 'true', '1'];
+const MEI_NAO = ['não', 'nao', 'n', 'false', '0'];
+
+function meiDaPlanilha(valor: string): boolean | null {
+  if (MEI_SIM.includes(valor)) return true;
+  if (MEI_NAO.includes(valor)) return false;
+  return null;
 }
 
 export type MotivoRecusaCsv =
@@ -202,7 +212,7 @@ export function analisarCsv(texto: string): ResultadoAnaliseCsv {
       uf: valor('uf').trim().toUpperCase(),
       situacaoCodigo,
       situacao,
-      ehMei: ['sim', 's', 'true', '1'].includes(meiBruto),
+      ehMei: meiDaPlanilha(meiBruto),
     });
   }
 

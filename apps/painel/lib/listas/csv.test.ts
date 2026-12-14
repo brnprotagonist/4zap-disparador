@@ -16,7 +16,7 @@ describe('analisarCsv', () => {
         celular: '+5511987654321',
         situacao: 'ativa',
         situacaoCodigo: 'ACTIVE',
-        ehMei: false,
+        ehMei: null,
       }),
     ]);
     expect(resultado.totalLinhas).toBe(1);
@@ -83,6 +83,8 @@ describe('analisarCsv', () => {
       [
         'cnpj;razao_social;celular;cidade;uf;mei',
         '11222333000181;Empresa Um;11987654321;São Paulo;sp;sim',
+        '37335118000180;Empresa Dois;11971564144;São Paulo;sp;Não',
+        '99888777000155;Empresa Três;11981110005;São Paulo;sp;',
       ].join('\n'),
     );
     expect(resultado.aceitas).toEqual([
@@ -92,6 +94,8 @@ describe('analisarCsv', () => {
         uf: 'SP',
         ehMei: true,
       }),
+      expect.objectContaining({ cnpj: '37335118000180', ehMei: false }),
+      expect.objectContaining({ cnpj: '99888777000155', ehMei: null }),
     ]);
   });
 });

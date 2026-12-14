@@ -16,6 +16,19 @@ do CNPJá sai daqui. Só o painel consome este pacote.
   (`phones.type.code.some=MOBILE`). Pagina por cursor, deduplica pelo
   CNPJ e devolve razão social, atividade, cidade/UF, situação e
   celular em E.164 do Brasil (só celular; fixo é descartado).
+- MEI (`ehMei` de cada empresa, em `src/mei.ts`): `true` para optante
+  do SIMEI (`company.simei.optant`); sem o SIMEI, a natureza jurídica
+  (`company.nature.id`) 213-5, Empresário Individual, conta como MEI e
+  qualquer outra natureza como não MEI; sem nenhum dos dois, `null`
+  (MEI não checado), e a lista limpa do painel mostra quantas ficaram
+  assim.
+  **Suposições, sem resposta real gravada:** os nomes e o formato
+  desses campos vêm da documentação de consulta de CNPJ do CNPJá; a
+  pesquisa (`/v2/establishments`) pode não trazer o SIMEI, e nem todo
+  Empresário Individual é MEI. A fixture `test/fixtures/busca-mei.json`
+  foi montada à mão nesse formato. As respostas gravadas da pesquisa
+  (`busca-pagina-*.json`) não trazem nenhum dos dois campos, só
+  `company.size`, que não distingue MEI.
 - Ritmo: o cliente espaça as requisições para no máximo 5 por segundo
   (limite do plano grátis) e conta o uso estimado. A API do CNPJá não
   devolve saldo nem cota nas respostas; o consumo oficial aparece no

@@ -1,6 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import {
+  filtrosDaFraseParaTexto,
+  textoParaFiltrosDeBusca,
+} from '@/lib/empresas/filtros-formulario';
 
 interface EmpresaResultado {
   cnpj: string;
@@ -12,6 +16,7 @@ interface EmpresaResultado {
   situacaoCodigo: string;
   situacao: string;
   celular?: string;
+  ehMei: boolean | null;
 }
 
 interface UsoCnpjaUi {
@@ -43,13 +48,6 @@ async function pedirJson(url: string, corpo?: unknown): Promise<Record<string, u
     throw new Error(typeof dados.erro === 'string' ? dados.erro : `HTTP ${resposta.status}`);
   }
   return dados;
-}
-
-function linhas(texto: string): string[] {
-  return texto
-    .split('\n')
-    .map((linha) => linha.trim())
-    .filter((linha) => linha.length > 0);
 }
 
 export default function FormularioEmpresas() {
@@ -88,23 +86,12 @@ export default function FormularioEmpresas() {
     setMensagem('');
     try {
       const dados = await pedirJson('/api/empresas/frase', { frase });
-      const cnaes = Array.isArray(dados.cnaes)
-        ? (dados.cnaes as Array<Record<string, unknown>>)
-            .map((cnae) => `${String(cnae.codigo ?? '')} - ${String(cnae.descricao ?? '')}`.trim())
-            .join('\n')
-        : '';
-      const cidades = Array.isArray(dados.cidades)
-        ? (dados.cidades as Array<Record<string, unknown>>)
-            .map((cidade) => `${String(cidade.nome ?? '')};${String(cidade.uf ?? '')}`)
-            .join('\n')
-        : '';
-      const ufs = Array.isArray(dados.ufs) ? (dados.ufs as string[]).join(', ') : '';
-      const filtros = (dados.filtros ?? {}) as { situacoes?: string[] };
-      setCnaesTexto(cnaes);
-      setCidadesTexto(cidades);
-      setUfsTexto(ufs);
-      if (Array.isArray(filtros.situacoes) && filtros.situacoes.length > 0) {
-        setSituacoes(filtros.situacoes);
+      const campos = filtrosDaFraseParaTexto(dados.filtros);
+      setCnaesTexto(campos.cnaesTexto);
+      setCidadesTexto(campos.cidadesTexto);
+      setUfsTexto(campos.ufsTexto);
+      if (campos.situacoes.length > 0) {
+        setSituacoes(campos.situacoes);
       }
       if (typeof dados.custoEstimadoUsd === 'number') setCustoIa(dados.custoEstimadoUsd);
       setMensagem('Filtros sugeridos abaixo. Confira e edite antes de buscar.');
@@ -119,17 +106,14 @@ export default function FormularioEmpresas() {
     setOcupado(true);
     setMensagem('');
     try {
-      const cnaes = linhas(cnaesTexto)
-        .map((linha) => linha.replace(/\D/g, '').slice(0, 7))
-        .filter((codigo) => codigo.length === 7);
-      const cidades = linhas(cidadesTexto).map((linha) => linha.split(';')[0]?.trim() ?? '');
-      const ufs = ufsTexto
-        .split(/[,\s]+/)
-        .map((uf) => uf.trim().toUpperCase())
-        .filter((uf) => uf.length === 2);
+      const { cnaes, cidades, ufs } = textoParaFiltrosDeBusca({
+        cnaesTexto,
+        cidadesTexto,
+        ufsTexto,
+      });
       const dados = await pedirJson('/api/empresas/buscar', {
         cnaes,
-        cidades: cidades.filter((cidade) => cidade.length > 0),
+        cidades,
         ufs,
         situacoes,
         limite,
@@ -283,6 +267,7 @@ export default function FormularioEmpresas() {
                 <th>Cidade</th>
                 <th>Situação</th>
                 <th>Celular</th>
+                <th>MEI</th>
               </tr>
             </thead>
             <tbody>
@@ -297,6 +282,7 @@ export default function FormularioEmpresas() {
                   </td>
                   <td>{ROTULOS_SITUACAO[empresa.situacao] ?? empresa.situacao}</td>
                   <td>{empresa.celular ?? '—'}</td>
+                  <td>{empresa.ehMei === null ? 'não checado' : empresa.ehMei ? 'sim' : 'não'}</td>
                 </tr>
               ))}
             </tbody>

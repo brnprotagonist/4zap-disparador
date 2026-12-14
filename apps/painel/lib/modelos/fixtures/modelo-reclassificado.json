@@ -1,0 +1,20 @@
+{
+  "data": [
+    {
+      "id": "1192339204654999",
+      "name": "aviso_pedido",
+      "language": "pt_BR",
+      "status": "APPROVED",
+      "category": "MARKETING",
+      "previous_category": "UTILITY",
+      "components": [
+        { "type": "HEADER", "format": "IMAGE" },
+        {
+          "type": "BODY",
+          "text": "Seu orçamento está pronto e temos condições especiais. Se não for do seu interesse, é só me avisar."
+        }
+      ]
+    }
+  ],
+  "paging": { "cursors": { "before": "MAZDZD", "after": "MAZDZD" } }
+}

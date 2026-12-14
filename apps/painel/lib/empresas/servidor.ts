@@ -8,6 +8,9 @@ import {
   type EmpresaEncontrada,
 } from '@4zap/empresas';
 import { createAdminClient } from '@/lib/supabase/server-admin';
+import { linhasDeEmpresasParaGravar } from './linhas';
+
+export { validarEmpresasParaSalvar, type LinhaEmpresaParaSalvar } from './linhas';
 
 // Código de servidor da Busca de empresas: resolve a Conta do usuário,
 // fala com o CNPJá/IA só aqui (nunca no navegador) e grava empresas e
@@ -40,48 +43,6 @@ export async function obterContaIdDoUsuario(userId: string): Promise<string | nu
   return data.conta_id as string;
 }
 
-export interface LinhaEmpresaParaSalvar {
-  cnpj: string;
-  razaoSocial: string;
-  nomeFantasia?: string;
-  atividadeCodigo: string;
-  atividadeDescricao: string;
-  cidade: string;
-  uf: string;
-  situacaoCodigo: string;
-  situacao: string;
-  celular?: string;
-}
-
-/** Valida o formato de empresas vindas do formulário; descarta o que não presta. */
-export function validarEmpresasParaSalvar(bruto: unknown): LinhaEmpresaParaSalvar[] {
-  if (!Array.isArray(bruto)) return [];
-  const validas: LinhaEmpresaParaSalvar[] = [];
-  for (const item of bruto) {
-    if (typeof item !== 'object' || item === null) continue;
-    const registro = item as Record<string, unknown>;
-    const texto = (campo: string): string =>
-      typeof registro[campo] === 'string' ? (registro[campo] as string) : '';
-    const cnpj = texto('cnpj').replace(/\D/g, '');
-    if (cnpj.length !== 14 || texto('razaoSocial').length === 0) continue;
-    const nomeFantasia = texto('nomeFantasia');
-    const celular = texto('celular');
-    validas.push({
-      cnpj,
-      razaoSocial: texto('razaoSocial'),
-      ...(nomeFantasia.length > 0 ? { nomeFantasia } : {}),
-      atividadeCodigo: texto('atividadeCodigo'),
-      atividadeDescricao: texto('atividadeDescricao'),
-      cidade: texto('cidade'),
-      uf: texto('uf'),
-      situacaoCodigo: texto('situacaoCodigo'),
-      situacao: texto('situacao'),
-      ...(celular.length > 0 ? { celular } : {}),
-    });
-  }
-  return validas;
-}
-
 export interface ResultadoSalvarLista {
   listaId: string;
   nome: string;
@@ -98,20 +59,7 @@ export async function salvarEmpresasNaLista(
   empresas: EmpresaEncontrada[],
 ): Promise<ResultadoSalvarLista> {
   const supabase = createAdminClient();
-  const linhas = empresas.map((empresa) => ({
-    conta_id: contaId,
-    cnpj: empresa.cnpj,
-    razao_social: empresa.razaoSocial,
-    nome_fantasia: empresa.nomeFantasia ?? null,
-    atividade_codigo: empresa.atividadeCodigo,
-    atividade_descricao: empresa.atividadeDescricao,
-    cidade: empresa.cidade,
-    uf: empresa.uf,
-    situacao_codigo: empresa.situacaoCodigo,
-    situacao: empresa.situacao,
-    celular: empresa.celular ?? null,
-    atualizado_em: new Date().toISOString(),
-  }));
+  const linhas = linhasDeEmpresasParaGravar(contaId, empresas, new Date());
   if (linhas.length === 0) {
     throw new Error('Não há empresas válidas para salvar na lista.');
   }
