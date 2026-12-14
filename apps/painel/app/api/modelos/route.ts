@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { atualizarModelosPendentes } from '@/lib/modelos/atualizacao';
 import { obterCanalEModo } from '@/lib/modelos/canal-servidor';
 import { inserirModelo, listarModelos, resolverContaId } from '@/lib/modelos/repositorio';
 import { submeterModelo } from '@/lib/modelos/servico';
@@ -37,7 +38,22 @@ export async function GET() {
   if ('erro' in contexto) return contexto.erro;
   try {
     const modelos = await listarModelos(contexto.supabase, contexto.contaId);
-    return NextResponse.json({ modelos });
+    try {
+      const { canal, modo } = obterCanalEModo();
+      const atualizados = await atualizarModelosPendentes(
+        contexto.supabase,
+        contexto.contaId,
+        canal,
+        modo,
+        modelos,
+      );
+      return NextResponse.json({ modelos: atualizados });
+    } catch {
+      return NextResponse.json({
+        modelos,
+        aviso: 'Não foi possível atualizar o status dos modelos pendentes agora.',
+      });
+    }
   } catch {
     return NextResponse.json(
       { erros: ['Não foi possível listar os modelos guardados.'] },
