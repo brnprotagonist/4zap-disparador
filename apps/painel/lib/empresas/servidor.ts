@@ -8,7 +8,7 @@ import {
   type EmpresaEncontrada,
 } from '@4zap/empresas';
 import { createAdminClient } from '@/lib/supabase/server-admin';
-import { linhasDeEmpresasParaGravar } from './linhas';
+import { gravarEmpresas, linhasDeEmpresasParaGravar } from './linhas';
 
 export { validarEmpresasParaSalvar, type LinhaEmpresaParaSalvar } from './linhas';
 
@@ -63,13 +63,7 @@ export async function salvarEmpresasNaLista(
   if (linhas.length === 0) {
     throw new Error('Não há empresas válidas para salvar na lista.');
   }
-  const { data: gravadas, error: erroEmpresas } = await supabase
-    .from('empresas')
-    .upsert(linhas, { onConflict: 'conta_id,cnpj' })
-    .select('id');
-  if (erroEmpresas || !gravadas) {
-    throw new Error(erroEmpresas?.message ?? 'Não foi possível salvar as empresas.');
-  }
+  const idsEmpresas = await gravarEmpresas(supabase, linhas);
   const { data: lista, error: erroLista } = await supabase
     .from('listas')
     .insert({ conta_id: contaId, nome: nomeLista })
@@ -78,10 +72,10 @@ export async function salvarEmpresasNaLista(
   if (erroLista || !lista) {
     throw new Error(erroLista?.message ?? 'Não foi possível criar a lista.');
   }
-  const vinculos = gravadas.map((linha) => ({
+  const vinculos = idsEmpresas.map((empresaId) => ({
     conta_id: contaId,
     lista_id: lista.id as string,
-    empresa_id: linha.id as string,
+    empresa_id: empresaId,
   }));
   const { error: erroVinculos } = await supabase
     .from('lista_empresas')

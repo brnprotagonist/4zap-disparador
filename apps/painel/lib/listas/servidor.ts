@@ -3,6 +3,11 @@ import 'server-only';
 import { normalizarTelefoneBrasil } from '@4zap/empresas';
 import { createAdminClient } from '@/lib/supabase/server-admin';
 import { obterContaIdDoUsuario } from '@/lib/empresas/servidor';
+import {
+  gravarEmpresas,
+  linhaDoCsvParaSalvar,
+  linhasDeEmpresasParaGravar,
+} from '@/lib/empresas/linhas';
 import { analisarCsv, type EmpresaDoCsv, type ResultadoAnaliseCsv } from './csv';
 import { telefonesEmNaoAceitouContato, telefonesRecentes90Dias } from './impedimentos';
 import {
@@ -162,28 +167,12 @@ async function gravarEmpresasNaLista(
   empresas: EmpresaDoCsv[],
 ): Promise<{ listaId: string; nome: string; quantidade: number }> {
   const supabase = createAdminClient();
-  const linhas = empresas.map((empresa) => ({
-    conta_id: contaId,
-    cnpj: empresa.cnpj,
-    razao_social: empresa.razaoSocial,
-    nome_fantasia: empresa.nomeFantasia ?? null,
-    atividade_codigo: '',
-    atividade_descricao: '',
-    cidade: empresa.cidade,
-    uf: empresa.uf,
-    situacao_codigo: empresa.situacaoCodigo,
-    situacao: empresa.situacao,
-    celular: empresa.celular,
-    eh_mei: empresa.ehMei,
-    atualizado_em: new Date().toISOString(),
-  }));
-  const { data: gravadas, error: erroEmpresas } = await supabase
-    .from('empresas')
-    .upsert(linhas, { onConflict: 'conta_id,cnpj' })
-    .select('id');
-  if (erroEmpresas || !gravadas) {
-    throw new Error(erroEmpresas?.message ?? 'Não foi possível salvar as empresas.');
-  }
+  const linhas = linhasDeEmpresasParaGravar(
+    contaId,
+    empresas.map(linhaDoCsvParaSalvar),
+    new Date(),
+  );
+  const idsEmpresas = await gravarEmpresas(supabase, linhas);
   const { data: lista, error: erroLista } = await supabase
     .from('listas')
     .insert({ conta_id: contaId, nome: nomeLista })
@@ -192,10 +181,10 @@ async function gravarEmpresasNaLista(
   if (erroLista || !lista) {
     throw new Error(erroLista?.message ?? 'Não foi possível criar a lista.');
   }
-  const vinculos = gravadas.map((linha) => ({
+  const vinculos = idsEmpresas.map((empresaId) => ({
     conta_id: contaId,
     lista_id: lista.id as string,
-    empresa_id: linha.id as string,
+    empresa_id: empresaId,
   }));
   const { error: erroVinculos } = await supabase
     .from('lista_empresas')
