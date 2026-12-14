@@ -6,7 +6,7 @@
  * não é reenviado; alguém confere pelo webhook ou à mão.
  */
 
-export type StatusCampanha = 'ativa' | 'pausada' | 'cancelada' | 'concluida';
+export type StatusCampanha = 'ativa' | 'pausada' | 'parada' | 'cancelada' | 'concluida';
 
 export type StatusEnvio =
   | 'na_fila'
@@ -34,6 +34,7 @@ export const ROTULOS_STATUS_ENVIO: Readonly<Record<StatusEnvio, string>> = {
 export const ROTULOS_STATUS_CAMPANHA: Readonly<Record<StatusCampanha, string>> = {
   ativa: 'Ativa',
   pausada: 'Pausada',
+  parada: 'Parada (qualidade vermelha)',
   cancelada: 'Cancelada',
   concluida: 'Concluída',
 };
@@ -61,6 +62,8 @@ export interface CampanhaGuardada {
   empresasPorDia: number;
   baloes: number[];
   status: StatusCampanha;
+  /** Motivo da pausa ou parada automática (qualidade, erros 131048/131049). */
+  avisoPausa: string | null;
   criadoEm: string;
   /** Contagem de envios por status (para a tela e o resumo da campanha). */
   enviosPorStatus: Partial<Record<StatusEnvio, number>>;

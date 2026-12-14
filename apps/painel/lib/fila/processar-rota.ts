@@ -5,6 +5,7 @@
  */
 
 import { timingSafeEqual } from 'node:crypto';
+import { ErroQualidadeIndisponivel } from '../protecoes/qualidade';
 import type { ResumoProcessamento } from './processar';
 
 export const CABECALHO_SEGREDO_FILA = 'x-fila-segredo';
@@ -61,7 +62,7 @@ export async function atenderPedidoFila(entrada: {
     const resumo = await entrada.processar();
     return { status: 200, corpo: { ok: true, ...resumo } };
   } catch (erro) {
-    if (erro instanceof ErroFilaNaoConfigurada) {
+    if (erro instanceof ErroFilaNaoConfigurada || erro instanceof ErroQualidadeIndisponivel) {
       return { status: 503, corpo: { ok: false, erro: erro.message } };
     }
     throw erro;

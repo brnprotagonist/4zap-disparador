@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { calcularCustoPrevisto, formatarReais, LIMITE_REGRAS } from '@/lib/campanhas/custo';
 import { RITMO_PADRAO } from '@/lib/campanhas/validacao';
+import { avaliarUsoKapsoMes } from '@/lib/protecoes/uso-kapso';
 import {
   ROTULOS_STATUS_CAMPANHA,
   ROTULOS_STATUS_ENVIO,
@@ -158,6 +159,7 @@ export default function PaginaCampanhas() {
   }
 
   const uso = dados?.usoKapsoMes ?? null;
+  const avaliacaoUso = uso ? avaliarUsoKapsoMes(uso) : null;
 
   return (
     <>
@@ -299,11 +301,11 @@ export default function PaginaCampanhas() {
           ) : (
             <p>Escolha o modelo para ver o custo previsto antes de confirmar.</p>
           )}
-          <p>
-            {uso
-              ? `Uso da Kapso no mês: ${uso.mensagensFaturaveis} de ${uso.limite} mensagens${
+          <p role={avaliacaoUso && avaliacaoUso.nivel !== 'ok' ? 'alert' : undefined}>
+            {uso && avaliacaoUso
+              ? `${avaliacaoUso.mensagem}${
                   uso.simulado ? ' (modo sandbox: nenhuma leitura real foi feita)' : ''
-                }.`
+                }`
               : 'Uso da Kapso no mês: não foi possível ler agora.'}
           </p>
         </section>
@@ -316,7 +318,7 @@ export default function PaginaCampanhas() {
           </ul>
         ) : null}
 
-        <button type="submit" disabled={criando}>
+        <button type="submit" disabled={criando || avaliacaoUso?.podeConfirmar === false}>
           {criando ? 'Criando…' : 'Criar campanha'}
         </button>
       </form>
@@ -342,11 +344,12 @@ export default function PaginaCampanhas() {
                   a {campanha.empresasPorDia}/dia, balões {campanha.baloes.join(', ')} — status:{' '}
                   {ROTULOS_STATUS_CAMPANHA[campanha.status]}
                   {resumo ? ` · ${resumo}` : ''}
-                  {campanha.status === 'pausada' ? (
+                  {campanha.status === 'pausada' || campanha.status === 'parada' ? (
                     <span role="alert">
                       {' '}
-                      — atenção: campanha pausada. Pausas automáticas acontecem com limite da Meta
-                      (erros 131048/131049); o motivo detalhado aparece na aba Respostas.
+                      — atenção: campanha {campanha.status}.{' '}
+                      {campanha.avisoPausa ??
+                        'Pausas automáticas acontecem com qualidade amarela ou limite da Meta (erros 131048/131049).'}
                     </span>
                   ) : null}
                   <p>
@@ -358,7 +361,7 @@ export default function PaginaCampanhas() {
                         Pausar campanha
                       </button>
                     ) : null}{' '}
-                    {campanha.status === 'pausada' ? (
+                    {campanha.status === 'pausada' || campanha.status === 'parada' ? (
                       <button
                         type="button"
                         onClick={() => void mudarCampanha(campanha.id, 'retomar')}

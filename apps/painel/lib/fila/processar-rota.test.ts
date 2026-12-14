@@ -7,6 +7,7 @@ import {
   segredoConfere,
 } from './processar-rota';
 import type { ResumoProcessamento } from './processar';
+import { ErroQualidadeIndisponivel } from '../protecoes/qualidade';
 
 const resumoOk: ResumoProcessamento = {
   reclamados: 2,
@@ -90,6 +91,19 @@ describe('canal não configurado', () => {
     expect(resposta.corpo.ok).toBe(false);
     expect(resposta.corpo.erro).toMatch(/canal do WhatsApp não configurado.*KAPSO_MODO/i);
     expect(JSON.stringify(resposta.corpo)).not.toContain('chave-secreta');
+    expect(resposta.corpo.enviadas).toBeUndefined();
+  });
+
+  it('sem a qualidade do Número em produção, responde 503 e nada sai', async () => {
+    const resposta = await atenderPedidoFila({
+      segredoInformado: 'segredo-certo',
+      segredoEsperado: 'segredo-certo',
+      processar: async () => {
+        throw new ErroQualidadeIndisponivel('Não foi possível ler a qualidade do Número.');
+      },
+    });
+    expect(resposta.status).toBe(503);
+    expect(resposta.corpo.erro).toMatch(/qualidade do Número/);
     expect(resposta.corpo.enviadas).toBeUndefined();
   });
 
