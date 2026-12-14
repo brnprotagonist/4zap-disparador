@@ -3,6 +3,8 @@ import 'server-only';
 import { configuracaoKapsoDeAmbiente, criarCanalKapso } from '@4zap/whatsapp';
 import { createAdminClient } from '@/lib/supabase/server-admin';
 import { criarDependenciasWebhook } from '@/lib/webhook/servidor';
+import { tamanhoDoLote } from '../protecoes/limite-24h';
+import { aplicarProtecoesQualidadeNoBanco, contarTelefones24h } from '../protecoes/servidor';
 import { proximoInstanteNaJanela } from '../campanhas/ritmo';
 import { criarLojaIdempotenciaBanco } from './loja-banco';
 import { canalConfigurado } from './processar-rota';
@@ -36,15 +38,30 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
 
   // Antes do claim: com o canal fora do ar a fila fica intacta e a rota
   // responde 503 com o motivo.
-  const canal = canalConfigurado(() =>
-    criarCanalKapso({
-      ...configuracaoKapsoDeAmbiente(process.env),
-      lojaIdempotencia: criarLojaIdempotenciaBanco(supabase),
-    }),
-  );
+  const { canal, modo } = canalConfigurado(() => {
+    const configuracao = configuracaoKapsoDeAmbiente(process.env);
+    return {
+      canal: criarCanalKapso({
+        ...configuracao,
+        lojaIdempotencia: criarLojaIdempotenciaBanco(supabase),
+      }),
+      modo: configuracao.modo,
+    };
+  });
+
+  await aplicarProtecoesQualidadeNoBanco({
+    canal,
+    supabase,
+    exigirQualidadeNumero: modo === 'producao',
+  });
+
+  const lote = tamanhoDoLote(limite, await contarTelefones24h(supabase));
+  if (lote === 0) {
+    return { reclamados: 0, enviadas: 0, falharam: 0, reagendadas: 0, incertos: 0, ignoradas: 0 };
+  }
 
   const { data, error } = await supabase.rpc('claim_envios_vencidos', {
-    p_limite: limite,
+    p_limite: lote,
   });
   if (error) throw new Error(error.message);
 
