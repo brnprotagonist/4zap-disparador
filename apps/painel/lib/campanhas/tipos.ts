@@ -2,12 +2,22 @@
  * Tipos da aba Campanhas e da fila (CONTEXT.md: Campanha, Envio).
  * Os status de envio entregue/lido/respondida serão gravados pelo
  * webhook (tarefa #9); aqui eles já existem para a fila e a tela.
+ * `incerto`: o envio pode ter saído (falha ambígua depois do POST) e
+ * não é reenviado; alguém confere pelo webhook ou à mão.
  */
 
 export type StatusCampanha = 'ativa' | 'pausada' | 'cancelada' | 'concluida';
 
 export type StatusEnvio =
-  'na_fila' | 'enviando' | 'enviada' | 'entregue' | 'lida' | 'respondida' | 'falhou' | 'cancelada';
+  | 'na_fila'
+  | 'enviando'
+  | 'enviada'
+  | 'entregue'
+  | 'lida'
+  | 'respondida'
+  | 'falhou'
+  | 'incerto'
+  | 'cancelada';
 
 export const ROTULOS_STATUS_ENVIO: Readonly<Record<StatusEnvio, string>> = {
   na_fila: 'Na fila',
@@ -17,6 +27,7 @@ export const ROTULOS_STATUS_ENVIO: Readonly<Record<StatusEnvio, string>> = {
   lida: 'Lida',
   respondida: 'Respondida',
   falhou: 'Falhou',
+  incerto: 'Incerto (conferir)',
   cancelada: 'Cancelada',
 };
 
