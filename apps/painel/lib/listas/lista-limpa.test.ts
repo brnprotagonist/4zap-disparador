@@ -102,10 +102,7 @@ describe('aplicarListaLimpa', () => {
       naoAceitouContato: new Set(),
     };
     const resultado = aplicarListaLimpa(
-      [
-        empresa('11222333000181', '+5511987654321'),
-        empresa('37335118000180', '+5511971564144'),
-      ],
+      [empresa('11222333000181', '+5511987654321'), empresa('37335118000180', '+5511971564144')],
       contexto,
     );
     expect(resultado.removidasPorRegra.recebeuNosUltimos90Dias).toBe(1);
@@ -118,10 +115,7 @@ describe('aplicarListaLimpa', () => {
       naoAceitouContato: new Set(['+5511987654321']),
     };
     const resultado = aplicarListaLimpa(
-      [
-        empresa('11222333000181', '+5511987654321'),
-        empresa('37335118000180', '+5511971564144'),
-      ],
+      [empresa('11222333000181', '+5511987654321'), empresa('37335118000180', '+5511971564144')],
       contexto,
     );
     expect(resultado.removidasPorRegra.naoAceitouContato).toBe(1);

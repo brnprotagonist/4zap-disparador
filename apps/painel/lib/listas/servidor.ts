@@ -76,10 +76,7 @@ export async function listarListasDaConta(contaId: string): Promise<ListaResumo[
   }));
 }
 
-async function obterEmpresasDaLista(
-  contaId: string,
-  listaId: string,
-): Promise<LinhaEmpresa[]> {
+async function obterEmpresasDaLista(contaId: string, listaId: string): Promise<LinhaEmpresa[]> {
   const supabase = createAdminClient();
   const { data: vinculos, error: erroVinculos } = await supabase
     .from('lista_empresas')
@@ -91,9 +88,7 @@ async function obterEmpresasDaLista(
   if (ids.length === 0) return [];
   const { data: empresas, error } = await supabase
     .from('empresas')
-    .select(
-      'id,cnpj,razao_social,nome_fantasia,cidade,uf,situacao_codigo,situacao,celular,eh_mei',
-    )
+    .select('id,cnpj,razao_social,nome_fantasia,cidade,uf,situacao_codigo,situacao,celular,eh_mei')
     .eq('conta_id', contaId)
     .in('id', ids);
   if (error || !empresas) {
@@ -116,9 +111,8 @@ export async function obterTelefonesNaoAceitouContato(
 }
 
 // A tarefa de Campanhas (#8) liga esta função à tabela de envios.
-export async function obterTelefonesRecentes90Dias(
-  _contaId: string,
-): Promise<ReadonlySet<string>> {
+export async function obterTelefonesRecentes90Dias(contaId: string): Promise<ReadonlySet<string>> {
+  void contaId;
   return new Set<string>();
 }
 
@@ -148,13 +142,13 @@ export async function previaListaLimpa(
     listaId,
     totalNaLista: empresas.length,
     limpas: resultado.limpas,
-    removidasPorRegra: (
-      Object.keys(ROTULOS_REGRAS_LISTA_LIMPA) as RegraListaLimpa[]
-    ).map((regra) => ({
-      regra,
-      rotulo: ROTULOS_REGRAS_LISTA_LIMPA[regra],
-      quantidade: resultado.removidasPorRegra[regra],
-    })),
+    removidasPorRegra: (Object.keys(ROTULOS_REGRAS_LISTA_LIMPA) as RegraListaLimpa[]).map(
+      (regra) => ({
+        regra,
+        rotulo: ROTULOS_REGRAS_LISTA_LIMPA[regra],
+        quantidade: resultado.removidasPorRegra[regra],
+      }),
+    ),
   };
 }
 
@@ -256,9 +250,7 @@ export async function salvarListaLimpa(
         situacao: linha.situacao,
         ehMei: linha.eh_mei,
       };
-      return linha.nome_fantasia
-        ? { ...base, nomeFantasia: linha.nome_fantasia }
-        : base;
+      return linha.nome_fantasia ? { ...base, nomeFantasia: linha.nome_fantasia } : base;
     })
     .filter((empresa) => empresa.celular.length > 0);
   await gravarEmpresasNaLista(contaId, nomeLista, aceitas);

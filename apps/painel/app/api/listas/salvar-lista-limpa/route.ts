@@ -38,7 +38,8 @@ export async function POST(request: Request) {
     const resultado = await salvarListaLimpa(contaId, listaId, nomeLista);
     return NextResponse.json(resultado, { status: 201 });
   } catch (erro) {
-    const mensagem = erro instanceof Error ? erro.message : 'Não foi possível salvar a lista limpa.';
+    const mensagem =
+      erro instanceof Error ? erro.message : 'Não foi possível salvar a lista limpa.';
     return NextResponse.json({ erro: mensagem }, { status: 400 });
   }
 }

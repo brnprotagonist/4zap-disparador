@@ -152,7 +152,9 @@ export default function FormularioListas() {
       void carregarNaoAceitou();
     } catch (erro) {
       setMensagem(
-        erro instanceof Error ? erro.message : 'Não foi possível adicionar a "não aceitou contato".',
+        erro instanceof Error
+          ? erro.message
+          : 'Não foi possível adicionar a "não aceitou contato".',
       );
     } finally {
       setOcupado(false);
@@ -191,7 +193,8 @@ export default function FormularioListas() {
         <section aria-label="Prévia da planilha">
           <h2>Prévia da planilha</h2>
           <p>
-            {analise.totalLinhas} linha(s): {aceitas.length} aceita(s), {recusadas.length} recusada(s).
+            {analise.totalLinhas} linha(s): {aceitas.length} aceita(s), {recusadas.length}{' '}
+            recusada(s).
           </p>
           {aceitas.length > 0 ? (
             <table>

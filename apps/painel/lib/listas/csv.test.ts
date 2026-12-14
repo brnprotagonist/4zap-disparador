@@ -23,9 +23,7 @@ describe('analisarCsv', () => {
   });
 
   it('recusa telefone fixo com o motivo certo', () => {
-    const resultado = analisarCsv(
-      [CABECALHO, '11222333000181,Empresa Um,1130000000'].join('\n'),
-    );
+    const resultado = analisarCsv([CABECALHO, '11222333000181,Empresa Um,1130000000'].join('\n'));
     expect(resultado.aceitas).toEqual([]);
     expect(resultado.recusadas).toEqual([
       expect.objectContaining({ linha: 2, motivo: 'telefoneFixo' }),

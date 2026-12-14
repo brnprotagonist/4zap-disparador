@@ -22,11 +22,7 @@ export interface EmpresaDoCsv {
 }
 
 export type MotivoRecusaCsv =
-  | 'cnpjAusenteOuInvalido'
-  | 'nomeAusente'
-  | 'telefoneInvalido'
-  | 'telefoneFixo'
-  | 'duplicado';
+  'cnpjAusenteOuInvalido' | 'nomeAusente' | 'telefoneInvalido' | 'telefoneFixo' | 'duplicado';
 
 export const ROTULOS_MOTIVO_RECUSA_CSV: Readonly<Record<MotivoRecusaCsv, string>> = {
   cnpjAusenteOuInvalido: 'CNPJ ausente ou inválido',
@@ -50,7 +46,8 @@ export interface ResultadoAnaliseCsv {
   totalLinhas: number;
 }
 
-type ColunaCsv = 'cnpj' | 'razaoSocial' | 'nomeFantasia' | 'celular' | 'cidade' | 'uf' | 'situacao' | 'mei';
+type ColunaCsv =
+  'cnpj' | 'razaoSocial' | 'nomeFantasia' | 'celular' | 'cidade' | 'uf' | 'situacao' | 'mei';
 
 const ALIASES: ReadonlyArray<readonly [ColunaCsv, readonly string[]]> = [
   ['cnpj', ['cnpj']],

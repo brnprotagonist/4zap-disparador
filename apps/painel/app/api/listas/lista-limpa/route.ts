@@ -37,7 +37,8 @@ export async function POST(request: Request) {
     const previa = await previaListaLimpa(contaId, listaId);
     return NextResponse.json(previa);
   } catch (erro) {
-    const mensagem = erro instanceof Error ? erro.message : 'Não foi possível montar a lista limpa.';
+    const mensagem =
+      erro instanceof Error ? erro.message : 'Não foi possível montar a lista limpa.';
     return NextResponse.json({ erro: mensagem }, { status: 502 });
   }
 }

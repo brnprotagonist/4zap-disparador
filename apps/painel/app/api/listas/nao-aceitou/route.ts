@@ -12,7 +12,10 @@ export const runtime = 'nodejs';
 export async function GET() {
   const usuario = await getUsuarioAtual();
   if (!usuario) {
-    return NextResponse.json({ erro: 'Faça login para ver "não aceitou contato".' }, { status: 401 });
+    return NextResponse.json(
+      { erro: 'Faça login para ver "não aceitou contato".' },
+      { status: 401 },
+    );
   }
   const contaId = await obterContaIdDoUsuario(usuario.id);
   if (!contaId) {
@@ -35,7 +38,10 @@ export async function GET() {
 export async function POST(request: Request) {
   const usuario = await getUsuarioAtual();
   if (!usuario) {
-    return NextResponse.json({ erro: 'Faça login para adicionar a "não aceitou contato".' }, { status: 401 });
+    return NextResponse.json(
+      { erro: 'Faça login para adicionar a "não aceitou contato".' },
+      { status: 401 },
+    );
   }
   const contaId = await obterContaIdDoUsuario(usuario.id);
   if (!contaId) {
