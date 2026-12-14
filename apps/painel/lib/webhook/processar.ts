@@ -6,8 +6,9 @@
  * evento é gravada no fim. Se um efeito falha, a rota responde 500, a
  * Kapso entrega de novo e a nova entrega aplica o que faltou (todo
  * efeito é idempotente). Evento já concluído volta como duplicado sem
- * mudar nada e sem chamar a IA. Os status do Envio só andam para a
- * frente (enviada -> entregue -> lida -> respondida; falhou é terminal).
+ * mudar nada e sem chamar a IA. A chave vem só do corpo assinado. Os
+ * status do Envio só andam para a frente (enviada -> entregue -> lida
+ * -> respondida; falhou é terminal).
  *
  * Regras dos erros mapeados (ver packages/whatsapp/src/erros.ts):
  * - 131050: o contato entra em "não aceitou contato" (silencioso);
@@ -157,20 +158,22 @@ export function statusBancoDe(status: StatusEnvio): StatusEnvioBanco {
   }
 }
 
-/** Chave estável do evento: repetição da mesma entrega cai aqui. */
+/**
+ * Chave estável do evento: repetição da mesma entrega cai aqui. Usa só
+ * campos do corpo assinado (id da mensagem, status, código de erro),
+ * nunca o nome do evento, que vem num cabeçalho fora da assinatura.
+ */
 export function chaveDoEvento(evento: EventoWebhook): string | null {
   switch (evento.tipo) {
     case 'mensagemRecebida':
-      return evento.idMensagem.length > 0
-        ? `${evento.nomeEvento}:${evento.idMensagem}:recebida`
-        : null;
+      return evento.idMensagem.length > 0 ? `recebida:${evento.idMensagem}` : null;
     case 'statusMensagem': {
       const codigo = evento.erro?.codigo;
-      return `${evento.nomeEvento}:${evento.idMensagem}:${evento.status}${codigo !== undefined ? `:${codigo}` : ''}`;
+      return `status:${evento.idMensagem}:${evento.status}${codigo !== undefined ? `:${codigo}` : ''}`;
     }
     case 'erroMensagem': {
       const codigo = evento.erro.codigo;
-      return `${evento.nomeEvento}:${evento.idMensagem}:erro${codigo !== undefined ? `:${codigo}` : ''}`;
+      return `erro:${evento.idMensagem}${codigo !== undefined ? `:${codigo}` : ''}`;
     }
     case 'desconhecido':
       return null;

@@ -73,4 +73,30 @@ describe('atenderPedidoWebhook', () => {
     expect(resposta.status).toBe(503);
     expect(processar).not.toHaveBeenCalled();
   });
+
+  it('o tipo vem do corpo; o cabeçalho só vale para corpo sem o bloco kapso', async () => {
+    const processar = vi.fn(async (eventosRecebidos: EventoWebhook[]) =>
+      eventosRecebidos.map(() => resumoOk),
+    );
+    const semKapso = {
+      ...recebido,
+      message: { ...recebido.message, kapso: undefined },
+    };
+    for (const [corpo, cabecalho, tipo] of [
+      [recebido, 'whatsapp.message.delivered', 'mensagemRecebida'],
+      [semKapso, 'whatsapp.message.received', 'mensagemRecebida'],
+      [semKapso, null, 'desconhecido'],
+    ] as const) {
+      const corpoBruto = JSON.stringify(corpo);
+      await atenderPedidoWebhook({
+        corpoBruto,
+        assinatura: assinar(corpoBruto),
+        nomeEvento: cabecalho,
+        segredo: SEGREDO,
+        processar,
+      });
+      const eventos = processar.mock.lastCall?.[0] as EventoWebhook[];
+      expect(eventos[0]?.tipo).toBe(tipo);
+    }
+  });
 });
