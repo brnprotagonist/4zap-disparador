@@ -6,7 +6,7 @@ import {
   termosPromocionaisEm,
   validarModelo,
   type EntradaModelo,
-} from './validacao.ts';
+} from './validacao';
 
 const entradaBase: EntradaModelo = {
   nome: 'promocoes_outubro',

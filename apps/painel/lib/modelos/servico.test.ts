@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { criarCanalKapso, type CanalWhatsApp } from '@4zap/whatsapp';
-import { submeterModelo } from './servico.ts';
-import { FRASE_SAIDA, type ModeloValidado } from './validacao.ts';
+import { submeterModelo } from './servico';
+import { FRASE_SAIDA, type ModeloValidado } from './validacao';
 
 const modelo: ModeloValidado = {
   nome: 'promocoes_outubro',

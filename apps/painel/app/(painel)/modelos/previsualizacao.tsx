@@ -47,7 +47,6 @@ export function PrevisualizacaoModelo({
           >
             <p style={{ margin: '0 0 4px', fontSize: 12 }}>{balao.rotulo}</p>
             {balao.foto ? (
-              // eslint-disable-next-line @next/next/no-img-element -- prévia simples com URL informada pelo usuário
               <img
                 src={urlLimpa}
                 alt="Foto do cabeçalho do modelo"

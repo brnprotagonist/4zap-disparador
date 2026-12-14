@@ -13,7 +13,7 @@
  */
 
 import type { CanalWhatsApp, CategoriaModelo, ModoCanal, StatusModelo } from '@4zap/whatsapp';
-import { IDIOMA_MODELO, type ModeloValidado } from './validacao.ts';
+import { IDIOMA_MODELO, type ModeloValidado } from './validacao';
 
 export interface ResultadoSubmissao {
   simulado: boolean;

@@ -1,9 +1,9 @@
 import 'server-only';
 
 import type { createSupabaseServerClient } from '@/lib/supabase/server';
-import type { ModeloGuardado } from './tipos.ts';
-import type { ModeloValidado } from './validacao.ts';
-import type { ResultadoSubmissao } from './servico.ts';
+import type { ModeloGuardado } from './tipos';
+import type { ModeloValidado } from './validacao';
+import type { ResultadoSubmissao } from './servico';
 
 type ClienteSupabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
