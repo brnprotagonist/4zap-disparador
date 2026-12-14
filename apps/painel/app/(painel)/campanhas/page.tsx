@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { calcularCustoPrevisto, formatarReais, LIMITE_REGRAS } from '@/lib/campanhas/custo';
 import { RITMO_PADRAO } from '@/lib/campanhas/validacao';
+import { avisoDoDegrau, type ResumoAquecimento } from '@/lib/aquecimento/trajetoria';
 import { avaliarUsoKapsoMes } from '@/lib/protecoes/uso-kapso';
 import {
   ROTULOS_STATUS_CAMPANHA,
@@ -37,6 +38,17 @@ export default function PaginaCampanhas() {
   const [erros, setErros] = useState<string[]>([]);
   const [criando, setCriando] = useState(false);
   const [enviosPorCampanha, setEnviosPorCampanha] = useState<Record<string, EnvioGuardado[]>>({});
+  const [aquecimento, setAquecimento] = useState<{ resumo: ResumoAquecimento | null } | null>(null);
+
+  async function carregarAquecimento() {
+    try {
+      const resposta = await fetch('/api/numero/aquecimento');
+      if (!resposta.ok) return;
+      setAquecimento((await resposta.json()) as { resumo: ResumoAquecimento | null });
+    } catch {
+      setAquecimento(null);
+    }
+  }
 
   async function carregar() {
     try {
@@ -60,6 +72,7 @@ export default function PaginaCampanhas() {
 
   useEffect(() => {
     void carregar();
+    void carregarAquecimento();
   }, []);
 
   const modeloEscolhido = useMemo(
@@ -287,6 +300,11 @@ export default function PaginaCampanhas() {
             só de segunda a sexta, das 9h às 17h, espalhado)
           </span>
         </p>
+        {aquecimento && avisoDoDegrau(empresasPorDia, aquecimento.resumo) ? (
+          <p role="alert" aria-label="Aviso do aquecimento">
+            {avisoDoDegrau(empresasPorDia, aquecimento.resumo)}
+          </p>
+        ) : null}
 
         <section aria-label="Custo previsto">
           <h2>Custo previsto</h2>

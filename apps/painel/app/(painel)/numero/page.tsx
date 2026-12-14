@@ -9,6 +9,7 @@ import {
   type ChecklistPerfil,
 } from '@/lib/protecoes/perfil';
 import { ROTULOS_QUALIDADE } from '@/lib/protecoes/qualidade';
+import { SecaoAquecimento, SinaisDoNumero } from './aquecimento';
 
 export default function PaginaNumero() {
   const [dados, setDados] = useState<DadosNumero | null>(null);
@@ -91,6 +92,10 @@ export default function PaginaNumero() {
           ))}
         </ul>
       ) : null}
+
+      <SinaisDoNumero sinais={dados.aquecimento.sinais} />
+
+      <SecaoAquecimento aquecimento={dados.aquecimento} aoMudar={() => void carregar()} />
 
       <section aria-labelledby="titulo-qualidade">
         <h2 id="titulo-qualidade">Qualidade</h2>

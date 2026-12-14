@@ -4,12 +4,24 @@ import type { CanalWhatsApp, ModoCanal, Qualidade } from '@4zap/whatsapp';
 import { lerUsoKapsoMes } from '@/lib/campanhas/servidor';
 import { obterCanalEModo } from '@/lib/modelos/canal-servidor';
 import { createAdminClient } from '@/lib/supabase/server-admin';
+import {
+  avaliarAquecimentoNoBanco,
+  hojeEmBrasilia,
+  iniciarAquecimento,
+  lerDiasSeguidosDeEnvio,
+  lerEstadoAquecimento,
+} from '../aquecimento/servidor';
+import {
+  resumirAquecimento,
+  type OrigemNumero,
+  type ResumoAquecimento,
+} from '../aquecimento/trajetoria';
 import { LIMITE_META_24H } from '../protecoes/limite-24h';
 import { checklistVazio, type ChecklistPerfil } from '../protecoes/perfil';
 import { agruparRelatorioDiario, diaEmBrasilia } from '../protecoes/relatorio-diario';
 import { aplicarProtecoesQualidadeNoBanco, contarTelefones24h } from '../protecoes/servidor';
 import { avaliarUsoKapsoMes, type AvaliacaoUsoKapso } from '../protecoes/uso-kapso';
-import type { CampanhaComAviso, DadosNumero } from './tipos';
+import type { CampanhaComAviso, DadosAquecimento, DadosNumero } from './tipos';
 
 type ClienteAdmin = ReturnType<typeof createAdminClient>;
 
@@ -87,6 +99,42 @@ async function lerCampanhasComAviso(
   }));
 }
 
+async function lerAquecimento(
+  supabase: ClienteAdmin,
+  contaId: string,
+  qualidadeNumero: Qualidade | null,
+  agora: Date,
+  avisos: string[],
+): Promise<DadosAquecimento> {
+  const sinais: DadosAquecimento['sinais'] = {
+    limiteDiario: LIMITE_META_24H,
+    diasSeguidosDeEnvio: null,
+    qualidade: qualidadeNumero,
+  };
+  if (qualidadeNumero !== null) {
+    try {
+      await avaliarAquecimentoNoBanco({ supabase, qualidade: qualidadeNumero, contaId, agora });
+    } catch {
+      avisos.push('Não foi possível atualizar o Degrau do aquecimento agora.');
+    }
+  }
+  try {
+    sinais.diasSeguidosDeEnvio = await lerDiasSeguidosDeEnvio(supabase, contaId, agora);
+  } catch {
+    avisos.push('Não foi possível contar os dias seguidos de envio agora.');
+  }
+  try {
+    const estado = await lerEstadoAquecimento(supabase, contaId);
+    if (!estado) return { resumo: null, sinais };
+    const resumo = resumirAquecimento(estado, hojeEmBrasilia(agora));
+    sinais.limiteDiario = Math.min(LIMITE_META_24H, resumo.limiteDiario);
+    return { resumo, sinais };
+  } catch {
+    avisos.push('Não foi possível ler a trajetória de aquecimento agora.');
+    return { resumo: null, sinais };
+  }
+}
+
 /**
  * Carrega a aba Número. Ao abrir, a Qualidade é lida e aplicada às
  * Campanhas da Conta (amarela pausa, vermelha para). Canal sem
@@ -137,6 +185,7 @@ export async function carregarNumero(
     }
   }
 
+  const aquecimento = await lerAquecimento(supabase, contaId, qualidadeNumero, agora, avisos);
   const [enviados24h, perfil, relatorio, campanhasComAviso] = await Promise.all([
     contarTelefones24h(supabase),
     lerPerfil(supabase, contaId),
@@ -155,6 +204,7 @@ export async function carregarNumero(
     perfil,
     relatorio,
     campanhasComAviso,
+    aquecimento,
   };
 }
 
@@ -167,4 +217,30 @@ export async function salvarPerfil(contaId: string, checklist: ChecklistPerfil):
       { onConflict: 'conta_id' },
     );
   if (error) throw new Error(error.message);
+}
+
+/** GET /api/numero/aquecimento: só o banco, sem ler a Kapso. */
+export async function lerResumoAquecimento(
+  contaId: string,
+  agora: Date = new Date(),
+): Promise<ResumoAquecimento | null> {
+  const estado = await lerEstadoAquecimento(createAdminClient(), contaId);
+  return estado ? resumirAquecimento(estado, hojeEmBrasilia(agora)) : null;
+}
+
+/** Pergunta da conexão: começa a trajetória com os três sinais. */
+export async function responderPerguntaConexao(
+  contaId: string,
+  resposta: OrigemNumero,
+): Promise<{ resumo: ResumoAquecimento; motivos: string[] }> {
+  const { canal } = obterCanalEModo();
+  const agora = new Date();
+  const { estado, deteccao } = await iniciarAquecimento({
+    supabase: createAdminClient(),
+    canal,
+    contaId,
+    resposta,
+    agora,
+  });
+  return { resumo: resumirAquecimento(estado, hojeEmBrasilia(agora)), motivos: deteccao.motivos };
 }
