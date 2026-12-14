@@ -36,6 +36,9 @@ async function apagar(
   tabela: string,
   filtros: Readonly<Record<string, string>>,
 ): Promise<number> {
+  if (Object.keys(filtros).length === 0) {
+    throw new Error(`Limpeza E2E: DELETE em ${tabela} sem filtro recusado.`);
+  }
   const busca = Object.entries(filtros)
     .map(([coluna, valor]) => `${encodeURIComponent(coluna)}=eq.${encodeURIComponent(valor)}`)
     .join('&');
