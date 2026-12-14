@@ -118,3 +118,36 @@ export function agendarEnvios(entrada: EntradaRitmo): Date[] {
   }
   return agendados;
 }
+
+/**
+ * O próprio instante, se ele cai de segunda a sexta entre 9h e 17h de
+ * Brasília; senão, as 9h do próximo dia útil.
+ */
+export function proximoInstanteNaJanela(instante: Date): Date {
+  const dia = diaEmBrasilia(instante);
+  if (ehDiaUtil(dia)) {
+    const abertura = instanteDoDia(dia, 0);
+    if (instante.getTime() < abertura.getTime()) return abertura;
+    if (instante.getTime() < instanteDoDia(dia, JANELA_MINUTOS).getTime()) return instante;
+  }
+  let proximo = diaSeguinte(dia);
+  while (!ehDiaUtil(proximo)) proximo = diaSeguinte(proximo);
+  return instanteDoDia(proximo, 0);
+}
+
+/**
+ * Novo horário para cada envio pendente de uma campanha retomada, na
+ * ordem dada, pelo mesmo Ritmo da criação e a partir de `agora`.
+ */
+export function planoDeRetomada(
+  envioIds: readonly string[],
+  empresasPorDia: number,
+  agora: Date,
+): Array<{ id: string; agendadoPara: Date }> {
+  const horarios = agendarEnvios({
+    quantidade: envioIds.length,
+    empresasPorDia,
+    inicio: agora,
+  });
+  return envioIds.map((id, indice) => ({ id, agendadoPara: horarios[indice] as Date }));
+}

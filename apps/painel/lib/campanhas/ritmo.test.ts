@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agendarEnvios } from './ritmo';
+import { agendarEnvios, planoDeRetomada, proximoInstanteNaJanela } from './ritmo';
 
 function partesBrasilia(data: Date): { diaDaSemana: number; hora: number; minuto: number } {
   const formato = new Intl.DateTimeFormat('en-US', {
@@ -89,5 +89,60 @@ describe('agendarEnvios', () => {
     // Em ordem crescente.
     const ordenados = [...agendados].sort((a, b) => a.getTime() - b.getTime());
     expect(agendados.map((d) => d.getTime())).toEqual(ordenados.map((d) => d.getTime()));
+  });
+});
+
+/** Sexta-feira 2026-12-11, 16h59 em Brasília (= 19h59 UTC). */
+const SEXTA_16H59 = new Date('2026-12-11T19:59:00.000Z');
+/** Segunda-feira 2026-12-14, 9h em Brasília (= 12h UTC). */
+const SEGUNDA_9H = new Date('2026-12-14T12:00:00.000Z');
+
+describe('proximoInstanteNaJanela', () => {
+  it('nova tentativa de sexta 16h59 (+2 min = 17h01) cai na segunda às 9h', () => {
+    const tentativa = new Date(SEXTA_16H59.getTime() + 2 * 60_000);
+    expect(proximoInstanteNaJanela(tentativa).toISOString()).toBe(SEGUNDA_9H.toISOString());
+  });
+
+  it('dentro da janela fica como está', () => {
+    const quartaMeioDia = new Date('2026-12-16T15:00:00.000Z');
+    expect(proximoInstanteNaJanela(quartaMeioDia).toISOString()).toBe(quartaMeioDia.toISOString());
+  });
+
+  it('antes das 9h de um dia útil vai para as 9h do mesmo dia', () => {
+    expect(proximoInstanteNaJanela(SEGUNDA_8H).toISOString()).toBe(SEGUNDA_9H.toISOString());
+  });
+
+  it('sábado vai para segunda às 9h', () => {
+    const sabado11h = new Date('2026-12-12T14:00:00.000Z');
+    expect(proximoInstanteNaJanela(sabado11h).toISOString()).toBe(SEGUNDA_9H.toISOString());
+  });
+});
+
+describe('planoDeRetomada', () => {
+  it('retomada na sexta 16h59 reagenda a partir de segunda 9h, no ritmo por dia', () => {
+    const ids = Array.from({ length: 5 }, (_v, i) => `envio-${i}`);
+    const plano = planoDeRetomada(ids, 2, SEXTA_16H59);
+
+    expect(plano.map((p) => p.id)).toEqual(ids);
+    expect(plano[0]?.agendadoPara.toISOString()).toBe(SEGUNDA_9H.toISOString());
+    const porDia = new Map<string, number>();
+    for (const { agendadoPara } of plano) {
+      const parte = partesBrasilia(agendadoPara);
+      expect(parte.diaDaSemana).toBeGreaterThanOrEqual(1);
+      expect(parte.diaDaSemana).toBeLessThanOrEqual(5);
+      expect(parte.hora).toBeGreaterThanOrEqual(9);
+      expect(parte.hora).toBeLessThan(17);
+      const dia = agendadoPara.toISOString().slice(0, 10);
+      porDia.set(dia, (porDia.get(dia) ?? 0) + 1);
+    }
+    expect([...porDia.values()]).toEqual([2, 2, 1]);
+  });
+
+  it('retomada no sábado não agenda nada para o fim de semana', () => {
+    const sabado11h = new Date('2026-12-12T14:00:00.000Z');
+    const plano = planoDeRetomada(['a', 'b'], 85, sabado11h);
+    for (const { agendadoPara } of plano) {
+      expect(agendadoPara.getTime()).toBeGreaterThanOrEqual(SEGUNDA_9H.getTime());
+    }
   });
 });
