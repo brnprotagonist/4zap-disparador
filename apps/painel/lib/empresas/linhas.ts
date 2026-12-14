@@ -1,3 +1,5 @@
+import type { EmpresaDoCsv } from '../listas/csv';
+
 export interface LinhaEmpresaParaSalvar {
   cnpj: string;
   razaoSocial: string;
@@ -42,6 +44,11 @@ export function validarEmpresasParaSalvar(bruto: unknown): LinhaEmpresaParaSalva
   return validas;
 }
 
+/** Empresa importada por planilha no formato da Busca; a planilha não traz atividade. */
+export function linhaDoCsvParaSalvar(empresa: EmpresaDoCsv): LinhaEmpresaParaSalvar {
+  return { ...empresa, atividadeCodigo: '', atividadeDescricao: '' };
+}
+
 /**
  * Linhas da tabela `empresas` para o upsert, sempre com conta_id.
  * `eh_mei` null = MEI não checado: exige a coluna sem `not null`.
@@ -66,4 +73,52 @@ export function linhasDeEmpresasParaGravar(
     eh_mei: empresa.ehMei,
     atualizado_em: agora.toISOString(),
   }));
+}
+
+export type LinhaEmpresaGravavel = ReturnType<typeof linhasDeEmpresasParaGravar>[number];
+
+interface RespostaUpsertEmpresas {
+  data: { id: unknown }[] | null;
+  error: { message: string } | null;
+}
+
+export interface ClienteUpsertEmpresas {
+  from(tabela: 'empresas'): {
+    upsert(
+      linhas: object[],
+      opcoes: { onConflict: string },
+    ): { select(colunas: 'id'): PromiseLike<RespostaUpsertEmpresas> };
+  };
+}
+
+/**
+ * Grava as empresas por Conta+CNPJ e devolve os ids gravados.
+ * `eh_mei` null (não checado) nunca apaga um MEI já conhecido: essas linhas
+ * vão sem a coluna, num upsert separado, porque o PostgREST usa a união das
+ * chaves do lote e grava null onde uma linha não traz a chave.
+ */
+export async function gravarEmpresas(
+  cliente: ClienteUpsertEmpresas,
+  linhas: ReadonlyArray<LinhaEmpresaGravavel>,
+): Promise<string[]> {
+  const comSinal = linhas.filter((linha) => linha.eh_mei !== null);
+  const semSinal = linhas
+    .filter((linha) => linha.eh_mei === null)
+    .map(({ eh_mei, ...semMei }) => {
+      void eh_mei;
+      return semMei;
+    });
+  const ids: string[] = [];
+  for (const lote of [comSinal, semSinal]) {
+    if (lote.length === 0) continue;
+    const { data, error } = await cliente
+      .from('empresas')
+      .upsert(lote, { onConflict: 'conta_id,cnpj' })
+      .select('id');
+    if (error || !data) {
+      throw new Error(error?.message ?? 'Não foi possível salvar as empresas.');
+    }
+    ids.push(...data.map((linha) => linha.id as string));
+  }
+  return ids;
 }
