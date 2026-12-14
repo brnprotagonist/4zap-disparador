@@ -14,6 +14,7 @@ create table public.aquecimento_numero (
   parado boolean not null default false,
   limite_diario integer not null default 0 check (limite_diario between 0 and 250),
   avaliado_em date,
+  desceu_em date,
   atualizado_em timestamptz not null default now()
 );
 
