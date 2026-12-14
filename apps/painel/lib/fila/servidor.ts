@@ -49,6 +49,19 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
     };
   });
 
+  const resumoVazio: ResumoProcessamento = {
+    reclamados: 0,
+    enviadas: 0,
+    falharam: 0,
+    reagendadas: 0,
+    incertos: 0,
+    ignoradas: 0,
+  };
+  // Fora da janela de envio o claim não devolve nada; sem isso a qualidade
+  // seria lida na Kapso a cada minuto, noite e fim de semana inclusive.
+  const agora = new Date();
+  if (proximoInstanteNaJanela(agora).getTime() !== agora.getTime()) return resumoVazio;
+
   await aplicarProtecoesQualidadeNoBanco({
     canal,
     supabase,
@@ -56,9 +69,7 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
   });
 
   const lote = tamanhoDoLote(limite, await contarTelefones24h(supabase));
-  if (lote === 0) {
-    return { reclamados: 0, enviadas: 0, falharam: 0, reagendadas: 0, incertos: 0, ignoradas: 0 };
-  }
+  if (lote === 0) return resumoVazio;
 
   const { data, error } = await supabase.rpc('claim_envios_vencidos', {
     p_limite: lote,
