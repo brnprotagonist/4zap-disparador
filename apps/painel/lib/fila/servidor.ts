@@ -3,7 +3,8 @@ import 'server-only';
 import { configuracaoKapsoDeAmbiente, criarCanalKapso } from '@4zap/whatsapp';
 import { createAdminClient } from '@/lib/supabase/server-admin';
 import { criarDependenciasWebhook } from '@/lib/webhook/servidor';
-import { tamanhoDoLote } from '../protecoes/limite-24h';
+import { avaliarAquecimentoNoBanco, lerLimiteAquecimento } from '../aquecimento/servidor';
+import { LIMITE_META_24H, tamanhoDoLote } from '../protecoes/limite-24h';
 import { aplicarProtecoesQualidadeNoBanco, contarTelefones24h } from '../protecoes/servidor';
 import { proximoInstanteNaJanela } from '../campanhas/ritmo';
 import { criarLojaIdempotenciaBanco } from './loja-banco';
@@ -62,13 +63,15 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
   const agora = new Date();
   if (proximoInstanteNaJanela(agora).getTime() !== agora.getTime()) return resumoVazio;
 
-  await aplicarProtecoesQualidadeNoBanco({
+  const { qualidadeNumero } = await aplicarProtecoesQualidadeNoBanco({
     canal,
     supabase,
     exigirQualidadeNumero: modo === 'producao',
   });
+  await avaliarAquecimentoNoBanco({ supabase, qualidade: qualidadeNumero, agora });
 
-  const lote = tamanhoDoLote(limite, await contarTelefones24h(supabase));
+  const limiteDoDia = Math.min(LIMITE_META_24H, await lerLimiteAquecimento(supabase));
+  const lote = tamanhoDoLote(limite, await contarTelefones24h(supabase), limiteDoDia);
   if (lote === 0) return resumoVazio;
 
   const { data, error } = await supabase.rpc('claim_envios_vencidos', {
