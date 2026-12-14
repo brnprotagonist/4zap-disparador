@@ -12,5 +12,5 @@
       "finish_reason": "stop"
     }
   ],
-  "usage": { "prompt_tokens": 210, "completion_tokens": 95, "total_tokens": 305 }
+  "usage": { "prompt_tokens": 165, "completion_tokens": 183, "total_tokens": 348 }
 }

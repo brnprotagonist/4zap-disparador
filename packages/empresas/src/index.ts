@@ -24,12 +24,7 @@ export {
   type SituacaoEmpresa,
   type UsoCnpja,
 } from './cnpja.js';
-export {
-  ErroCnpja,
-  ErroCotaCnpjaEsgotada,
-  ErroEmpresas,
-  ErroIaFiltros,
-} from './erros.js';
+export { ErroCnpja, ErroCotaCnpjaEsgotada, ErroEmpresas, ErroIaFiltros } from './erros.js';
 export {
   BASE_URL_IA_FILTROS,
   ClienteIaFiltros,

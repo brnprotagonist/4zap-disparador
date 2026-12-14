@@ -35,6 +35,9 @@ importers:
 
   apps/painel:
     dependencies:
+      '@4zap/empresas':
+        specifier: workspace:*
+        version: link:../../packages/empresas
       '@supabase/ssr':
         specifier: 0.12.7
         version: 0.12.7(@supabase/supabase-js@2.120.0)

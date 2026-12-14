@@ -27,9 +27,9 @@ describe('ClienteIaFiltros.converter', () => {
     expect(resultado.filtros.cnaes[0]?.codigo).toBe('1091102');
     expect(resultado.filtros.cidades).toEqual([{ nome: 'São Paulo', uf: 'SP' }]);
     expect(resultado.filtros.situacoes).toEqual(['ativa']);
-    expect(resultado.tokensEntrada).toBe(210);
-    expect(resultado.tokensSaida).toBe(95);
-    expect(resultado.custoEstimadoUsd).toBeCloseTo(estimarCustoChamadaUsd(210, 95));
+    expect(resultado.tokensEntrada).toBe(165);
+    expect(resultado.tokensSaida).toBe(183);
+    expect(resultado.custoEstimadoUsd).toBeCloseTo(estimarCustoChamadaUsd(165, 183));
 
     const url = String(chamadas[0]?.[0]);
     expect(url).toBe('https://opencode.ai/zen/go/v1/chat/completions');
@@ -46,8 +46,8 @@ describe('ClienteIaFiltros.converter', () => {
   });
 
   it('estimativa de custo por chamada fica abaixo do teto para o uso típico', () => {
-    // 210 tokens de entrada e 95 de saída (resposta gravada), preço de pico.
-    const custo = estimarCustoChamadaUsd(210, 95);
+    // 165 tokens de entrada e 183 de saída (resposta gravada), preço de pico.
+    const custo = estimarCustoChamadaUsd(165, 183);
     expect(custo).toBeLessThan(0.001);
     expect(custo).toBeGreaterThan(0);
   });

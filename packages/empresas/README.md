@@ -55,13 +55,15 @@ de tokens: entrada US$ 0,30; saída US$ 1,20 (fora do pico, metade).
 Fonte: https://opencode.ai/docs/console/go, consultado em 2026-12-14.
 
 Chamada típica desta conversão (resposta gravada em
-`test/fixtures/ia-resposta.json`): ~210 tokens de entrada e ~95 de
-saída.
+`test/fixtures/ia-resposta.json`): ~165 tokens de entrada e ~183 de
+saída. Uma chamada real de validação em 2026-12-14 (prompt reduzido,
+60 de entrada e 183 de saída, `reasoning_tokens: 0`) custou
+US$ 0,00012 de lista fora do pico, coerente com a conta abaixo.
 
-- Entrada: 210 × US$ 0,30 / 1.000.000 = US$ 0,000063
-- Saída: 95 × US$ 1,20 / 1.000.000 = US$ 0,000114
-- **Total estimado: ~US$ 0,00018 por chamada em horário de pico**
-  (~US$ 0,00009 fora do pico), abaixo do teto de US$ 0,001 por
+- Entrada: 165 × US$ 0,30 / 1.000.000 = US$ 0,000050
+- Saída: 183 × US$ 1,20 / 1.000.000 = US$ 0,000220
+- **Total estimado: ~US$ 0,00027 por chamada em horário de pico**
+  (~US$ 0,00013 fora do pico), abaixo do teto de US$ 0,001 por
   chamada aplicado no código a partir dos tokens de uso da resposta.
 
 ## Limites do CNPJá que pesam no uso

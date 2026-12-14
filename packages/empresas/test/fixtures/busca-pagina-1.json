@@ -21,7 +21,12 @@
         { "number": "+551130000000", "type": { "code": "LANDLINE", "label": "Fixo" } },
         { "number": "+5511971564144", "type": { "code": "MOBILE", "label": "Celular" } }
       ],
-      "emails": [{ "address": "contato@cnpja.example", "type": { "code": "CORPORATE", "label": "Corporativo" } }],
+      "emails": [
+        {
+          "address": "contato@cnpja.example",
+          "type": { "code": "CORPORATE", "label": "Corporativo" }
+        }
+      ],
       "primaryActivity": {
         "code": "6311900",
         "label": "Tratamento de dados, provedores de serviços de aplicação e serviços de hospedagem na internet"

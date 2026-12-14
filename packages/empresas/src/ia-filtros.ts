@@ -26,8 +26,33 @@ export const PRECO_ENTRADA_POR_MILHAO_USD = 0.3;
 export const PRECO_SAIDA_POR_MILHAO_USD = 1.2;
 
 export const UFS_BRASIL: readonly string[] = [
-  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG',
-  'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+  'AC',
+  'AL',
+  'AP',
+  'AM',
+  'BA',
+  'CE',
+  'DF',
+  'ES',
+  'GO',
+  'MA',
+  'MT',
+  'MS',
+  'MG',
+  'PA',
+  'PB',
+  'PR',
+  'PE',
+  'PI',
+  'RJ',
+  'RN',
+  'RS',
+  'RO',
+  'RR',
+  'SC',
+  'SP',
+  'SE',
+  'TO',
 ];
 
 const PROMPT_SISTEMA = [
@@ -92,8 +117,7 @@ function numeroDe(valor: unknown): number | undefined {
 /** Estimativa conservadora (preço de pico) do custo de uma chamada. */
 export function estimarCustoChamadaUsd(tokensEntrada: number, tokensSaida: number): number {
   return (
-    (tokensEntrada * PRECO_ENTRADA_POR_MILHAO_USD +
-      tokensSaida * PRECO_SAIDA_POR_MILHAO_USD) /
+    (tokensEntrada * PRECO_ENTRADA_POR_MILHAO_USD + tokensSaida * PRECO_SAIDA_POR_MILHAO_USD) /
     1_000_000
   );
 }
@@ -234,7 +258,8 @@ export class ClienteIaFiltros {
       corpo = undefined;
     }
     if (!resposta.ok) {
-      const mensagem = ehRegistro(corpo) && ehRegistro(corpo.error) ? textoDe(corpo.error.message) : undefined;
+      const mensagem =
+        ehRegistro(corpo) && ehRegistro(corpo.error) ? textoDe(corpo.error.message) : undefined;
       throw new ErroIaFiltros(
         mensagem ?? `A IA respondeu HTTP ${resposta.status} ao converter a frase.`,
       );
@@ -243,7 +268,8 @@ export class ClienteIaFiltros {
       throw new ErroIaFiltros('A IA não devolveu resposta para converter a frase.');
     }
     const primeira = corpo.choices[0];
-    const mensagem = ehRegistro(primeira) && ehRegistro(primeira.message) ? primeira.message : undefined;
+    const mensagem =
+      ehRegistro(primeira) && ehRegistro(primeira.message) ? primeira.message : undefined;
     const conteudo = mensagem ? textoDe(mensagem.content) : undefined;
     if (conteudo === undefined) {
       throw new ErroIaFiltros('A IA devolveu resposta sem texto para converter a frase.');
@@ -267,9 +293,9 @@ export class ClienteIaFiltros {
 }
 
 /** Lê a configuração das variáveis de ambiente usadas pelo painel. */
-export function configuracaoIaDeAmbiente(
-  ambiente: Readonly<Record<string, string | undefined>>,
-): { chaveApi: string } {
+export function configuracaoIaDeAmbiente(ambiente: Readonly<Record<string, string | undefined>>): {
+  chaveApi: string;
+} {
   return { chaveApi: ambiente.OPENCODE_GO_API_KEY ?? '' };
 }
 

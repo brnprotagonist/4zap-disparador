@@ -42,9 +42,10 @@ export const CODIGO_SITUACAO_CNPJA: Readonly<Record<SituacaoEmpresa, string>> = 
   nula: 'VOID',
 };
 
-export const SITUACAO_DO_CODIGO_CNPJA: Readonly<Record<string, SituacaoEmpresa>> = Object.fromEntries(
-  Object.entries(CODIGO_SITUACAO_CNPJA).map(([nome, codigo]) => [codigo, nome]),
-) as Record<string, SituacaoEmpresa>;
+export const SITUACAO_DO_CODIGO_CNPJA: Readonly<Record<string, SituacaoEmpresa>> =
+  Object.fromEntries(
+    Object.entries(CODIGO_SITUACAO_CNPJA).map(([nome, codigo]) => [codigo, nome]),
+  ) as Record<string, SituacaoEmpresa>;
 
 export interface FiltrosBuscaEmpresas {
   /** Códigos CNAE de 7 dígitos (atividade principal ou secundária). */
@@ -261,10 +262,7 @@ export class ClienteCnpja {
     if (cnaes.length > 0) parametros.set('economicActivities.code.some', cnaes.join(','));
     const situacoes: SituacaoEmpresa[] =
       filtros.situacoes && filtros.situacoes.length > 0 ? filtros.situacoes : ['ativa'];
-    parametros.set(
-      'status.code.in',
-      situacoes.map((s) => CODIGO_SITUACAO_CNPJA[s]).join(','),
-    );
+    parametros.set('status.code.in', situacoes.map((s) => CODIGO_SITUACAO_CNPJA[s]).join(','));
     const ufs = (filtros.ufs ?? []).map((uf) => uf.trim().toUpperCase()).filter(Boolean);
     if (ufs.length > 0) parametros.set('address.state.in', ufs.join(','));
     const codigosIbge = (filtros.codigosMunicipioIbge ?? []).filter((c) => /^\d{7}$/.test(c));
@@ -316,7 +314,9 @@ export class ClienteCnpja {
   async #pedirPagina(
     parametros: URLSearchParams,
   ): Promise<{ pagina: PaginaCnpja; consultas: number }> {
-    const corpo = (await this.#pedirJson(`${this.#baseUrl}/v2/establishments?${parametros.toString()}`)) as unknown;
+    const corpo = (await this.#pedirJson(
+      `${this.#baseUrl}/v2/establishments?${parametros.toString()}`,
+    )) as unknown;
     if (!ehRegistro(corpo) || !Array.isArray(corpo.records)) {
       throw new ErroCnpja('O CNPJá não devolveu a lista de empresas esperada.');
     }
@@ -371,9 +371,7 @@ export class ClienteCnpja {
       if (resposta.status === 402) throw new ErroCotaCnpjaEsgotada(codigo);
       throw new ErroCnpja(
         mensagem ?? `O CNPJá respondeu HTTP ${resposta.status}.`,
-        codigo !== undefined
-          ? { status: resposta.status, codigo }
-          : { status: resposta.status },
+        codigo !== undefined ? { status: resposta.status, codigo } : { status: resposta.status },
       );
     }
     return corpo;

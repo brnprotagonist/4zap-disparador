@@ -12,10 +12,7 @@ export class ErroCnpja extends ErroEmpresas {
   readonly status: number | undefined;
   readonly codigo: string | undefined;
 
-  constructor(
-    mensagem: string,
-    opcoes?: { status?: number; codigo?: string; causa?: unknown },
-  ) {
+  constructor(mensagem: string, opcoes?: { status?: number; codigo?: string; causa?: unknown }) {
     super(mensagem, opcoes);
     this.name = 'ErroCnpja';
     const status = opcoes?.status;
