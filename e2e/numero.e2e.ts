@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('aba Número mostra qualidade, limite de 24 horas, uso da Kapso, perfil e relatório', async ({
+test('aba Número mostra sinais, trajetória de aquecimento, qualidade, limite de 24 horas, uso da Kapso, perfil e relatório', async ({
   page,
 }) => {
   const email = process.env.E2E_EMAIL;
@@ -20,6 +20,8 @@ test('aba Número mostra qualidade, limite de 24 horas, uso da Kapso, perfil e r
   await expect(page.getByRole('heading', { level: 1, name: 'Número', exact: true })).toBeVisible();
 
   for (const titulo of [
+    'Sinais do Número',
+    'Trajetória de aquecimento',
     'Qualidade',
     'Limite de 24 horas',
     'Uso da Kapso',
@@ -31,6 +33,18 @@ test('aba Número mostra qualidade, limite de 24 horas, uso da Kapso, perfil e r
   await expect(
     page.getByText(/Empresas diferentes nas últimas 24 horas: \d+ de 250/),
   ).toBeVisible();
+
+  const sinais = page.locator('section', {
+    has: page.getByRole('heading', { level: 2, name: 'Sinais do Número', exact: true }),
+  });
+  for (const sinal of ['Limite diário', 'Dias seguidos de envio', 'Qualidade']) {
+    await expect(sinais.getByText(sinal, { exact: true })).toBeVisible();
+  }
+
+  // Não começa a trajetória aqui: começar é irreversível no banco de demo.
+  const pergunta = page.getByRole('group', { name: 'Pergunta da conexão', exact: true });
+  const oQueFazer = page.getByLabel('O que fazer hoje', { exact: true });
+  await expect(pergunta.or(oQueFazer)).toBeVisible();
 
   for (const item of ['Logo', 'Descrição', 'Horário', 'Endereço', 'Site']) {
     await expect(page.getByRole('checkbox', { name: item, exact: true })).toBeVisible();
