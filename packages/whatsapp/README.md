@@ -22,7 +22,11 @@ em quem consome esta interface.
   chave nunca sai duas vezes (loja injetável em
   `LojaIdempotenciaMemoria` para testes; o painel vai usar o banco).
   A chave também vai no `biz_opaque_callback_data`, que a Kapso ecoa
-  nos webhooks.
+  nos webhooks. A Meta não deduplica por ela: quando o POST sai e a
+  resposta é ambígua (rede, tempo esgotado de 15 s, 5xx, 4xx sem erro
+  da API, resposta sem ID ou prova não guardada), o envio lança
+  `ErroEnvioIncerto` e quem chama não deve reenviar. Só uma rejeição
+  explícita da API (4xx com corpo de erro) garante que nada saiu.
 - Erros mapeados da Meta: 131026 (número sem WhatsApp), 131048
   (limite de envios) e 131049 (limite de marketing por pessoa) com
   sinal `pausarCampanha`, e 131050 (parou de receber marketing), cada
@@ -40,8 +44,10 @@ const canal = criarCanalKapso({
 });
 ```
 
-`configuracaoKapsoDeAmbiente` lê `KAPSO_API_KEY`, `KAPSO_MODO`
-(`sandbox` ou produção) e `WHATSAPP_NUMEROS_TESTE`. Os IDs do número
+`configuracaoKapsoDeAmbiente` lê `KAPSO_API_KEY`, `KAPSO_MODO` e
+`WHATSAPP_NUMEROS_TESTE`. `KAPSO_MODO` precisa ser exatamente `sandbox`
+ou `producao`: ausente ou com outro valor, a configuração lança erro e
+nada é enviado. Os IDs do número
 e da conta (WABA) vêm da configuração explícita porque não estão no
 `.env` atual. O `fetch` é injetável para testes; por padrão usa o
 `fetch` global do Node.
