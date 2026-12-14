@@ -4,14 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@4zap/empresas": "workspace:*",
+    "@4zap/whatsapp": "workspace:*",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.0",
     "next": "16.5.1",

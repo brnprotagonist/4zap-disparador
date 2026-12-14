@@ -54,7 +54,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `pnpm --filter @4zap/painel exec next dev --port ${porta}`,
+    command: `pnpm --filter @4zap/painel exec next dev --webpack --port ${porta}`,
     url: `${baseURL}/login`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,

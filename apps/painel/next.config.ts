@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
 
 // Em desenvolvimento local os segredos ficam fora do repo, em ~/.4zap/.env
@@ -37,6 +38,21 @@ function carregarEnvLocal(): void {
 carregarEnvLocal();
 
 const nextConfig: NextConfig = {
+  // O pacote @4zap/whatsapp é distribuído como TypeScript cru (src/index.ts):
+  // o Next precisa transpilar esse workspace para resolver os imports internos.
+  transpilePackages: ['@4zap/whatsapp', '@4zap/empresas'],
+  turbopack: {
+    root: join(dirname(fileURLToPath(import.meta.url)), '..', '..'),
+  },
+  webpack: (config) => {
+    // @4zap/whatsapp (TypeScript cru) importa os próprios módulos com
+    // extensão .js estilo NodeNext; no pacote eles são .ts de verdade.
+    config.resolve.extensionAlias = {
+      '.js': ['.ts', '.tsx', '.js'],
+      '.mjs': ['.mts', '.mjs'],
+    };
+    return config;
+  },
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
   env: {
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
