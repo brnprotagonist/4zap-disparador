@@ -1,0 +1,76 @@
+import { NextResponse } from 'next/server';
+import type { FiltrosBuscaEmpresas, SituacaoEmpresa } from '@4zap/empresas';
+import { getUsuarioAtual } from '@/lib/supabase/server';
+import { obterClienteCnpja, obterContaIdDoUsuario } from '@/lib/empresas/servidor';
+
+export const runtime = 'nodejs';
+
+const SITUACOES: readonly SituacaoEmpresa[] = ['ativa', 'suspensa', 'inapta', 'baixada', 'nula'];
+
+function listaDeTextos(valor: unknown): string[] {
+  if (!Array.isArray(valor)) return [];
+  return valor.filter((item): item is string => typeof item === 'string');
+}
+
+/**
+ * POST /api/empresas/buscar — filtros conferidos/editados pela pessoa
+ * viram a busca no CNPJá. Exige login; a busca é da Conta do usuário.
+ */
+export async function POST(request: Request) {
+  const usuario = await getUsuarioAtual();
+  if (!usuario) {
+    return NextResponse.json({ erro: 'Faça login para buscar empresas.' }, { status: 401 });
+  }
+  const contaId = await obterContaIdDoUsuario(usuario.id);
+  if (!contaId) {
+    return NextResponse.json({ erro: 'Usuário sem Conta vinculada.' }, { status: 403 });
+  }
+
+  let corpo: unknown;
+  try {
+    corpo = (await request.json()) as unknown;
+  } catch {
+    return NextResponse.json({ erro: 'Corpo inválido.' }, { status: 400 });
+  }
+  const bruto = (typeof corpo === 'object' && corpo !== null ? corpo : {}) as Record<
+    string,
+    unknown
+  >;
+  const situacoes = listaDeTextos(bruto.situacoes).filter((item): item is SituacaoEmpresa =>
+    SITUACOES.includes(item as SituacaoEmpresa),
+  );
+  const limiteBruto = typeof bruto.limite === 'number' ? bruto.limite : 50;
+  const filtros: FiltrosBuscaEmpresas = {
+    cnaes: listaDeTextos(bruto.cnaes),
+    cidades: listaDeTextos(bruto.cidades),
+    codigosMunicipioIbge: listaDeTextos(bruto.codigosMunicipioIbge),
+    ufs: listaDeTextos(bruto.ufs),
+    situacoes: situacoes.length > 0 ? situacoes : ['ativa'],
+    limite: Math.min(Math.max(Math.trunc(limiteBruto), 1), 250),
+    somenteCelular: bruto.somenteCelular === true,
+  };
+  const cnaes = filtros.cnaes ?? [];
+  const cidades = filtros.cidades ?? [];
+  const codigosIbge = filtros.codigosMunicipioIbge ?? [];
+  if (cnaes.length === 0 && cidades.length === 0 && codigosIbge.length === 0) {
+    return NextResponse.json(
+      { erro: 'Informe ao menos um CNAE ou uma cidade para buscar.' },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const cliente = obterClienteCnpja();
+    const resultado = await cliente.pesquisar(filtros);
+    return NextResponse.json({
+      empresas: resultado.empresas,
+      total: resultado.total,
+      consultasCacheEstimadas: resultado.consultasCacheEstimadas,
+      uso: cliente.lerUso(),
+    });
+  } catch (erro) {
+    const mensagem = erro instanceof Error ? erro.message : 'Não foi possível buscar empresas.';
+    const status = mensagem.includes('Cota de consultas') ? 429 : 502;
+    return NextResponse.json({ erro: mensagem }, { status });
+  }
+}
