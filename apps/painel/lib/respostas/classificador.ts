@@ -22,6 +22,10 @@ export const BASE_URL_CLASSIFICADOR = 'https://opencode.ai/zen/go/v1';
 export const MAX_TOKENS_SAIDA_CLASSIFICADOR = 50;
 /** Teto de custo por chamada, em dólares. */
 export const TETO_CUSTO_CLASSIFICADOR_USD = 0.001;
+/** Tempo máximo da chamada: IA lenta não segura o webhook. */
+export const TEMPO_LIMITE_CLASSIFICADOR_MS = 5000;
+/** Só o começo da Resposta vai para a IA. */
+export const MAX_CARACTERES_ENTRADA_CLASSIFICADOR = 500;
 /** Preços de pico por milhão de tokens (US$), para estimar o custo. */
 export const PRECO_ENTRADA_POR_MILHAO_USD = 0.3;
 export const PRECO_SAIDA_POR_MILHAO_USD = 1.2;
@@ -70,6 +74,7 @@ export interface ConfiguracaoClassificador {
   modelo?: string;
   maxTokensSaida?: number;
   tetoCustoUsd?: number;
+  tempoLimiteMs?: number;
 }
 
 export class ErroClassificadorResposta extends Error {
@@ -154,13 +159,14 @@ export function extrairJsonDaRespostaClassificador(conteudo: string): unknown {
 
 /**
  * Classifica uma Resposta. Texto vazio vira "outro" sem chamada.
- * O custo devolvido (list_cost ou estimativa) acima do teto aborta.
+ * Só os primeiros 500 caracteres vão para a IA, e a chamada desiste em
+ * 5 s. O custo devolvido (list_cost ou estimativa) acima do teto aborta.
  */
 export async function classificarResposta(
   texto: string,
   config: ConfiguracaoClassificador,
 ): Promise<ResultadoClassificacao> {
-  const limpo = texto.trim();
+  const limpo = texto.trim().slice(0, MAX_CARACTERES_ENTRADA_CLASSIFICADOR);
   if (limpo.length === 0) {
     return { rotulo: 'outro', tokensEntrada: 0, tokensSaida: 0, custoUsd: 0 };
   }
@@ -173,6 +179,7 @@ export async function classificarResposta(
   const maxTokensSaida = config.maxTokensSaida ?? MAX_TOKENS_SAIDA_CLASSIFICADOR;
   const tetoCustoUsd = config.tetoCustoUsd ?? TETO_CUSTO_CLASSIFICADOR_USD;
   const sessao = config.sessao ?? crypto.randomUUID();
+  const sinal = AbortSignal.timeout(config.tempoLimiteMs ?? TEMPO_LIMITE_CLASSIFICADOR_MS);
 
   let resposta: Response;
   try {
@@ -183,6 +190,7 @@ export async function classificarResposta(
         Authorization: `Bearer ${config.chaveApi}`,
         'x-opencode-session': sessao,
       },
+      signal: sinal,
       body: JSON.stringify({
         model: modelo,
         temperature: 0,
@@ -198,7 +206,12 @@ export async function classificarResposta(
     throw new ErroClassificadorResposta('Falha de rede ao falar com a IA.', { causa });
   }
 
-  const corpoTexto = await resposta.text();
+  let corpoTexto: string;
+  try {
+    corpoTexto = await resposta.text();
+  } catch (causa) {
+    throw new ErroClassificadorResposta('A IA não terminou a resposta a tempo.', { causa });
+  }
   let corpo: unknown;
   try {
     corpo = corpoTexto.length > 0 ? (JSON.parse(corpoTexto) as unknown) : undefined;

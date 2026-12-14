@@ -6,6 +6,7 @@ import { adicionarNaoAceitouContato } from '@/lib/listas/servidor';
 import { classificarResposta } from '../respostas/classificador';
 import {
   processarEventosWebhook,
+  statusDeOndePodeMover,
   type DependenciasWebhook,
   type EnvioDoWebhook,
   type ResumoEventoWebhook,
@@ -91,6 +92,17 @@ export function criarDependenciasWebhook(
   supabase: ClienteAdmin = createAdminClient(),
 ): DependenciasWebhook {
   return {
+    async eventoConcluido(chaveEvento) {
+      const { data, error } = await supabase
+        .from('eventos_webhook')
+        .select('id')
+        .eq('chave_evento', chaveEvento)
+        .limit(1)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return data !== null;
+    },
+
     async registrarEvento(entrada) {
       const { error } = await supabase.from('eventos_webhook').insert({
         conta_id: entrada.contaId,
@@ -102,10 +114,8 @@ export function criarDependenciasWebhook(
         codigo_erro: entrada.codigoErro,
         detalhe: entrada.detalhe,
       });
-      if (!error) return true;
-      // 23505 = unique_violation: a mesma entrega já foi processada.
-      if (error.code === '23505') return false;
-      throw new Error(error.message);
+      // 23505 = unique_violation: uma entrega concorrente concluiu antes.
+      if (error && error.code !== '23505') throw new Error(error.message);
     },
 
     buscarEnvioPorMensagem: (idMensagem) => buscarEnvioPorMensagem(supabase, idMensagem),
@@ -127,7 +137,8 @@ export function criarDependenciasWebhook(
         .from('envios')
         .update(valores)
         .eq('conta_id', envio.contaId)
-        .eq('id', envio.id);
+        .eq('id', envio.id)
+        .in('status', statusDeOndePodeMover(novoStatus));
       if (error) throw new Error(error.message);
     },
 
@@ -184,7 +195,8 @@ export function criarDependenciasWebhook(
         custo_ia_usd: resposta.custoIaUsd,
         recebida_em: resposta.recebidaEm,
       });
-      if (error) throw new Error(error.message);
+      // 23505: a Resposta já entrou numa entrega anterior que falhou depois.
+      if (error && error.code !== '23505') throw new Error(error.message);
     },
 
     async classificar(texto) {

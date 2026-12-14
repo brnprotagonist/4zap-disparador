@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   classificarResposta,
   ehRotuloOptOut,
+  ErroClassificadorResposta,
+  TEMPO_LIMITE_CLASSIFICADOR_MS,
   estimarCustoClassificadorUsd,
   validarRotuloResposta,
 } from './classificador';
@@ -82,6 +84,37 @@ describe('classificarResposta', () => {
       /OPENCODE_GO_API_KEY/,
     );
     expect(chamadas).toHaveLength(0);
+  });
+});
+
+describe('classificarResposta: tempo e tamanho da entrada', () => {
+  it('desiste quando a IA não responde no tempo limite', async () => {
+    const buscar = vi.fn(
+      (url: string, init?: RequestInit) =>
+        new Promise<Response>((resolver, rejeitar) => {
+          void url;
+          void resolver;
+          init?.signal?.addEventListener('abort', () => rejeitar(init.signal?.reason));
+        }),
+    );
+    await expect(
+      classificarResposta('sair', { chaveApi: 'x', buscar, tempoLimiteMs: 20 }),
+    ).rejects.toBeInstanceOf(ErroClassificadorResposta);
+  });
+
+  it('usa 5 s por padrão e manda só os primeiros 500 caracteres', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const { buscar, chamadas } = criarFetchEspiao(respostaOutro);
+    const longo = `não tenho interesse ${'x'.repeat(4000)}`;
+    await classificarResposta(longo, { chaveApi: 'x', buscar });
+    expect(timeout).toHaveBeenCalledWith(TEMPO_LIMITE_CLASSIFICADOR_MS);
+    expect(TEMPO_LIMITE_CLASSIFICADOR_MS).toBe(5000);
+    expect(chamadas[0]?.init?.signal).toBeInstanceOf(AbortSignal);
+    const mensagens = corpoDaChamada(chamadas).messages as Array<{ role: string; content: string }>;
+    const doUsuario = mensagens.find((m) => m.role === 'user')?.content ?? '';
+    expect(doUsuario).toHaveLength(500);
+    expect(longo.startsWith(doUsuario)).toBe(true);
+    timeout.mockRestore();
   });
 });
 
