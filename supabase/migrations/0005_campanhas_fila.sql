@@ -227,10 +227,10 @@ as $$
   set status = 'enviando',
       tentativas = e.tentativas + 1,
       atualizado_em = now()
-  from vencidos
-  join public.campanhas as c on c.id = e.campanha_id
-  join public.modelos as m on m.id = c.modelo_id
+  from vencidos, public.campanhas as c, public.modelos as m
   where e.id = vencidos.id
+    and c.id = e.campanha_id
+    and m.id = c.modelo_id
   returning
     e.id as envio_id,
     e.conta_id,
