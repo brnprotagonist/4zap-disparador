@@ -89,9 +89,7 @@ export interface DependenciasProtecaoQualidade {
   aoParar(campanha: CampanhaParaProtecao, aviso: string): Promise<void>;
 }
 
-async function lerComReserva(
-  ler: () => Promise<Qualidade>,
-): Promise<Qualidade> {
+async function lerComReserva(ler: () => Promise<Qualidade>): Promise<Qualidade> {
   try {
     return await ler();
   } catch {
@@ -116,9 +114,7 @@ export async function aplicarProtecoesDeQualidade(
   for (const campanha of campanhas) {
     let qualidadeModelo = qualidadePorModelo.get(campanha.nomeModelo);
     if (qualidadeModelo === undefined) {
-      qualidadeModelo = await lerComReserva(() =>
-        deps.lerQualidadeModelo(campanha.nomeModelo),
-      );
+      qualidadeModelo = await lerComReserva(() => deps.lerQualidadeModelo(campanha.nomeModelo));
       qualidadePorModelo.set(campanha.nomeModelo, qualidadeModelo);
     }
     const qualidade = piorQualidade(qualidadeNumero, qualidadeModelo);

@@ -355,8 +355,7 @@ export default function PaginaCampanhas() {
                     <span role="alert">
                       {' '}
                       — atenção: campanha parada por qualidade vermelha. Nenhuma mensagem sai até
-                      você conferir a aba Número e retomar.{' '}
-                      {campanha.avisoPausa ?? ''}
+                      você conferir a aba Número e retomar. {campanha.avisoPausa ?? ''}
                     </span>
                   ) : campanha.status === 'pausada' ? (
                     <span role="alert">

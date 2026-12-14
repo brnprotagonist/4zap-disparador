@@ -43,9 +43,7 @@ export function limitarLote24h<T extends { telefoneE164: string }>(
   } = {},
 ): ResultadoLimite24h<T> {
   const limite = entrada.limite ?? LIMITE_META_24H;
-  const ja = new Set(
-    (entrada.telefonesJaEnviados ?? []).map((t) => t.trim()).filter(Boolean),
-  );
+  const ja = new Set((entrada.telefonesJaEnviados ?? []).map((t) => t.trim()).filter(Boolean));
   const restanteAntes = Math.max(limite - ja.size, 0);
   const novosAceitos = new Set<string>();
   const aceitos: T[] = [];

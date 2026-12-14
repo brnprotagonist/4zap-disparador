@@ -12,7 +12,11 @@ import {
   salvarPerfilNumero,
   type QualidadeModeloGuardado,
 } from '@/lib/protecoes/servidor';
-import { avaliarUsoKapsoMes, janelaMesAtual, type AvaliacaoUsoKapso } from '@/lib/protecoes/uso-kapso';
+import {
+  avaliarUsoKapsoMes,
+  janelaMesAtual,
+  type AvaliacaoUsoKapso,
+} from '@/lib/protecoes/uso-kapso';
 import type { Qualidade } from '@/lib/protecoes/qualidade';
 import { getUsuarioAtual } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/server-admin';
@@ -45,7 +49,6 @@ export async function GET() {
 
   let qualidadeNumero: Qualidade = 'desconhecida';
   let limiteTier: string | null = null;
-  let modelos: QualidadeModeloGuardado[] = [];
   let usoKapso: AvaliacaoUsoKapso & { simulado: boolean } = {
     ...avaliarUsoKapsoMes({ mensagensFaturaveis: 0 }),
     simulado: true,
@@ -70,17 +73,20 @@ export async function GET() {
     try {
       const janela = janelaMesAtual();
       const uso = await canal.lerUsoMes(janela);
-      usoKapso = { ...avaliarUsoKapsoMes({ mensagensFaturaveis: uso.mensagensFaturaveis }), simulado: false };
+      usoKapso = {
+        ...avaliarUsoKapsoMes({ mensagensFaturaveis: uso.mensagensFaturaveis }),
+        simulado: false,
+      };
     } catch {
       usoKapso = { ...avaliarUsoKapsoMes({ mensagensFaturaveis: 0 }), simulado: true };
     }
   }
 
-  try {
-    modelos = await listarQualidadesModelos(canal, contaId, supabase);
-  } catch {
-    modelos = [];
-  }
+  const modelos: QualidadeModeloGuardado[] = await listarQualidadesModelos(
+    canal,
+    contaId,
+    supabase,
+  ).catch(() => [] as QualidadeModeloGuardado[]);
 
   let perfil: ChecklistPerfil;
   try {
@@ -89,10 +95,14 @@ export async function GET() {
     perfil = checklistVazio();
   }
 
-  const telefones24h = await obterTelefonesDistintos24h(contaId, supabase).catch(() => [] as string[]);
+  const telefones24h = await obterTelefonesDistintos24h(contaId, supabase).catch(
+    () => [] as string[],
+  );
   const distintas24h = telefones24h.length;
 
-  const relatorioDiario = await lerRelatorioDiario(contaId, qualidadeNumero, supabase).catch(() => []);
+  const relatorioDiario = await lerRelatorioDiario(contaId, qualidadeNumero, supabase).catch(
+    () => [],
+  );
 
   return NextResponse.json({
     qualidadeNumero,

@@ -143,8 +143,16 @@ describe('processarLote', () => {
     const resumo = await processarLote(
       [
         envio(),
-        envio({ id: 'e2', telefoneE164: '+5511888880001', chaveIdempotencia: 'campanha-1:empresa-2' }),
-        envio({ id: 'e3', telefoneE164: '+5511888880002', chaveIdempotencia: 'campanha-1:empresa-3' }),
+        envio({
+          id: 'e2',
+          telefoneE164: '+5511888880001',
+          chaveIdempotencia: 'campanha-1:empresa-2',
+        }),
+        envio({
+          id: 'e3',
+          telefoneE164: '+5511888880002',
+          chaveIdempotencia: 'campanha-1:empresa-3',
+        }),
       ],
       deps,
     );

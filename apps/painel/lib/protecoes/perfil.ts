@@ -27,7 +27,5 @@ export function perfilCompleto(checklist: ChecklistPerfil): boolean {
 
 /** Rótulos dos itens ainda não conferidos, na ordem do checklist. */
 export function itensFaltando(checklist: ChecklistPerfil): string[] {
-  return ITENS_CHECKLIST_PERFIL.filter((item) => !checklist[item.chave]).map(
-    (item) => item.rotulo,
-  );
+  return ITENS_CHECKLIST_PERFIL.filter((item) => !checklist[item.chave]).map((item) => item.rotulo);
 }

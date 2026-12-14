@@ -116,8 +116,8 @@ export default function PaginaNumero() {
         ) : null}
         {qualidade === 'vermelha' ? (
           <p role="alert">
-            Atenção: qualidade vermelha para as campanhas. Nenhuma mensagem sai até você conferir
-            e retomar a campanha na aba Campanhas.
+            Atenção: qualidade vermelha para as campanhas. Nenhuma mensagem sai até você conferir e
+            retomar a campanha na aba Campanhas.
           </p>
         ) : null}
         {qualidade === 'desconhecida' ? (
@@ -145,8 +145,8 @@ export default function PaginaNumero() {
         <h2>Limite da Meta em 24 horas</h2>
         <p>
           Empresas diferentes nas últimas 24 horas: {dados?.distintas24h ?? 0} de{' '}
-          {dados?.limite24h ?? 250} (restam {dados?.restante24h ?? 250}). A fila nunca passa
-          desse limite: o que passa do restante espera a próxima rodada.
+          {dados?.limite24h ?? 250} (restam {dados?.restante24h ?? 250}). A fila nunca passa desse
+          limite: o que passa do restante espera a próxima rodada.
         </p>
         {dados && dados.restante24h === 0 ? (
           <p role="alert">
