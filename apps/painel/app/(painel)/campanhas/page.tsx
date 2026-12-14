@@ -301,11 +301,20 @@ export default function PaginaCampanhas() {
           )}
           <p>
             {uso
-              ? `Uso da Kapso no mês: ${uso.mensagensFaturaveis} de ${uso.limite} mensagens${
+              ? (uso.mensagem ??
+                `Uso da Kapso no mês: ${uso.mensagensFaturaveis} de ${uso.limite} mensagens${
                   uso.simulado ? ' (modo sandbox: nenhuma leitura real foi feita)' : ''
-                }.`
+                }.`)
               : 'Uso da Kapso no mês: não foi possível ler agora.'}
           </p>
+          {uso?.nivel === 'bloqueado' ? (
+            <p role="alert">
+              {uso.mensagem ??
+                'O limite da Kapso no mês foi atingido: novas campanhas não podem ser confirmadas.'}
+            </p>
+          ) : uso?.nivel === 'aviso' ? (
+            <p role="alert">{uso.mensagem}</p>
+          ) : null}
         </section>
 
         {erros.length > 0 ? (
@@ -316,7 +325,7 @@ export default function PaginaCampanhas() {
           </ul>
         ) : null}
 
-        <button type="submit" disabled={criando}>
+        <button type="submit" disabled={criando || uso?.nivel === 'bloqueado'}>
           {criando ? 'Criando…' : 'Criar campanha'}
         </button>
       </form>
@@ -342,11 +351,19 @@ export default function PaginaCampanhas() {
                   a {campanha.empresasPorDia}/dia, balões {campanha.baloes.join(', ')} — status:{' '}
                   {ROTULOS_STATUS_CAMPANHA[campanha.status]}
                   {resumo ? ` · ${resumo}` : ''}
-                  {campanha.status === 'pausada' ? (
+                  {campanha.status === 'parada' ? (
                     <span role="alert">
                       {' '}
-                      — atenção: campanha pausada. Pausas automáticas acontecem com limite da Meta
-                      (erros 131048/131049); o motivo detalhado aparece na aba Respostas.
+                      — atenção: campanha parada por qualidade vermelha. Nenhuma mensagem sai até
+                      você conferir a aba Número e retomar.{' '}
+                      {campanha.avisoPausa ?? ''}
+                    </span>
+                  ) : campanha.status === 'pausada' ? (
+                    <span role="alert">
+                      {' '}
+                      — atenção: campanha pausada.{' '}
+                      {campanha.avisoPausa ??
+                        'Pausas automáticas acontecem com limite da Meta (erros 131048/131049) ou qualidade amarela; o motivo detalhado aparece na aba Respostas.'}
                     </span>
                   ) : null}
                   <p>
@@ -358,7 +375,7 @@ export default function PaginaCampanhas() {
                         Pausar campanha
                       </button>
                     ) : null}{' '}
-                    {campanha.status === 'pausada' ? (
+                    {campanha.status === 'pausada' || campanha.status === 'parada' ? (
                       <button
                         type="button"
                         onClick={() => void mudarCampanha(campanha.id, 'retomar')}

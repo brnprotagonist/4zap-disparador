@@ -6,7 +6,10 @@ import {
   aplicarProtecoesDeQualidade,
   type CampanhaParaProtecao,
   type AcaoAplicadaQualidade,
+  type Qualidade,
 } from './qualidade';
+import { checklistVazio, type ChecklistPerfil } from './perfil';
+import { agruparRelatorioDiario, type LinhaRelatorioDiario } from './relatorio-diario';
 
 /**
  * Proteções sobre o banco: lê as Campanhas ativas/pausadas (com o nome do
@@ -129,4 +132,154 @@ export async function obterTelefonesDistintos24h(
   const { data, error } = await consulta;
   if (error) throw new Error(error.message);
   return [...new Set((data ?? []).map((linha) => linha.telefone_e164 as string))];
+}
+
+interface LinhaPerfilNumero {
+  logo: boolean;
+  descricao: boolean;
+  horario: boolean;
+  endereco: boolean;
+  site: boolean;
+}
+
+/** Checklist manual de perfil completo da Conta (migração 0008). */
+export async function lerPerfilNumero(
+  contaId: string,
+  supabase: ClienteAdmin = createAdminClient(),
+): Promise<ChecklistPerfil> {
+  const { data, error } = await supabase
+    .from('perfis_numero')
+    .select('logo,descricao,horario,endereco,site')
+    .eq('conta_id', contaId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return checklistVazio();
+  const linha = data as unknown as LinhaPerfilNumero;
+  return {
+    logo: linha.logo === true,
+    descricao: linha.descricao === true,
+    horario: linha.horario === true,
+    endereco: linha.endereco === true,
+    site: linha.site === true,
+  };
+}
+
+/** Grava o checklist manual de perfil completo da Conta. */
+export async function salvarPerfilNumero(
+  contaId: string,
+  checklist: ChecklistPerfil,
+  supabase: ClienteAdmin = createAdminClient(),
+): Promise<ChecklistPerfil> {
+  const { error } = await supabase.from('perfis_numero').upsert(
+    {
+      conta_id: contaId,
+      logo: checklist.logo,
+      descricao: checklist.descricao,
+      horario: checklist.horario,
+      endereco: checklist.endereco,
+      site: checklist.site,
+      atualizado_em: new Date().toISOString(),
+    },
+    { onConflict: 'conta_id' },
+  );
+  if (error) throw new Error(error.message);
+  return checklist;
+}
+
+export interface QualidadeModeloGuardado {
+  nome: string;
+  qualidade: Qualidade;
+  status: string;
+  categoria: string;
+}
+
+/**
+ * Qualidade de cada Modelo guardado da Conta, lida do canal. Sem canal
+ * (modo sandbox) ou com falha de leitura, fica `desconhecida`.
+ */
+export async function listarQualidadesModelos(
+  canal: CanalWhatsApp | null,
+  contaId: string,
+  supabase: ClienteAdmin = createAdminClient(),
+): Promise<QualidadeModeloGuardado[]> {
+  const { data, error } = await supabase
+    .from('modelos')
+    .select('nome,status,categoria')
+    .eq('conta_id', contaId)
+    .order('criado_em', { ascending: false });
+  if (error) throw new Error(error.message);
+  const linhas = (data ?? []) as unknown as Array<{
+    nome: string;
+    status: string;
+    categoria: string;
+  }>;
+  const resultado: QualidadeModeloGuardado[] = [];
+  for (const linha of linhas) {
+    let qualidade: Qualidade = 'desconhecida';
+    let status = linha.status;
+    let categoria = linha.categoria;
+    if (canal) {
+      try {
+        const info = await canal.lerModelo(linha.nome);
+        qualidade = info.qualidade;
+        status = info.status;
+        categoria = info.categoria;
+      } catch {
+        qualidade = 'desconhecida';
+      }
+    }
+    resultado.push({ nome: linha.nome, qualidade, status, categoria });
+  }
+  return resultado;
+}
+
+/**
+ * Relatório diário dos últimos 30 dias: entregues, lidas, respostas,
+ * saídas (não aceitou contato) e a qualidade corrente de hoje.
+ */
+export async function lerRelatorioDiario(
+  contaId: string,
+  qualidadeAtual: Qualidade,
+  supabase: ClienteAdmin = createAdminClient(),
+): Promise<LinhaRelatorioDiario[]> {
+  const desde = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const hoje = new Date().toISOString().slice(0, 10);
+  const [enviosRes, respostasRes, saidasRes] = await Promise.all([
+    supabase
+      .from('envios')
+      .select('status,enviado_em,atualizado_em')
+      .eq('conta_id', contaId)
+      .gte('atualizado_em', desde)
+      .limit(10000),
+    supabase
+      .from('respostas')
+      .select('recebida_em')
+      .eq('conta_id', contaId)
+      .gte('recebida_em', desde)
+      .limit(10000),
+    supabase
+      .from('nao_aceitou_contato')
+      .select('criado_em')
+      .eq('conta_id', contaId)
+      .gte('criado_em', desde)
+      .limit(10000),
+  ]);
+  if (enviosRes.error) throw new Error(enviosRes.error.message);
+  if (respostasRes.error) throw new Error(respostasRes.error.message);
+  if (saidasRes.error) throw new Error(saidasRes.error.message);
+  return agruparRelatorioDiario({
+    envios: (enviosRes.data ?? []).map((linha) => ({
+      status: linha.status as string,
+      enviadoEm: (linha.enviado_em as string | null) ?? null,
+      atualizadoEm: (linha.atualizado_em as string | null) ?? null,
+    })),
+    respostas: (respostasRes.data ?? []).map((linha) => ({
+      recebidaEm: linha.recebida_em as string,
+    })),
+    saidas: (saidasRes.data ?? []).map((linha) => ({
+      criadoEm: linha.criado_em as string,
+    })),
+    qualidadeAtual,
+    hoje,
+  });
 }

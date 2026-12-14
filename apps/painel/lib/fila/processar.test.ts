@@ -131,6 +131,32 @@ describe('processarLote', () => {
     expect(deps.aoCancelar).toHaveBeenCalledTimes(2);
   });
 
+  it('nunca passa do restante de 250 empresas distintas em 24h: o que passa volta para a fila sem sair', async () => {
+    const loja = new LojaIdempotenciaMemoria();
+    const { canal, chamadasFetch } = criarCanal(loja);
+    const deps = dependencias(canal);
+    // Com limite 1 e o número de teste já contado nas últimas 24h, só ele
+    // pode sair; as duas empresas novas aguardam a próxima rodada.
+    deps.telefonesDistintosUltimas24h = [NUMERO_TESTE];
+    deps.limiteDiario24h = 1;
+
+    const resumo = await processarLote(
+      [
+        envio(),
+        envio({ id: 'e2', telefoneE164: '+5511888880001', chaveIdempotencia: 'campanha-1:empresa-2' }),
+        envio({ id: 'e3', telefoneE164: '+5511888880002', chaveIdempotencia: 'campanha-1:empresa-3' }),
+      ],
+      deps,
+    );
+
+    expect(resumo.adiadasLimite24h).toBe(2);
+    expect(resumo.enviadas).toBe(1);
+    expect(chamadasFetch).toHaveLength(1);
+    expect(deps.aoReagendar).toHaveBeenCalledTimes(2);
+    expect(deps.aoReagendar).toHaveBeenCalledWith('e2', expect.stringContaining('250 empresas'));
+    expect(deps.aoReagendar).toHaveBeenCalledWith('e3', expect.stringContaining('250 empresas'));
+  });
+
   it(`falha de envio volta para a fila até o teto de ${MAX_TENTATIVAS_FILA} tentativas`, async () => {
     const loja = new LojaIdempotenciaMemoria();
     const { canal } = criarCanal(loja);

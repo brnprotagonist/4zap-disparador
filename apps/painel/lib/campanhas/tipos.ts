@@ -4,7 +4,7 @@
  * webhook (tarefa #9); aqui eles já existem para a fila e a tela.
  */
 
-export type StatusCampanha = 'ativa' | 'pausada' | 'cancelada' | 'concluida';
+export type StatusCampanha = 'ativa' | 'pausada' | 'parada' | 'cancelada' | 'concluida';
 
 export type StatusEnvio =
   'na_fila' | 'enviando' | 'enviada' | 'entregue' | 'lida' | 'respondida' | 'falhou' | 'cancelada';
@@ -23,6 +23,7 @@ export const ROTULOS_STATUS_ENVIO: Readonly<Record<StatusEnvio, string>> = {
 export const ROTULOS_STATUS_CAMPANHA: Readonly<Record<StatusCampanha, string>> = {
   ativa: 'Ativa',
   pausada: 'Pausada',
+  parada: 'Parada',
   cancelada: 'Cancelada',
   concluida: 'Concluída',
 };
@@ -50,6 +51,8 @@ export interface CampanhaGuardada {
   empresasPorDia: number;
   baloes: number[];
   status: StatusCampanha;
+  /** Motivo visível da pausa/parada automática (qualidade, erros 131048/131049). */
+  avisoPausa: string | null;
   criadoEm: string;
   /** Contagem de envios por status (para a tela e o resumo da campanha). */
   enviosPorStatus: Partial<Record<StatusEnvio, number>>;
@@ -82,4 +85,8 @@ export interface UsoKapsoMes {
   limite: number;
   /** Verdadeiro no Modo sandbox: nenhuma leitura real foi feita. */
   simulado: boolean;
+  /** Nível do uso: aviso aos 80% do limite, bloqueio aos 100%. */
+  nivel?: 'ok' | 'aviso' | 'bloqueado';
+  /** Mensagem pronta para mostrar (aviso antes de passar de 2.000). */
+  mensagem?: string;
 }
