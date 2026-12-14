@@ -1,0 +1,45 @@
+{
+  "message": {
+    "id": "wamid.789",
+    "timestamp": "1730093200",
+    "type": "template",
+    "to": "5511999998888",
+    "kapso": {
+      "direction": "outbound",
+      "status": "failed",
+      "processing_status": "completed",
+      "origin": "cloud_api",
+      "has_media": false,
+      "statuses": [
+        {
+          "id": "wamid.789",
+          "status": "sent",
+          "timestamp": "1730093100",
+          "recipient_id": "5511999998888"
+        },
+        {
+          "id": "wamid.789",
+          "status": "failed",
+          "timestamp": "1730093200",
+          "recipient_id": "5511999998888",
+          "errors": [
+            {
+              "code": 131050,
+              "title": "Marketing opt-out",
+              "message": "User has opted out of receiving marketing messages from this business."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "conversation": {
+    "id": "conv_123",
+    "contact_name": "Empresa Exemplo",
+    "phone_number": "5511999998888",
+    "status": "active",
+    "phone_number_id": "1906385232743451"
+  },
+  "is_new_conversation": false,
+  "phone_number_id": "1906385232743451"
+}

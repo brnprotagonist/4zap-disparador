@@ -1,0 +1,27 @@
+import { expect, test } from '@playwright/test';
+
+test('aba Respostas é só de leitura e avisa que a resposta é pelo app', async ({ page }) => {
+  const email = process.env.E2E_EMAIL;
+  const senha = process.env.E2E_PASSWORD;
+  test.skip(
+    !email || !senha,
+    'E2E_EMAIL e E2E_PASSWORD não definidos: defina o usuário único do cliente para rodar o fluxo completo.',
+  );
+
+  await page.goto('/login');
+  await page.getByLabel('E-mail').fill(email ?? '');
+  await page.getByLabel('Senha').fill(senha ?? '');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL(/\/empresas$|\/listas$|\/campanhas$|\/respostas$/);
+
+  await page.goto('/respostas');
+  await expect(page.getByRole('heading', { name: 'Respostas' })).toBeVisible();
+
+  // Só leitura: nenhum campo de texto livre para responder no painel.
+  await expect(page.getByText(/app WhatsApp Business no celular/)).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /enviar|responder/i })).toHaveCount(0);
+
+  // A caixa de entrada (vazia ou com mensagens) e a coluna de classificação.
+  await expect(page.getByRole('heading', { name: 'Mensagens recebidas' })).toBeVisible();
+});

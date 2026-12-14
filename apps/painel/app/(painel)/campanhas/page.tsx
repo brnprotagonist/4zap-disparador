@@ -342,6 +342,13 @@ export default function PaginaCampanhas() {
                   a {campanha.empresasPorDia}/dia, balões {campanha.baloes.join(', ')} — status:{' '}
                   {ROTULOS_STATUS_CAMPANHA[campanha.status]}
                   {resumo ? ` · ${resumo}` : ''}
+                  {campanha.status === 'pausada' ? (
+                    <span role="alert">
+                      {' '}
+                      — atenção: campanha pausada. Pausas automáticas acontecem com limite da Meta
+                      (erros 131048/131049); o motivo detalhado aparece na aba Respostas.
+                    </span>
+                  ) : null}
                   <p>
                     {campanha.status === 'ativa' ? (
                       <button
