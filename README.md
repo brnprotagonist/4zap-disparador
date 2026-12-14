@@ -29,6 +29,41 @@ Igual à da Raquetada, para reaproveitar código:
 - Painel: Next.js com TypeScript, na Vercel.
 - Banco: Supabase (PostgreSQL), com RLS por organização e fila por `pg_cron`.
 
+## Painel: login, usuário único e migrations
+
+O painel (`apps/painel`) tem login por e-mail e senha do Supabase Auth, sem cadastro público. Na primeira versão existe um usuário só, o do cliente.
+
+Para criar esse usuário:
+
+1. No painel do Supabase do projeto `4zap`, em **Authentication → Users → Add user**, crie o usuário com e-mail e senha (sem confirmação de e-mail).
+2. Crie a Conta e vincule o usuário a ela no SQL Editor (ou via migration/`supabase db` local), trocando os UUIDs:
+
+   ```sql
+   insert into public.contas (nome) values ('Cliente') returning id;
+
+   insert into public.conta_usuarios (conta_id, user_id)
+   values ('<id-da-conta>', '<id-do-usuario-auth>');
+   ```
+
+   O `id-do-usuario-auth` é o UUID do usuário criado no passo 1. O RLS das tabelas limita cada usuário à sua Conta.
+
+Para aplicar as migrations de `supabase/migrations/` (em ordem) no banco demo `4zap`:
+
+```bash
+supabase link --project-ref bdixxbivccwhshdevtnk
+supabase db push
+```
+
+ou rode o SQL de cada arquivo, em ordem, no SQL Editor do Supabase. Os segredos locais ficam em `~/.4zap/.env` (fora do Git); o painel e o Playwright carregam esse arquivo quando presente.
+
+Para rodar o painel e os testes:
+
+```bash
+pnpm install
+pnpm --filter @4zap/painel dev
+pnpm test:e2e # define E2E_EMAIL e E2E_PASSWORD para o login completo; sem eles, esse teste é pulado
+```
+
 ## Documentos
 
 - [`docs/ideia.md`](docs/ideia.md): visão, riscos, sugestões e perguntas em aberto.
