@@ -150,7 +150,7 @@ describe('relerModelosDasCampanhasAtivas', () => {
     expect(lerModelo).not.toHaveBeenCalled();
   });
 
-  it('falha da Meta registra o erro, segue com os outros Modelos e não grava nada do que falhou', async () => {
+  it('falha da Meta registra o erro, segue com os outros Modelos e não muda o status do que falhou', async () => {
     const { supabase, chamadas } = bancoFalso({
       campanhas: [{ modelo_id: 'a' }, { modelo_id: 'b' }],
       modelos: [linhaModelo({ id: 'a', nome: 'um' }), linhaModelo({ id: 'b', nome: 'dois' })],
@@ -171,8 +171,70 @@ describe('relerModelosDasCampanhasAtivas', () => {
 
     expect(registrarErro).toHaveBeenCalledOnce();
     const gravacoes = chamadas.filter((c) => c.operacao === 'update');
-    expect(gravacoes).toHaveLength(1);
-    expect(gravacoes[0]?.filtros).toContainEqual(['id', 'b']);
+    expect(gravacoes).toHaveLength(2);
+    expect(gravacoes[0]?.valores).toEqual({ atualizado_em: AGORA.toISOString() });
+    expect(gravacoes[0]?.filtros).toEqual([
+      ['conta_id', 'conta-1'],
+      ['id', 'a'],
+    ]);
+    expect(gravacoes[1]?.filtros).toContainEqual(['id', 'b']);
+  });
+
+  it('depois de uma falha da Meta, a releitura do minuto seguinte não chama a Meta', async () => {
+    // O banco de verdade só devolve Modelos com atualizado_em de 15 minutos atrás ou mais:
+    // aqui o relógio do falso reproduz isso a partir da hora gravada na falha.
+    let atualizadoEm = '2026-12-14T14:00:00.000Z';
+    const supabase = {
+      from(tabela: string) {
+        let limite = '';
+        let gravado: string | undefined;
+        const cadeia: Record<string, unknown> = {
+          select: () => cadeia,
+          update: (v: { atualizado_em: string }) => {
+            gravado = v.atualizado_em;
+            return cadeia;
+          },
+          eq: () => cadeia,
+          in: () => cadeia,
+          lte: (_c: string, v: string) => {
+            limite = v;
+            return cadeia;
+          },
+          then: (ok: (v: unknown) => unknown) => {
+            if (gravado !== undefined) atualizadoEm = gravado;
+            const dados =
+              tabela === 'campanhas'
+                ? [{ modelo_id: 'modelo-1' }]
+                : atualizadoEm <= limite
+                  ? [linhaModelo()]
+                  : [];
+            return Promise.resolve({ data: dados, error: null }).then(ok);
+          },
+        };
+        return cadeia;
+      },
+    } as never;
+    const lerModelo = vi.fn(async () => {
+      throw new Error('Meta fora do ar');
+    });
+    const canal = { lerModelo } as unknown as CanalWhatsApp;
+
+    await relerModelosDasCampanhasAtivas({
+      supabase,
+      canal,
+      modo: 'producao',
+      agora: AGORA,
+      registrarErro: vi.fn(),
+    });
+    await relerModelosDasCampanhasAtivas({
+      supabase,
+      canal,
+      modo: 'producao',
+      agora: new Date(AGORA.getTime() + 60_000),
+      registrarErro: vi.fn(),
+    });
+
+    expect(lerModelo).toHaveBeenCalledOnce();
   });
 
   it('falha do banco na releitura não lança', async () => {

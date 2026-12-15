@@ -45,7 +45,7 @@ function clienteQueGuardaUpdate() {
 }
 
 // Cliente que também responde a contagem de candidatos (select ... limit).
-function clienteComCandidatos(candidatos: Array<{ id: string }>) {
+function clienteComCandidatos(candidatos: Array<{ id: string; conta_id: string }>) {
   const base = clienteQueGuardaUpdate();
   const consultas: Array<Array<[string, unknown]>> = [];
   const original = (base.cliente as unknown as { from: () => Record<string, unknown> }).from;
@@ -80,8 +80,8 @@ function clienteComCandidatos(candidatos: Array<{ id: string }>) {
 describe('atualizarStatusEnvio do webhook', () => {
   it('não grava o id quando duas Contas têm Envio candidato para o mesmo telefone', async () => {
     const { cliente, gravado, consultas } = clienteComCandidatos([
-      { id: 'envio-1' },
-      { id: 'envio-de-outra-conta' },
+      { id: 'envio-1', conta_id: 'conta-1' },
+      { id: 'envio-de-outra-conta', conta_id: 'conta-2' },
     ]);
     await criarDependenciasWebhook(cliente).atualizarStatusEnvio(
       ENVIO,
@@ -97,6 +97,21 @@ describe('atualizarStatusEnvio do webhook', () => {
     expect(consultas[0]).toContainEqual(['id_mensagem_externo', null]);
   });
 
+  it('não grava o id quando a mesma Conta tem dois Envios candidatos sem id', async () => {
+    const { cliente, gravado } = clienteComCandidatos([
+      { id: 'envio-1', conta_id: 'conta-1' },
+      { id: 'envio-0', conta_id: 'conta-1' },
+    ]);
+    await criarDependenciasWebhook(cliente).atualizarStatusEnvio(
+      ENVIO,
+      'entregue',
+      null,
+      null,
+      'wamid.ABC',
+    );
+    expect(gravado.valores).not.toHaveProperty('id_mensagem_externo');
+  });
+
   it('não grava o id quando nenhum candidato casa com o Envio escolhido', async () => {
     const { cliente, gravado } = clienteComCandidatos([]);
     await criarDependenciasWebhook(cliente).atualizarStatusEnvio(
@@ -110,7 +125,9 @@ describe('atualizarStatusEnvio do webhook', () => {
   });
 
   it('grava id_mensagem_externo quando só há um candidato', async () => {
-    const { cliente, gravado, consultas } = clienteComCandidatos([{ id: 'envio-1' }]);
+    const { cliente, gravado, consultas } = clienteComCandidatos([
+      { id: 'envio-1', conta_id: 'conta-1' },
+    ]);
     await criarDependenciasWebhook(cliente).atualizarStatusEnvio(
       ENVIO,
       'entregue',
@@ -237,6 +254,50 @@ describe('buscarEnvioPorTelefone do webhook: só vale com candidato único entre
       envioFalso('envio-b', 'conta-2', 'enviada', '2026-12-14T11:00:00Z'),
     ]);
     expect(await criarDependenciasWebhook(cliente).buscarEnvioPorTelefone(TELEFONE)).toBeNull();
+  });
+
+  it('dois Envios da mesma Conta: vale o mais recente dela', async () => {
+    const { cliente } = bancoDeEnvios([
+      envioFalso('antigo', 'conta-1', 'lida', '2026-09-01T10:00:00Z'),
+      envioFalso('recente', 'conta-1', 'entregue', '2026-12-14T11:00:00Z'),
+    ]);
+    const achado = await criarDependenciasWebhook(cliente).buscarEnvioPorTelefone(TELEFONE);
+    expect(achado).toMatchObject({ id: 'recente', contaId: 'conta-1' });
+  });
+
+  it('a resposta com dois Envios da mesma Conta é salva no mais recente, que vira respondida', async () => {
+    const { cliente, registrados, atualizacoes } = bancoDeEnvios(
+      [
+        envioFalso('antigo', 'conta-1', 'lida', '2026-09-01T10:00:00Z'),
+        envioFalso('recente', 'conta-1', 'lida', '2026-12-14T11:00:00Z'),
+      ],
+      1,
+    );
+    const deps = { ...criarDependenciasWebhook(cliente) };
+    const salvar = vi.fn(async () => {});
+    const resumo = await processarEventoWebhook(
+      {
+        tipo: 'mensagemRecebida',
+        nomeEvento: 'whatsapp.message.received',
+        idMensagem: 'wamid.RESP2',
+        de: TELEFONE,
+        texto: 'oi',
+      },
+      {
+        ...deps,
+        salvarResposta: salvar,
+        classificar: async () => ({
+          rotulo: 'sair' as const,
+          tokensEntrada: 1,
+          tokensSaida: 1,
+          custoUsd: 0,
+        }),
+      },
+    );
+    expect(resumo.respostaSalva).toBe(true);
+    expect(salvar).toHaveBeenCalledWith(expect.objectContaining({ envioId: 'recente' }));
+    expect(atualizacoes).toContainEqual(expect.objectContaining({ status: 'respondida' }));
+    expect(registrados).toHaveLength(1);
   });
 
   it('com dois candidatos só entre os que não estão em conversa, também não escolhe', async () => {

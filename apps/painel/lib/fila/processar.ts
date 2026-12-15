@@ -13,7 +13,7 @@
  *
  * Os erros 132015/132016 (Modelo pausado ou desativado na Meta) são
  * recusa explícita: o Modelo vira `desconhecido` e o envio volta à fila
- * sem gastar tentativa.
+ * gastando tentativa como os outros; no teto vira `falhou` (nunca `incerto`).
  *
  * entregue/lida/respondida chegam pelo webhook depois (tarefa #9).
  */
@@ -60,15 +60,6 @@ export interface DependenciasProcessamento {
   aoRemoverNumeroDasListas(contaId: string, telefoneE164: string): Promise<void>;
   /** 132015/132016: o Modelo da campanha passa a `desconhecido` (o claim segura os demais envios). */
   aoMarcarModeloDesconhecido(contaId: string, campanhaId: string): Promise<void>;
-  /**
-   * 132015/132016: volta o envio para `na_fila` e restaura as tentativas ao
-   * valor de antes do claim, porque a Meta recusou de forma explícita.
-   */
-  aoDevolverSemGastarTentativa(
-    envioId: string,
-    erro: string,
-    tentativasRestauradas: number,
-  ): Promise<void>;
 }
 
 /** Template is paused / Template is disabled. */
@@ -148,12 +139,14 @@ export async function processarLote(
       const mapeado = causa instanceof ErroCanalWhatsApp ? causa.infoMapeada : undefined;
       if (mapeado !== undefined && CODIGOS_MODELO_FORA_DO_AR.includes(mapeado.codigo)) {
         await deps.aoMarcarModeloDesconhecido(envio.contaId, envio.campanhaId);
-        await deps.aoDevolverSemGastarTentativa(
-          envio.id,
-          `Erro ${mapeado.codigo}: ${mapeado.significado}`,
-          Math.max(0, envio.tentativas - 1),
-        );
-        resumo.reagendadas += 1;
+        const motivo = `Erro ${mapeado.codigo}: ${mapeado.significado}`;
+        if (envio.tentativas >= MAX_TENTATIVAS_FILA) {
+          await deps.aoMarcarFalha(envio.id, motivo);
+          resumo.falharam += 1;
+        } else {
+          await deps.aoReagendar(envio.id, motivo);
+          resumo.reagendadas += 1;
+        }
         continue;
       }
       if (mapeado !== undefined) {

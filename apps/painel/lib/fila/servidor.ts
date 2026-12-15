@@ -149,16 +149,6 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
       regrasDoWebhook.pausarCampanha(contaId, campanhaId, codigoErro, aviso),
     aoMarcarModeloDesconhecido: (contaId, campanhaId) =>
       marcarModeloDaCampanhaDesconhecido(supabase, contaId, campanhaId),
-    aoDevolverSemGastarTentativa: async (envioId, erro, tentativasRestauradas) => {
-      await atualizar(envioId, {
-        status: 'na_fila',
-        ultimo_erro: erro,
-        tentativas: tentativasRestauradas,
-        agendado_para: proximoInstanteNaJanela(
-          new Date(Date.now() + MINUTOS_PARA_REAGENDAR * 60_000),
-        ).toISOString(),
-      });
-    },
     aoAdicionarNaoAceitou: (contaId, telefoneE164, motivo) =>
       regrasDoWebhook.adicionarNaoAceitou(contaId, telefoneE164, motivo),
     aoRemoverNumeroDasListas: (contaId, telefoneE164) =>
