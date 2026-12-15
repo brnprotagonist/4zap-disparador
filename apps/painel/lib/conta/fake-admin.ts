@@ -1,3 +1,4 @@
+// Helper de teste: não é importado por código de produção, só por *.test.ts.
 // Cliente administrativo falso só para testes dos resolvedores de Conta:
 // responde conta_usuarios (vínculo) e contas (bloqueio) a partir de um cenário.
 export interface CenarioConta {
