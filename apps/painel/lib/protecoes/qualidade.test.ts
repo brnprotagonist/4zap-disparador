@@ -114,6 +114,18 @@ describe('aplicarProtecoesDeQualidade (qualidade simulada)', () => {
     expect(deps.listarCampanhas).not.toHaveBeenCalled();
   });
 
+  it('em produção, falha ao ler a qualidade do Modelo bloqueia como a do Número', async () => {
+    const deps = dependencias('verde', () => 'verde', [campanha()]);
+    deps.lerQualidadeModelo = vi.fn(async () => {
+      throw new Error('rede fora');
+    });
+    const erro = await aplicarProtecoesDeQualidade(deps, PRODUCAO).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(ErroQualidadeIndisponivel);
+    expect((erro as Error).message).toContain('modelo');
+    expect(deps.aoPausar).not.toHaveBeenCalled();
+    expect(deps.aoParar).not.toHaveBeenCalled();
+  });
+
   it('modelo sem qualidade medida (desconhecida) com número verde não bloqueia', async () => {
     const deps = dependencias('verde', () => 'desconhecida', [campanha()]);
     const resultado = await aplicarProtecoesDeQualidade(deps, PRODUCAO);

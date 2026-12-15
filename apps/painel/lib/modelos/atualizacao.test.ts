@@ -51,10 +51,10 @@ function criarSupabaseFalso() {
   return { supabase: cliente as unknown as SupabaseClient, atualizacoes };
 }
 
-function criarCanal(modo: 'sandbox' | 'producao') {
+function criarCanal(modo: 'sandbox' | 'producao', corpo: unknown = reclassificado) {
   const buscar = vi.fn<FuncaoFetch>(
     async () =>
-      new Response(JSON.stringify(reclassificado), {
+      new Response(JSON.stringify(corpo), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       }),
@@ -88,7 +88,8 @@ describe('atualizarModelosPendentes', () => {
       MODELOS,
     );
 
-    expect(buscar).toHaveBeenCalledTimes(1);
+    // m-1 (pendente) e m-3 (aprovado) são relidos; o simulado não.
+    expect(buscar).toHaveBeenCalledTimes(2);
     expect(String(buscar.mock.calls[0]?.[0])).toContain('name=aviso_pedido');
     expect(atualizacoes).toEqual([
       {
@@ -101,6 +102,59 @@ describe('atualizarModelosPendentes', () => {
     ]);
     expect(modelos[0]).toMatchObject({ status: 'aprovado', categoriaAprovada: 'marketing' });
     expect(modelos.slice(1)).toEqual(MODELOS.slice(1));
+  });
+
+  it('relê Modelo aprovado e grava o status novo quando a Meta o pausa ou desativa', async () => {
+    for (const statusMeta of ['PAUSED', 'DISABLED']) {
+      const corpo = {
+        data: [{ ...reclassificado.data[0], name: 'oferta_embalagens', status: statusMeta }],
+      };
+      const { canal } = criarCanal('producao', corpo);
+      const { supabase, atualizacoes } = criarSupabaseFalso();
+      const aprovado = modelo({ id: 'm-3', nome: 'oferta_embalagens', status: 'aprovado' });
+
+      const modelos = await atualizarModelosPendentes(supabase, 'conta-1', canal, 'producao', [
+        aprovado,
+      ]);
+
+      expect(atualizacoes).toHaveLength(1);
+      expect(atualizacoes[0]?.valores).toMatchObject({
+        status: 'desconhecido',
+        categoria_aprovada: 'marketing',
+      });
+      expect(atualizacoes[0]?.filtros).toEqual([
+        ['conta_id', 'conta-1'],
+        ['id', 'm-3'],
+      ]);
+      expect(modelos[0]).toMatchObject({ status: 'desconhecido', categoriaAprovada: 'marketing' });
+    }
+  });
+
+  it('grava só a categoria nova de um aprovado que continua aprovado', async () => {
+    const { canal } = criarCanal('producao');
+    const { supabase, atualizacoes } = criarSupabaseFalso();
+    const aprovado = modelo({ id: 'm-1', nome: 'aviso_pedido', status: 'aprovado' });
+
+    const modelos = await atualizarModelosPendentes(supabase, 'conta-1', canal, 'producao', [
+      aprovado,
+    ]);
+
+    expect(atualizacoes).toHaveLength(1);
+    expect(modelos[0]).toMatchObject({ status: 'aprovado', categoriaAprovada: 'marketing' });
+  });
+
+  it('leitura que falha mantém aprovado o Modelo aprovado', async () => {
+    const { canal } = criarCanal('producao');
+    vi.spyOn(canal, 'lerModelo').mockRejectedValue(new Error('rede fora'));
+    const { supabase, atualizacoes } = criarSupabaseFalso();
+    const aprovado = modelo({ id: 'm-3', nome: 'oferta_embalagens', status: 'aprovado' });
+
+    const modelos = await atualizarModelosPendentes(supabase, 'conta-1', canal, 'producao', [
+      aprovado,
+    ]);
+
+    expect(atualizacoes).toEqual([]);
+    expect(modelos[0]).toMatchObject({ status: 'aprovado' });
   });
 
   it('no Modo sandbox não chama a rede nem grava nada', async () => {

@@ -251,7 +251,7 @@ export interface AvaliacaoAquecimento {
 
 /**
  * Avaliação feita antes de cada rodada da fila e ao abrir a aba Número.
- * Vermelha para tudo na hora; fora da vermelha, a trajetória volta ao
+ * Vermelha para tudo na hora; só leitura verde tira da parada e volta ao
  * primeiro Degrau. Amarela desce um Degrau no máximo uma vez por dia; subir
  * só na primeira avaliação do dia, olhando os envios do Degrau até ontem.
  */
@@ -269,6 +269,9 @@ export function avaliarAquecimento(entrada: {
   if (qualidade === 'vermelha') {
     if (!estado.parado) mudanca = 'parou';
     estado = { ...estado, parado: true };
+  } else if (estado.parado && qualidade !== 'verde') {
+    // Só leitura verde tira da parada; amarela e desconhecida a mantêm (limite 0).
+    estado = { ...estado, avaliadoEm: hoje };
   } else if (estado.parado) {
     estado = {
       ...estado,

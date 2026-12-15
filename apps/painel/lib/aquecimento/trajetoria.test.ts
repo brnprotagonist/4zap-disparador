@@ -230,6 +230,38 @@ describe('Degraus 30 → 60 → 120 → 250', () => {
     expect(retomou.estado.limiteDiario).toBe(30);
   });
 
+  it('parado, amarela e desconhecida mantêm a parada com limite 0; só verde sai', () => {
+    const parado = avaliarAquecimento({
+      estado: emDegrau(250),
+      hoje: HOJE,
+      qualidade: 'vermelha',
+      desempenho: SEM_ENVIOS,
+    }).estado;
+    const amanha = somarDias(HOJE, 1);
+
+    for (const qualidade of ['amarela', 'desconhecida'] as const) {
+      const r = avaliarAquecimento({
+        estado: parado,
+        hoje: amanha,
+        qualidade,
+        desempenho: SEM_ENVIOS,
+      });
+      expect(r.estado.parado).toBe(true);
+      expect(r.estado.limiteDiario).toBe(0);
+      expect(r.mudanca).toBe('nenhuma');
+    }
+
+    const verde = avaliarAquecimento({
+      estado: parado,
+      hoje: amanha,
+      qualidade: 'verde',
+      desempenho: SEM_ENVIOS,
+    });
+    expect(verde.mudanca).toBe('retomou');
+    expect(verde.estado.parado).toBe(false);
+    expect(verde.estado.limiteDiario).toBe(30);
+  });
+
   it('vermelha também para o primeiro disparo', () => {
     const { estado } = avaliarAquecimento({
       estado: novo(somarDias(HOJE, -8)),

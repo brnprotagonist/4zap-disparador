@@ -3,7 +3,7 @@
  * Campanha sozinha; vermelha para a Campanha (status `parada`) e avisa.
  * Vale a pior entre a Qualidade do Número e a do Modelo da Campanha.
  * `desconhecida` é ausência de sinal da Meta (Modelo novo, sandbox) e não
- * bloqueia. Em produção, sem conseguir ler a Qualidade do Número, nada sai.
+ * bloqueia. Em produção, sem conseguir ler a Qualidade do Número ou a do Modelo, nada sai.
  */
 
 import type { Qualidade } from '@4zap/whatsapp';
@@ -82,10 +82,21 @@ export interface DependenciasProtecaoQualidade {
   aoParar(campanha: CampanhaParaProtecao, aviso: string): Promise<void>;
 }
 
-async function lerOuDesconhecida(ler: () => Promise<Qualidade>): Promise<Qualidade> {
+async function lerOuDesconhecida(
+  ler: () => Promise<Qualidade>,
+  exigir: boolean,
+  nomeModelo: string,
+): Promise<Qualidade> {
   try {
     return await ler();
-  } catch {
+  } catch (causa) {
+    if (exigir) {
+      const motivo = causa instanceof Error ? causa.message : 'erro desconhecido';
+      throw new ErroQualidadeIndisponivel(
+        `Não foi possível ler a qualidade do modelo ${nomeModelo}; nada sai nesta rodada: ${motivo}`,
+        { cause: causa },
+      );
+    }
     return 'desconhecida';
   }
 }
@@ -115,7 +126,11 @@ export async function aplicarProtecoesDeQualidade(
   for (const campanha of campanhas) {
     let qualidadeModelo = qualidadePorModelo.get(campanha.nomeModelo);
     if (qualidadeModelo === undefined) {
-      qualidadeModelo = await lerOuDesconhecida(() => deps.lerQualidadeModelo(campanha.nomeModelo));
+      qualidadeModelo = await lerOuDesconhecida(
+        () => deps.lerQualidadeModelo(campanha.nomeModelo),
+        opcoes.exigirQualidadeNumero,
+        campanha.nomeModelo,
+      );
       qualidadePorModelo.set(campanha.nomeModelo, qualidadeModelo);
     }
     const acao = acaoParaQualidade(piorQualidade(qualidadeNumero, qualidadeModelo));
