@@ -130,6 +130,47 @@ describe('atualizarModelosPendentes', () => {
     }
   });
 
+  it('relê Modelo desconhecido e o devolve a aprovado quando a Meta responde APPROVED', async () => {
+    const corpo = {
+      data: [{ ...reclassificado.data[0], name: 'oferta_embalagens', status: 'APPROVED' }],
+    };
+    const { canal, buscar } = criarCanal('producao', corpo);
+    const { supabase, atualizacoes } = criarSupabaseFalso();
+    const desconhecido = modelo({
+      id: 'm-4',
+      nome: 'oferta_embalagens',
+      status: 'desconhecido',
+      categoriaAprovada: 'marketing',
+    });
+
+    const modelos = await atualizarModelosPendentes(supabase, 'conta-1', canal, 'producao', [
+      desconhecido,
+    ]);
+
+    expect(buscar).toHaveBeenCalledTimes(1);
+    expect(atualizacoes).toHaveLength(1);
+    expect(atualizacoes[0]?.valores).toMatchObject({ status: 'aprovado' });
+    expect(atualizacoes[0]?.filtros).toEqual([
+      ['conta_id', 'conta-1'],
+      ['id', 'm-4'],
+    ]);
+    expect(modelos[0]).toMatchObject({ status: 'aprovado' });
+  });
+
+  it('não relê Modelo desconhecido simulado', async () => {
+    const { canal, buscar } = criarCanal('producao');
+    const { supabase, atualizacoes } = criarSupabaseFalso();
+    const simulado = modelo({ id: 'm-5', nome: 'x', status: 'desconhecido', simulado: true });
+
+    const modelos = await atualizarModelosPendentes(supabase, 'conta-1', canal, 'producao', [
+      simulado,
+    ]);
+
+    expect(buscar).toHaveBeenCalledTimes(0);
+    expect(atualizacoes).toEqual([]);
+    expect(modelos).toEqual([simulado]);
+  });
+
   it('grava só a categoria nova de um aprovado que continua aprovado', async () => {
     const { canal } = criarCanal('producao');
     const { supabase, atualizacoes } = criarSupabaseFalso();

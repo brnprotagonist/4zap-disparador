@@ -8,18 +8,23 @@ export interface MudancaModelo {
 }
 
 /**
- * Modelos cujo status na Meta ainda pode mudar: pendentes e aprovados (a
- * Meta pode pausar, desativar ou reclassificar um aprovado), criados de verdade.
+ * Modelos cujo status na Meta ainda pode mudar: pendentes, aprovados (a Meta
+ * pode pausar, desativar ou reclassificar um aprovado) e desconhecidos (um
+ * pausado pela Meta volta a APPROVED), criados de verdade.
  */
 export function modelosParaAtualizar(modelos: ReadonlyArray<ModeloGuardado>): ModeloGuardado[] {
   return modelos.filter(
-    (modelo) => (modelo.status === 'pendente' || modelo.status === 'aprovado') && !modelo.simulado,
+    (modelo) =>
+      (modelo.status === 'pendente' ||
+        modelo.status === 'aprovado' ||
+        modelo.status === 'desconhecido') &&
+      !modelo.simulado,
   );
 }
 
 /**
  * Lê na camada WhatsApp o status e a categoria aprovada dos Modelos
- * pendentes e aprovados. No Modo sandbox nada é lido (a criação foi simulada). Um
+ * pendentes, aprovados e desconhecidos. No Modo sandbox nada é lido (a criação foi simulada). Um
  * Modelo que falhar na leitura fica como está.
  */
 export async function lerMudancasDosModelos(
@@ -61,7 +66,7 @@ export async function gravarMudancaModelo(
   if (error) throw new Error(error.message);
 }
 
-/** Atualiza status e categoria aprovada dos Modelos pendentes e aprovados da Conta e devolve a lista nova. */
+/** Atualiza status e categoria aprovada dos Modelos pendentes, aprovados e desconhecidos da Conta e devolve a lista nova. */
 export async function atualizarModelosPendentes(
   supabase: SupabaseClient,
   contaId: string,

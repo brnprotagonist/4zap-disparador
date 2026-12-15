@@ -37,7 +37,7 @@ export async function POST(request: Request, contexto: { params: Promise<{ id: s
   if (resultado === null) {
     return NextResponse.json(
       { erros: ['Corpo inválido: informe resultado "saiu" ou "nao_saiu".'] },
-      { status: 400 },
+      { status: 422 },
     );
   }
 

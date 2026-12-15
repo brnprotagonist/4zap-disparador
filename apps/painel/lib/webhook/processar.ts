@@ -10,7 +10,9 @@
  * status do Envio só andam para a frente (enviada -> entregue -> lida
  * -> respondida; falhou é terminal). Um Envio `incerto` (falha ambígua
  * depois do POST, sem id externo) casa pelo telefone e se reconcilia
- * pelo primeiro status que a Meta mandar.
+ * pelo primeiro status que a Meta mandar. O id da mensagem só é gravado
+ * pelo telefone quando há exatamente um Envio candidato em todas as Contas
+ * (a checagem fica em servidor.ts).
  *
  * Regras dos erros mapeados (ver packages/whatsapp/src/erros.ts):
  * - 131050: o contato entra em "não aceitou contato" (silencioso);
