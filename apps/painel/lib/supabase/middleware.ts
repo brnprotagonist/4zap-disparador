@@ -9,7 +9,8 @@ function copiarCookies(origem: NextResponse, destino: NextResponse): NextRespons
   return destino;
 }
 
-// Caminho que não existe: o rewrite faz o Next servir o 404 padrão, igual ao de
+// Só o usuário logado que não é admin recebe o 404; quem não está logado segue a
+// regra geral (redireciona para /login). Caminho que não existe: o rewrite faz o Next servir o 404 padrão, igual ao de
 // qualquer rota inexistente, para quem não é admin não distinguir /admin de nada.
 const CAMINHO_INEXISTENTE = '/__4zap_nao_existe';
 
@@ -62,18 +63,18 @@ export async function updateSession(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
 
-  if (ehCaminhoAdmin(pathname) && (!user || !(await souAdmin(supabase)))) {
-    const inexistente = request.nextUrl.clone();
-    inexistente.pathname = CAMINHO_INEXISTENTE;
-    inexistente.search = '';
-    return copiarCookies(response, NextResponse.rewrite(inexistente));
-  }
-
   if (!user && pathname !== '/login') {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/login';
     loginUrl.searchParams.set('next', pathname);
     return copiarCookies(response, NextResponse.redirect(loginUrl));
+  }
+
+  if (user && ehCaminhoAdmin(pathname) && !(await souAdmin(supabase))) {
+    const inexistente = request.nextUrl.clone();
+    inexistente.pathname = CAMINHO_INEXISTENTE;
+    inexistente.search = '';
+    return copiarCookies(response, NextResponse.rewrite(inexistente));
   }
 
   if (user && pathname === '/login') {

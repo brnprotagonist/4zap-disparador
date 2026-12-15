@@ -4,11 +4,13 @@
  * Os códigos numéricos vêm da Meta (via Kapso). Aqui eles viram tipos
  * do 4zap, com significado curto em português. 131048 e 131049 são
  * sinais de "pausar campanha" (regra de produto): a Campanha pausa
- * sozinha quando um Envio volta com um deles.
+ * sozinha quando um Envio volta com um deles. 132015 e 132016 dizem que
+ * o Modelo foi pausado ou desativado na Meta: o Envio volta para a fila
+ * e o Modelo deixa de valer até a releitura.
  */
 
 /** Códigos de erro da Meta mapeados pelo 4zap. */
-export const CODIGOS_ERRO_MAPEADOS = [131026, 131048, 131049, 131050] as const;
+export const CODIGOS_ERRO_MAPEADOS = [131026, 131048, 131049, 131050, 132015, 132016] as const;
 
 export type CodigoErroMapeado = (typeof CODIGOS_ERRO_MAPEADOS)[number];
 
@@ -41,6 +43,18 @@ const ERROS_MAPEADOS: Readonly<Record<CodigoErroMapeado, InfoErroMapeado>> = {
     codigo: 131050,
     significado:
       'A pessoa parou de receber mensagens de marketing desta empresa. Entra em Não aceitou contato.',
+    pausarCampanha: false,
+  },
+  132015: {
+    codigo: 132015,
+    significado:
+      'O Modelo está pausado na Meta. O envio volta para a fila até o Modelo voltar a aprovado.',
+    pausarCampanha: false,
+  },
+  132016: {
+    codigo: 132016,
+    significado:
+      'O Modelo foi desativado na Meta. O envio volta para a fila até o Modelo voltar a aprovado.',
     pausarCampanha: false,
   },
 };
@@ -101,6 +115,20 @@ export class ErroParouDeReceberMarketing extends ErroCanalWhatsApp {
   }
 }
 
+/** 132015 — o Modelo está pausado na Meta (Template is paused). */
+export class ErroModeloPausado extends ErroCanalWhatsApp {
+  constructor(mensagem = ERROS_MAPEADOS[132015].significado) {
+    super(mensagem, { codigo: 132015 });
+  }
+}
+
+/** 132016 — o Modelo foi desativado na Meta (Template is disabled). */
+export class ErroModeloDesativado extends ErroCanalWhatsApp {
+  constructor(mensagem = ERROS_MAPEADOS[132016].significado) {
+    super(mensagem, { codigo: 132016 });
+  }
+}
+
 /** Destino fora da lista de teste enquanto KAPSO_MODO=sandbox. Lançado antes da rede. */
 export class ErroDestinoBloqueadoNoSandbox extends ErroCanalWhatsApp {
   constructor(destino: string) {
@@ -150,6 +178,10 @@ export function criarErroDoCodigo(
       return new ErroLimiteMarketingPorPessoa(mensagem);
     case 131050:
       return new ErroParouDeReceberMarketing(mensagem);
+    case 132015:
+      return new ErroModeloPausado(mensagem);
+    case 132016:
+      return new ErroModeloDesativado(mensagem);
     default:
       return codigo === undefined
         ? new ErroCanalWhatsApp(mensagem)

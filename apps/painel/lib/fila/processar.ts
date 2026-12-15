@@ -11,6 +11,10 @@
  * tentativa. Os erros 131026/131048/131049/131050 devolvidos no próprio
  * POST seguem as mesmas regras do webhook e também não voltam à fila.
  *
+ * Os erros 132015/132016 (Modelo pausado ou desativado na Meta) são
+ * recusa explícita: o Modelo vira `desconhecido` e o envio volta à fila
+ * sem gastar tentativa.
+ *
  * entregue/lida/respondida chegam pelo webhook depois (tarefa #9).
  */
 
@@ -54,7 +58,21 @@ export interface DependenciasProcessamento {
   aoAdicionarNaoAceitou(contaId: string, telefoneE164: string, motivo: string): Promise<void>;
   /** 131026: o número sai das listas. */
   aoRemoverNumeroDasListas(contaId: string, telefoneE164: string): Promise<void>;
+  /** 132015/132016: o Modelo da campanha passa a `desconhecido` (o claim segura os demais envios). */
+  aoMarcarModeloDesconhecido(contaId: string, campanhaId: string): Promise<void>;
+  /**
+   * 132015/132016: volta o envio para `na_fila` e restaura as tentativas ao
+   * valor de antes do claim, porque a Meta recusou de forma explícita.
+   */
+  aoDevolverSemGastarTentativa(
+    envioId: string,
+    erro: string,
+    tentativasRestauradas: number,
+  ): Promise<void>;
 }
+
+/** Template is paused / Template is disabled. */
+const CODIGOS_MODELO_FORA_DO_AR: readonly number[] = [132015, 132016];
 
 export interface ResumoProcessamento {
   reclamados: number;
@@ -128,6 +146,16 @@ export async function processarLote(
         continue;
       }
       const mapeado = causa instanceof ErroCanalWhatsApp ? causa.infoMapeada : undefined;
+      if (mapeado !== undefined && CODIGOS_MODELO_FORA_DO_AR.includes(mapeado.codigo)) {
+        await deps.aoMarcarModeloDesconhecido(envio.contaId, envio.campanhaId);
+        await deps.aoDevolverSemGastarTentativa(
+          envio.id,
+          `Erro ${mapeado.codigo}: ${mapeado.significado}`,
+          Math.max(0, envio.tentativas - 1),
+        );
+        resumo.reagendadas += 1;
+        continue;
+      }
       if (mapeado !== undefined) {
         await deps.aoMarcarFalha(envio.id, `Erro ${mapeado.codigo}: ${erro}`);
         await aplicarRegraDoCodigo(deps, envio, mapeado.codigo, mapeado.significado);

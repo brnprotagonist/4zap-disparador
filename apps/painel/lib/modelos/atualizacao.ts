@@ -22,6 +22,16 @@ export function modelosParaAtualizar(modelos: ReadonlyArray<ModeloGuardado>): Mo
   );
 }
 
+/** Lê um Modelo na Meta. Devolve a mudança, ou `null` se nada mudou. Lança se a leitura falhar. */
+export async function lerMudancaDoModelo(
+  canal: CanalWhatsApp,
+  modelo: ModeloGuardado,
+): Promise<MudancaModelo | null> {
+  const info = await canal.lerModelo(modelo.nome);
+  if (info.status === modelo.status && info.categoria === modelo.categoriaAprovada) return null;
+  return { status: info.status, categoriaAprovada: info.categoria };
+}
+
 /**
  * Lê na camada WhatsApp o status e a categoria aprovada dos Modelos
  * pendentes, aprovados e desconhecidos. No Modo sandbox nada é lido (a criação foi simulada). Um
@@ -36,10 +46,8 @@ export async function lerMudancasDosModelos(
   if (modo === 'sandbox' || canal === null) return mudancas;
   for (const modelo of modelosParaAtualizar(modelos)) {
     try {
-      const info = await canal.lerModelo(modelo.nome);
-      if (info.status !== modelo.status || info.categoria !== modelo.categoriaAprovada) {
-        mudancas.set(modelo.id, { status: info.status, categoriaAprovada: info.categoria });
-      }
+      const mudanca = await lerMudancaDoModelo(canal, modelo);
+      if (mudanca !== null) mudancas.set(modelo.id, mudanca);
     } catch {
       continue;
     }

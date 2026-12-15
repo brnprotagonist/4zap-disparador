@@ -29,6 +29,8 @@ export {
   ErroEnvioLivreForaDoSandbox,
   ErroLimiteDeEnvios,
   ErroLimiteMarketingPorPessoa,
+  ErroModeloDesativado,
+  ErroModeloPausado,
   ErroNumeroSemWhatsApp,
   ErroParouDeReceberMarketing,
   criarErroDoCodigo,

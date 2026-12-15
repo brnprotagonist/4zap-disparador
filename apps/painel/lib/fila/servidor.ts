@@ -8,6 +8,7 @@ import { LIMITE_META_24H, tamanhoDoLote } from '../protecoes/limite-24h';
 import { aplicarProtecoesQualidadeNoBanco, contarTelefones24h } from '../protecoes/servidor';
 import { proximoInstanteNaJanela } from '../campanhas/ritmo';
 import { criarLojaIdempotenciaBanco } from './loja-banco';
+import { marcarModeloDaCampanhaDesconhecido, relerModelosDasCampanhasAtivas } from './modelos-meta';
 import { canalConfigurado } from './processar-rota';
 import { processarLote, type EnvioDaFila, type ResumoProcessamento } from './processar';
 
@@ -74,6 +75,16 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
   const lote = tamanhoDoLote(limite, await contarTelefones24h(supabase), limiteDoDia);
   if (lote === 0) return resumoVazio;
 
+  // Modelo pausado ou desativado na Meta sai de `aprovado` antes do claim, sem
+  // depender de alguém abrir a aba Modelos. Falha aqui não derruba a fila.
+  try {
+    await relerModelosDasCampanhasAtivas({ supabase, canal, modo, agora });
+  } catch (causa) {
+    console.error(
+      `[fila] Releitura dos Modelos falhou: ${causa instanceof Error ? causa.message : 'erro desconhecido'}`,
+    );
+  }
+
   const { data, error } = await supabase.rpc('claim_envios_vencidos', {
     p_limite: lote,
   });
@@ -136,6 +147,18 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
     },
     aoPausarCampanha: (contaId, campanhaId, codigoErro, aviso) =>
       regrasDoWebhook.pausarCampanha(contaId, campanhaId, codigoErro, aviso),
+    aoMarcarModeloDesconhecido: (contaId, campanhaId) =>
+      marcarModeloDaCampanhaDesconhecido(supabase, contaId, campanhaId),
+    aoDevolverSemGastarTentativa: async (envioId, erro, tentativasRestauradas) => {
+      await atualizar(envioId, {
+        status: 'na_fila',
+        ultimo_erro: erro,
+        tentativas: tentativasRestauradas,
+        agendado_para: proximoInstanteNaJanela(
+          new Date(Date.now() + MINUTOS_PARA_REAGENDAR * 60_000),
+        ).toISOString(),
+      });
+    },
     aoAdicionarNaoAceitou: (contaId, telefoneE164, motivo) =>
       regrasDoWebhook.adicionarNaoAceitou(contaId, telefoneE164, motivo),
     aoRemoverNumeroDasListas: (contaId, telefoneE164) =>

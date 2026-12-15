@@ -76,6 +76,8 @@ function dependencias(canal: CanalKapso): DependenciasProcessamento {
     aoPausarCampanha: vi.fn(async () => {}),
     aoAdicionarNaoAceitou: vi.fn(async () => {}),
     aoRemoverNumeroDasListas: vi.fn(async () => {}),
+    aoMarcarModeloDesconhecido: vi.fn(async () => {}),
+    aoDevolverSemGastarTentativa: vi.fn(async () => {}),
   };
 }
 
@@ -235,6 +237,43 @@ describe('processarLote', () => {
     expect(deps.aoRemoverNumeroDasListas).toHaveBeenCalledWith('conta-1', NUMERO_TESTE);
     expect(deps.aoReagendar).not.toHaveBeenCalled();
     expect(deps.aoMarcarFalha).toHaveBeenCalledOnce();
+  });
+
+  it.each([132015, 132016])(
+    'erro %i (Modelo pausado ou desativado) marca o Modelo desconhecido e devolve o envio sem gastar tentativa',
+    async (codigo) => {
+      const { canal } = criarCanal(new LojaIdempotenciaMemoria(), async () =>
+        respostaJson({ error: { message: 'Template is paused', code: codigo } }, 400),
+      );
+      const deps = dependencias(canal);
+
+      const resumo = await processarLote([envio({ tentativas: 2 })], deps);
+
+      expect(deps.aoMarcarModeloDesconhecido).toHaveBeenCalledWith('conta-1', 'campanha-1');
+      expect(deps.aoDevolverSemGastarTentativa).toHaveBeenCalledWith(
+        'envio-1',
+        expect.stringContaining(String(codigo)),
+        1,
+      );
+      expect(deps.aoMarcarFalha).not.toHaveBeenCalled();
+      expect(deps.aoMarcarIncerto).not.toHaveBeenCalled();
+      expect(deps.aoReagendar).not.toHaveBeenCalled();
+      expect(deps.aoPausarCampanha).not.toHaveBeenCalled();
+      expect(resumo.falharam).toBe(0);
+      expect(resumo.reagendadas).toBe(1);
+    },
+  );
+
+  it('Modelo pausado no último envio do teto também não vira falha', async () => {
+    const { canal } = criarCanal(new LojaIdempotenciaMemoria(), async () =>
+      respostaJson({ error: { message: 'Template is disabled', code: 132016 } }, 400),
+    );
+    const deps = dependencias(canal);
+
+    await processarLote([envio({ tentativas: MAX_TENTATIVAS_FILA })], deps);
+
+    expect(deps.aoMarcarFalha).not.toHaveBeenCalled();
+    expect(deps.aoDevolverSemGastarTentativa).toHaveBeenCalledOnce();
   });
 
   it('mensagem de campanha pausada ou cancelada não sai', async () => {
