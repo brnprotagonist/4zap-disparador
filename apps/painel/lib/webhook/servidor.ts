@@ -66,13 +66,16 @@ async function buscarEnvioPorMensagem(
   return data ? paraEnvio(data as unknown as LinhaEnvioWebhook) : null;
 }
 
+/** Quantos Envios do telefone são lidos para decidir a Conta; sobra para qualquer histórico real. */
+const LIMITE_CANDIDATOS = 50;
+
 /**
  * Várias Contas dividem o mesmo Número, então o telefone sozinho não diz de
- * qual Conta é o evento. O Envio achado pelo telefone só vale (status, id e
- * resposta) quando é o único candidato, somando todas as Contas. Primeiro
- * valem os Envios ainda em conversa; sem nenhum, qualquer status serve de
- * reserva. Com zero ou mais de um candidato num dos dois passos, vale como
- * "Envio não encontrado".
+ * qual Conta é o evento. A ambiguidade conta Contas distintas, não Envios:
+ * se todos os candidatos são de uma Conta só, vale o mais recente dela; com
+ * candidatos em duas ou mais Contas, vale como "Envio não encontrado".
+ * Primeiro valem os Envios ainda em conversa; sem nenhum, qualquer status
+ * serve de reserva.
  */
 async function buscarEnvioPorTelefone(
   supabase: ClienteAdmin,
@@ -84,12 +87,10 @@ async function buscarEnvioPorTelefone(
     .eq('telefone_e164', telefoneE164)
     .in('status', [...STATUS_EM_CONVERSA])
     .order('criado_em', { ascending: false })
-    .limit(2);
+    .limit(LIMITE_CANDIDATOS);
   if (emConversa.error) throw new Error(emConversa.error.message);
   if (emConversa.data && emConversa.data.length > 0) {
-    return emConversa.data.length === 1
-      ? paraEnvio(emConversa.data[0] as unknown as LinhaEnvioWebhook)
-      : null;
+    return unicaContaMaisRecente(emConversa.data as unknown as LinhaEnvioWebhook[]);
   }
 
   const { data, error } = await supabase
@@ -97,29 +98,37 @@ async function buscarEnvioPorTelefone(
     .select(COLUNAS_ENVIO)
     .eq('telefone_e164', telefoneE164)
     .order('criado_em', { ascending: false })
-    .limit(2);
+    .limit(LIMITE_CANDIDATOS);
   if (error) throw new Error(error.message);
-  return data && data.length === 1 ? paraEnvio(data[0] as unknown as LinhaEnvioWebhook) : null;
+  return unicaContaMaisRecente((data ?? []) as unknown as LinhaEnvioWebhook[]);
+}
+
+/** Linhas já do mais recente para o mais antigo: devolve a primeira se forem de uma Conta só. */
+function unicaContaMaisRecente(linhas: LinhaEnvioWebhook[]): EnvioDoWebhook | null {
+  const primeira = linhas[0];
+  if (!primeira) return null;
+  return linhas.every((linha) => linha.conta_id === primeira.conta_id) ? paraEnvio(primeira) : null;
 }
 
 /** Status em que um Envio ainda pode receber o id da mensagem pela reconciliação por telefone. */
 const STATUS_RECONCILIA_ID = ['enviando', 'enviada', 'incerto'] as const;
 
 /**
- * Várias Contas dividem o mesmo Número, então o telefone sozinho não diz de
- * qual Conta é o evento. O id externo só é gravado se o Envio escolhido for o
- * único, somando todas as Contas, em enviando/enviada/incerto e sem id ainda.
+ * O id externo só é gravado se, entre os Envios do telefone em
+ * enviando/enviada/incerto e sem id ainda, todos forem da Conta do Envio
+ * escolhido (nenhuma outra Conta) e o escolhido for o único.
  */
 async function idPodeSerGravado(supabase: ClienteAdmin, envio: EnvioDoWebhook): Promise<boolean> {
   const { data, error } = await supabase
     .from('envios')
-    .select('id')
+    .select('id, conta_id')
     .eq('telefone_e164', envio.telefoneE164)
     .in('status', [...STATUS_RECONCILIA_ID])
     .is('id_mensagem_externo', null)
-    .limit(2);
+    .limit(LIMITE_CANDIDATOS);
   if (error) throw new Error(error.message);
-  return (data ?? []).length === 1 && data?.[0]?.id === envio.id;
+  const linhas = (data ?? []) as Array<{ id: string; conta_id: string }>;
+  return linhas.length === 1 && linhas[0]?.id === envio.id && linhas[0].conta_id === envio.contaId;
 }
 
 /** Monta as dependências do processamento do webhook sobre o Supabase. */

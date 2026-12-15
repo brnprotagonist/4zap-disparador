@@ -77,7 +77,6 @@ function dependencias(canal: CanalKapso): DependenciasProcessamento {
     aoAdicionarNaoAceitou: vi.fn(async () => {}),
     aoRemoverNumeroDasListas: vi.fn(async () => {}),
     aoMarcarModeloDesconhecido: vi.fn(async () => {}),
-    aoDevolverSemGastarTentativa: vi.fn(async () => {}),
   };
 }
 
@@ -240,7 +239,7 @@ describe('processarLote', () => {
   });
 
   it.each([132015, 132016])(
-    'erro %i (Modelo pausado ou desativado) marca o Modelo desconhecido e devolve o envio sem gastar tentativa',
+    'erro %i (Modelo pausado ou desativado) marca o Modelo desconhecido e reagenda gastando a tentativa',
     async (codigo) => {
       const { canal } = criarCanal(new LojaIdempotenciaMemoria(), async () =>
         respostaJson({ error: { message: 'Template is paused', code: codigo } }, 400),
@@ -250,31 +249,37 @@ describe('processarLote', () => {
       const resumo = await processarLote([envio({ tentativas: 2 })], deps);
 
       expect(deps.aoMarcarModeloDesconhecido).toHaveBeenCalledWith('conta-1', 'campanha-1');
-      expect(deps.aoDevolverSemGastarTentativa).toHaveBeenCalledWith(
+      expect(deps.aoReagendar).toHaveBeenCalledWith(
         'envio-1',
         expect.stringContaining(String(codigo)),
-        1,
       );
       expect(deps.aoMarcarFalha).not.toHaveBeenCalled();
       expect(deps.aoMarcarIncerto).not.toHaveBeenCalled();
-      expect(deps.aoReagendar).not.toHaveBeenCalled();
       expect(deps.aoPausarCampanha).not.toHaveBeenCalled();
       expect(resumo.falharam).toBe(0);
       expect(resumo.reagendadas).toBe(1);
     },
   );
 
-  it('Modelo pausado no último envio do teto também não vira falha', async () => {
-    const { canal } = criarCanal(new LojaIdempotenciaMemoria(), async () =>
-      respostaJson({ error: { message: 'Template is disabled', code: 132016 } }, 400),
-    );
-    const deps = dependencias(canal);
+  it.each([132015, 132016])(
+    'erro %i no teto de tentativas vira falhou, com o erro, e nunca incerto',
+    async (codigo) => {
+      const { canal } = criarCanal(new LojaIdempotenciaMemoria(), async () =>
+        respostaJson({ error: { message: 'Template is disabled', code: codigo } }, 400),
+      );
+      const deps = dependencias(canal);
 
-    await processarLote([envio({ tentativas: MAX_TENTATIVAS_FILA })], deps);
+      const resumo = await processarLote([envio({ tentativas: MAX_TENTATIVAS_FILA })], deps);
 
-    expect(deps.aoMarcarFalha).not.toHaveBeenCalled();
-    expect(deps.aoDevolverSemGastarTentativa).toHaveBeenCalledOnce();
-  });
+      expect(deps.aoMarcarFalha).toHaveBeenCalledWith(
+        'envio-1',
+        expect.stringContaining(String(codigo)),
+      );
+      expect(deps.aoReagendar).not.toHaveBeenCalled();
+      expect(deps.aoMarcarIncerto).not.toHaveBeenCalled();
+      expect(resumo.falharam).toBe(1);
+    },
+  );
 
   it('mensagem de campanha pausada ou cancelada não sai', async () => {
     const { canal, chamadasFetch } = criarCanal(new LojaIdempotenciaMemoria());

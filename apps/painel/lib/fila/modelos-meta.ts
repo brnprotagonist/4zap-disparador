@@ -124,22 +124,27 @@ export async function relerModelosDasCampanhasAtivas(entrada: EntradaReleitura):
     });
 
     for (const modelo of modelosParaAtualizar(modelos)) {
+      const contaId = contaDoModelo.get(modelo.id) ?? '';
       try {
         const mudanca = await lerMudancaDoModelo(canal, modelo);
-        const contaId = contaDoModelo.get(modelo.id) ?? '';
         if (mudanca !== null) {
           await gravarMudancaModelo(supabase, contaId, modelo.id, mudanca, agora);
-        } else {
-          // Sem mudança, grava só a hora da leitura: ela segura as próximas por 15 minutos.
-          const { error: erroHora } = await supabase
-            .from('modelos')
-            .update({ atualizado_em: agora.toISOString() })
-            .eq('conta_id', contaId)
-            .eq('id', modelo.id);
-          if (erroHora) throw new Error(erroHora.message);
+          continue;
         }
       } catch (causa) {
         registrar(`Releitura do Modelo ${modelo.id} falhou: ${mensagemDe(causa)}`);
+      }
+      // Sem mudança ou com falha, grava só a hora da tentativa (o status não muda):
+      // ela segura as próximas por 15 minutos, inclusive com a Meta fora do ar.
+      try {
+        const { error: erroHora } = await supabase
+          .from('modelos')
+          .update({ atualizado_em: agora.toISOString() })
+          .eq('conta_id', contaId)
+          .eq('id', modelo.id);
+        if (erroHora) throw new Error(erroHora.message);
+      } catch (causa) {
+        registrar(`Hora da releitura do Modelo ${modelo.id} não gravada: ${mensagemDe(causa)}`);
       }
     }
   } catch (causa) {
