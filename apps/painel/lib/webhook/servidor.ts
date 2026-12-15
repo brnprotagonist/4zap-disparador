@@ -93,6 +93,26 @@ async function buscarEnvioPorTelefone(
   return data ? paraEnvio(data as unknown as LinhaEnvioWebhook) : null;
 }
 
+/** Status em que um Envio ainda pode receber o id da mensagem pela reconciliação por telefone. */
+const STATUS_RECONCILIA_ID = ['enviando', 'enviada', 'incerto'] as const;
+
+/**
+ * Várias Contas dividem o mesmo Número, então o telefone sozinho não diz de
+ * qual Conta é o evento. O id externo só é gravado se o Envio escolhido for o
+ * único, somando todas as Contas, em enviando/enviada/incerto e sem id ainda.
+ */
+async function idPodeSerGravado(supabase: ClienteAdmin, envio: EnvioDoWebhook): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('envios')
+    .select('id')
+    .eq('telefone_e164', envio.telefoneE164)
+    .in('status', [...STATUS_RECONCILIA_ID])
+    .is('id_mensagem_externo', null)
+    .limit(2);
+  if (error) throw new Error(error.message);
+  return (data ?? []).length === 1 && data?.[0]?.id === envio.id;
+}
+
 /** Monta as dependências do processamento do webhook sobre o Supabase. */
 export function criarDependenciasWebhook(
   supabase: ClienteAdmin = createAdminClient(),
@@ -140,7 +160,9 @@ export function criarDependenciasWebhook(
       };
       if (ultimoErro !== null) valores.ultimo_erro = ultimoErro;
       if (enviadoEm !== null) valores.enviado_em = enviadoEm;
-      if (idMensagemExterno !== null) valores.id_mensagem_externo = idMensagemExterno;
+      if (idMensagemExterno !== null && (await idPodeSerGravado(supabase, envio))) {
+        valores.id_mensagem_externo = idMensagemExterno;
+      }
       const { error } = await supabase
         .from('envios')
         .update(valores)
