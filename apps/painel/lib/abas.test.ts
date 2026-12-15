@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ABAS } from './abas';
+import { ABAS, abasVisiveis } from './abas';
 
 describe('ABAS', () => {
   it('tem as seis abas vazias do painel, na ordem do layout', () => {
@@ -19,5 +19,24 @@ describe('ABAS', () => {
       '/respostas',
       '/numero',
     ]);
+  });
+
+  it('marca só a aba Empresas como dependente do recurso busca_cnpj', () => {
+    expect(ABAS.filter((aba) => aba.recurso).map((aba) => [aba.rotulo, aba.recurso])).toEqual([
+      ['Empresas', 'busca_cnpj'],
+    ]);
+  });
+});
+
+describe('abasVisiveis', () => {
+  it('sem o recurso busca_cnpj não tem a aba Empresas', () => {
+    const rotulos = abasVisiveis([]).map((aba) => aba.rotulo);
+    expect(rotulos).not.toContain('Empresas');
+    expect(rotulos).toEqual(['Listas', 'Modelos', 'Campanhas', 'Respostas', 'Número']);
+  });
+
+  it('com o recurso busca_cnpj tem a aba Empresas, na primeira posição', () => {
+    const rotulos = abasVisiveis(['busca_cnpj']).map((aba) => aba.rotulo);
+    expect(rotulos).toEqual(['Empresas', 'Listas', 'Modelos', 'Campanhas', 'Respostas', 'Número']);
   });
 });
