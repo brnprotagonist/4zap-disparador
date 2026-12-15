@@ -58,6 +58,14 @@ supabase db push
 
 ou rode o SQL de cada arquivo, em ordem, no SQL Editor do Supabase. Os segredos locais ficam em `~/.4zap/.env` (fora do Git); o painel e o Playwright carregam esse arquivo quando presente.
 
+### Admin da plataforma
+
+O admin da plataforma é uma pessoa (um usuário do Supabase Auth), não uma Conta. Ele fica em `public.admins_plataforma`, que só a `service_role` lê (migration `0012`). Para cadastrar o seu usuário, rode no SQL Editor do Supabase, trocando o e-mail:
+
+```sql
+insert into public.admins_plataforma (user_id) select id from auth.users where email = '<email>';
+```
+
 ### Fila de envio: segredos do pg_cron no Vault
 
 O pg_cron chama `POST <PAINEL_URL>/api/fila/processar` a cada minuto, com o cabeçalho `x-fila-segredo`. A função `disparar_fila_painel()` lê a URL e o segredo do Supabase Vault, porque no Supabase gerenciado `set_config` vale só na sessão e `ALTER DATABASE ... SET app.*` exige superusuário. Depois de aplicar as migrations, rode uma vez no SQL Editor, com os mesmos valores de `PAINEL_URL` e `FILA_SEGREDO` do painel:
