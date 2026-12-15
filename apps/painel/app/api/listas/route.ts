@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { MENSAGEM_CONTA_BLOQUEADA } from '@/lib/conta/acesso';
 import { getUsuarioAtual } from '@/lib/supabase/server';
 import { listarListasDaConta, obterContaIdDoUsuario } from '@/lib/listas/servidor';
 
@@ -10,10 +11,11 @@ export async function GET() {
   if (!usuario) {
     return NextResponse.json({ erro: 'Faça login para ver as listas.' }, { status: 401 });
   }
-  const contaId = await obterContaIdDoUsuario(usuario.id);
-  if (!contaId) {
-    return NextResponse.json({ erro: 'Usuário sem Conta vinculada.' }, { status: 403 });
+  const conta = await obterContaIdDoUsuario(usuario.id);
+  if (conta.situacao !== 'ok') {
+    return NextResponse.json({ erro: conta.situacao === 'bloqueada' ? MENSAGEM_CONTA_BLOQUEADA : 'Usuário sem Conta vinculada.' }, { status: 403 });
   }
+  const contaId = conta.contaId;
   try {
     const listas = await listarListasDaConta(contaId);
     return NextResponse.json({ listas });

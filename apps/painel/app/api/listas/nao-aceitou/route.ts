@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { MENSAGEM_CONTA_BLOQUEADA } from '@/lib/conta/acesso';
 import { getUsuarioAtual } from '@/lib/supabase/server';
 import {
   adicionarNaoAceitouContato,
@@ -17,10 +18,11 @@ export async function GET() {
       { status: 401 },
     );
   }
-  const contaId = await obterContaIdDoUsuario(usuario.id);
-  if (!contaId) {
-    return NextResponse.json({ erro: 'Usuário sem Conta vinculada.' }, { status: 403 });
+  const conta = await obterContaIdDoUsuario(usuario.id);
+  if (conta.situacao !== 'ok') {
+    return NextResponse.json({ erro: conta.situacao === 'bloqueada' ? MENSAGEM_CONTA_BLOQUEADA : 'Usuário sem Conta vinculada.' }, { status: 403 });
   }
+  const contaId = conta.contaId;
   try {
     const naoAceitou = await listarNaoAceitouContato(contaId);
     return NextResponse.json({ naoAceitou });
@@ -43,10 +45,11 @@ export async function POST(request: Request) {
       { status: 401 },
     );
   }
-  const contaId = await obterContaIdDoUsuario(usuario.id);
-  if (!contaId) {
-    return NextResponse.json({ erro: 'Usuário sem Conta vinculada.' }, { status: 403 });
+  const conta = await obterContaIdDoUsuario(usuario.id);
+  if (conta.situacao !== 'ok') {
+    return NextResponse.json({ erro: conta.situacao === 'bloqueada' ? MENSAGEM_CONTA_BLOQUEADA : 'Usuário sem Conta vinculada.' }, { status: 403 });
   }
+  const contaId = conta.contaId;
 
   let corpo: unknown;
   try {

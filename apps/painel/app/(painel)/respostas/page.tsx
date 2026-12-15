@@ -1,9 +1,9 @@
 import { redirect } from 'next/navigation';
 import { ehRotuloOptOut, ROTULOS_RESPOSTA } from '@/lib/respostas/classificador';
-import { listarAvisosPausaDaConta, listarRespostasDaConta } from '@/lib/respostas/servidor';
+import { carregarCaixaDeRespostas } from '@/lib/respostas/servidor';
 import { obterContaIdDoUsuario } from '@/lib/listas/servidor';
 import { getUsuarioAtual } from '@/lib/supabase/server';
-import type { AvisoPausaCampanha, RespostaGuardada } from '@/lib/respostas/tipos';
+import type { RespostaGuardada } from '@/lib/respostas/tipos';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,24 +17,9 @@ export default async function PaginaRespostas() {
   if (!usuario) {
     redirect('/login');
   }
-  const contaId = await obterContaIdDoUsuario(usuario.id);
+  const conta = await obterContaIdDoUsuario(usuario.id);
 
-  let respostas: RespostaGuardada[] = [];
-  let avisos: AvisoPausaCampanha[] = [];
-  let erroCarregar: string | null = null;
-  if (!contaId) {
-    erroCarregar = 'Usuário sem conta vinculada.';
-  } else {
-    try {
-      [respostas, avisos] = await Promise.all([
-        listarRespostasDaConta(contaId),
-        listarAvisosPausaDaConta(contaId),
-      ]);
-    } catch (causa) {
-      erroCarregar =
-        causa instanceof Error ? causa.message : 'Não foi possível carregar as respostas.';
-    }
-  }
+  const { respostas, avisos, erroCarregar } = await carregarCaixaDeRespostas(conta);
 
   return (
     <>
