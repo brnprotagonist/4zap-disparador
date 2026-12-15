@@ -66,6 +66,12 @@ O admin da plataforma é uma pessoa (um usuário do Supabase Auth), não uma Con
 insert into public.admins_plataforma (user_id) select id from auth.users where email = '<email>';
 ```
 
+A aba Empresas (Busca de CNPJ por IA) só existe para Contas com o recurso `busca_cnpj`, que o admin liga em `/admin`. Para rodar `e2e/empresas.e2e.ts`, a Conta do `E2E_EMAIL` precisa do recurso; sem ele o cenário pula. Para conceder direto no SQL Editor:
+
+```sql
+insert into public.conta_recursos (conta_id, recurso) values ('<conta>', 'busca_cnpj');
+```
+
 ### Fila de envio: segredos do pg_cron no Vault
 
 O pg_cron chama `POST <PAINEL_URL>/api/fila/processar` a cada minuto, com o cabeçalho `x-fila-segredo`. A função `disparar_fila_painel()` lê a URL e o segredo do Supabase Vault, porque no Supabase gerenciado `set_config` vale só na sessão e `ALTER DATABASE ... SET app.*` exige superusuário. Depois de aplicar as migrations, rode uma vez no SQL Editor, com os mesmos valores de `PAINEL_URL` e `FILA_SEGREDO` do painel:

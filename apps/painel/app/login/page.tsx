@@ -3,13 +3,7 @@
 import { Suspense, useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
-
-function destinoSeguro(valor: string | null): string {
-  if (valor && valor.startsWith('/') && !valor.startsWith('//') && valor !== '/login') {
-    return valor;
-  }
-  return '/empresas';
-}
+import { destinoSeguro } from '@/lib/supabase/destino';
 
 function FormularioLogin() {
   const router = useRouter();
