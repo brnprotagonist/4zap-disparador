@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { EnvioDoWebhook } from './processar';
+import { processarEventoWebhook, type EnvioDoWebhook } from './processar';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/supabase/server-admin', () => ({ createAdminClient: vi.fn() }));
@@ -135,5 +135,173 @@ describe('atualizarStatusEnvio do webhook', () => {
       null,
     );
     expect(gravado.valores).not.toHaveProperty('id_mensagem_externo');
+  });
+});
+
+interface LinhaFalsa {
+  id: string;
+  conta_id: string;
+  telefone_e164: string;
+  status: string;
+  criado_em: string;
+}
+
+function linhaCompleta(linha: LinhaFalsa) {
+  return {
+    ...linha,
+    campanha_id: 'campanha-1',
+    empresa_id: null,
+    razao_social: 'Empresa',
+    enviado_em: null,
+    id_mensagem_externo: null,
+  };
+}
+
+/** Banco de mentira com a tabela envios: aplica eq/in, ordena por criado_em e respeita limit. */
+function bancoDeEnvios(linhas: LinhaFalsa[], contas = 2) {
+  const registrados: Array<Record<string, unknown>> = [];
+  const atualizacoes: Array<Record<string, unknown>> = [];
+  const cliente = {
+    from(tabela: string) {
+      if (tabela === 'contas') {
+        return {
+          select: () => ({
+            limit: async () => ({
+              data: Array.from({ length: contas }, (_, i) => ({ id: `conta-${i + 1}` })),
+              error: null,
+            }),
+          }),
+        };
+      }
+      if (tabela === 'eventos_webhook') {
+        return {
+          select: () => ({
+            eq: () => ({
+              limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+            }),
+          }),
+          insert: async (valores: Record<string, unknown>) => {
+            registrados.push(valores);
+            return { error: null };
+          },
+        };
+      }
+      const filtros: Array<(l: LinhaFalsa) => boolean> = [];
+      let limite = Infinity;
+      const consulta: Record<string, unknown> = {
+        eq(c: string, v: unknown) {
+          filtros.push((l) => (l as unknown as Record<string, unknown>)[c] === v);
+          return consulta;
+        },
+        in(c: string, v: unknown[]) {
+          filtros.push((l) => v.includes((l as unknown as Record<string, unknown>)[c]));
+          return consulta;
+        },
+        order: () => consulta,
+        limit(n: number) {
+          limite = n;
+          return consulta;
+        },
+        maybeSingle: async () => ({ data: resultado()[0] ?? null, error: null }),
+        then: (ok: (v: unknown) => unknown) =>
+          Promise.resolve({ data: resultado(), error: null }).then(ok),
+      };
+      const resultado = () =>
+        linhas
+          .filter((l) => filtros.every((f) => f(l)))
+          .sort((a, b) => b.criado_em.localeCompare(a.criado_em))
+          .slice(0, limite)
+          .map(linhaCompleta);
+      return {
+        select: () => consulta,
+        update(valores: Record<string, unknown>) {
+          atualizacoes.push(valores);
+          return { eq: () => ({ eq: () => ({ in: async () => ({ error: null }) }) }) };
+        },
+      };
+    },
+  };
+  return { cliente: cliente as never, registrados, atualizacoes };
+}
+
+const TELEFONE = '+5511999998888';
+
+function envioFalso(id: string, conta: string, status: string, criado: string): LinhaFalsa {
+  return { id, conta_id: conta, telefone_e164: TELEFONE, status, criado_em: criado };
+}
+
+describe('buscarEnvioPorTelefone do webhook: só vale com candidato único entre as Contas', () => {
+  it('com dois Envios do mesmo telefone em Contas diferentes, não escolhe nenhum', async () => {
+    const { cliente } = bancoDeEnvios([
+      envioFalso('envio-a', 'conta-1', 'enviada', '2026-12-14T10:00:00Z'),
+      envioFalso('envio-b', 'conta-2', 'enviada', '2026-12-14T11:00:00Z'),
+    ]);
+    expect(await criarDependenciasWebhook(cliente).buscarEnvioPorTelefone(TELEFONE)).toBeNull();
+  });
+
+  it('com dois candidatos só entre os que não estão em conversa, também não escolhe', async () => {
+    const { cliente } = bancoDeEnvios([
+      envioFalso('envio-a', 'conta-1', 'falhou', '2026-12-14T10:00:00Z'),
+      envioFalso('envio-b', 'conta-2', 'cancelada', '2026-12-14T11:00:00Z'),
+    ]);
+    expect(await criarDependenciasWebhook(cliente).buscarEnvioPorTelefone(TELEFONE)).toBeNull();
+  });
+
+  it('com um candidato só, continua como hoje', async () => {
+    const { cliente } = bancoDeEnvios([
+      envioFalso('envio-a', 'conta-1', 'enviada', '2026-12-14T10:00:00Z'),
+      envioFalso('envio-b', 'conta-2', 'falhou', '2026-12-14T11:00:00Z'),
+    ]);
+    const achado = await criarDependenciasWebhook(cliente).buscarEnvioPorTelefone(TELEFONE);
+    expect(achado).toMatchObject({ id: 'envio-a', contaId: 'conta-1' });
+  });
+
+  it('sem nenhum em conversa, um único Envio de qualquer status ainda serve de reserva', async () => {
+    const { cliente } = bancoDeEnvios([
+      envioFalso('envio-a', 'conta-1', 'falhou', '2026-12-14T10:00:00Z'),
+    ]);
+    const achado = await criarDependenciasWebhook(cliente).buscarEnvioPorTelefone(TELEFONE);
+    expect(achado).toMatchObject({ id: 'envio-a' });
+  });
+
+  it('o evento de status com telefone ambíguo não muda nenhum Envio e é registrado', async () => {
+    const { cliente, registrados, atualizacoes } = bancoDeEnvios([
+      envioFalso('envio-a', 'conta-1', 'enviada', '2026-12-14T10:00:00Z'),
+      envioFalso('envio-b', 'conta-2', 'enviada', '2026-12-14T11:00:00Z'),
+    ]);
+    const resumo = await processarEventoWebhook(
+      {
+        tipo: 'statusMensagem',
+        nomeEvento: 'whatsapp.message.delivered',
+        idMensagem: 'wamid.SEM-ENVIO',
+        status: 'entregue',
+        destino: TELEFONE,
+      },
+      criarDependenciasWebhook(cliente),
+    );
+    expect(resumo.ignorado).toBe(true);
+    expect(atualizacoes).toEqual([]);
+    expect(registrados).toHaveLength(1);
+    expect(registrados[0]).toMatchObject({ conta_id: null, id_mensagem: 'wamid.SEM-ENVIO' });
+  });
+
+  it('a resposta com telefone ambíguo não vai para nenhuma Conta e é registrada com contaUnica', async () => {
+    const { cliente, registrados } = bancoDeEnvios([
+      envioFalso('envio-a', 'conta-1', 'enviada', '2026-12-14T10:00:00Z'),
+      envioFalso('envio-b', 'conta-2', 'enviada', '2026-12-14T11:00:00Z'),
+    ]);
+    const resumo = await processarEventoWebhook(
+      {
+        tipo: 'mensagemRecebida',
+        nomeEvento: 'whatsapp.message.received',
+        idMensagem: 'wamid.RESP',
+        de: TELEFONE,
+        texto: 'oi',
+      },
+      criarDependenciasWebhook(cliente),
+    );
+    expect(resumo.ignorado).toBe(true);
+    expect(resumo.respostaSalva).toBe(false);
+    expect(registrados[0]).toMatchObject({ conta_id: null });
   });
 });

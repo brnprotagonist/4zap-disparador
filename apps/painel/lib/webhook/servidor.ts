@@ -66,31 +66,40 @@ async function buscarEnvioPorMensagem(
   return data ? paraEnvio(data as unknown as LinhaEnvioWebhook) : null;
 }
 
+/**
+ * Várias Contas dividem o mesmo Número, então o telefone sozinho não diz de
+ * qual Conta é o evento. O Envio achado pelo telefone só vale (status, id e
+ * resposta) quando é o único candidato, somando todas as Contas. Primeiro
+ * valem os Envios ainda em conversa; sem nenhum, qualquer status serve de
+ * reserva. Com zero ou mais de um candidato num dos dois passos, vale como
+ * "Envio não encontrado".
+ */
 async function buscarEnvioPorTelefone(
   supabase: ClienteAdmin,
   telefoneE164: string,
 ): Promise<EnvioDoWebhook | null> {
-  // Primeiro os envios ainda em conversa; qualquer outro como reserva.
   const emConversa = await supabase
     .from('envios')
     .select(COLUNAS_ENVIO)
     .eq('telefone_e164', telefoneE164)
     .in('status', [...STATUS_EM_CONVERSA])
     .order('criado_em', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .limit(2);
   if (emConversa.error) throw new Error(emConversa.error.message);
-  if (emConversa.data) return paraEnvio(emConversa.data as unknown as LinhaEnvioWebhook);
+  if (emConversa.data && emConversa.data.length > 0) {
+    return emConversa.data.length === 1
+      ? paraEnvio(emConversa.data[0] as unknown as LinhaEnvioWebhook)
+      : null;
+  }
 
   const { data, error } = await supabase
     .from('envios')
     .select(COLUNAS_ENVIO)
     .eq('telefone_e164', telefoneE164)
     .order('criado_em', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .limit(2);
   if (error) throw new Error(error.message);
-  return data ? paraEnvio(data as unknown as LinhaEnvioWebhook) : null;
+  return data && data.length === 1 ? paraEnvio(data[0] as unknown as LinhaEnvioWebhook) : null;
 }
 
 /** Status em que um Envio ainda pode receber o id da mensagem pela reconciliação por telefone. */
