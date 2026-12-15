@@ -9,6 +9,26 @@ function copiarCookies(origem: NextResponse, destino: NextResponse): NextRespons
   return destino;
 }
 
+// Caminho que não existe: o rewrite faz o Next servir o 404 padrão, igual ao de
+// qualquer rota inexistente, para quem não é admin não distinguir /admin de nada.
+const CAMINHO_INEXISTENTE = '/__4zap_nao_existe';
+
+function ehCaminhoAdmin(pathname: string): boolean {
+  return ['/admin', '/api/admin'].some(
+    (base) => pathname === base || pathname.startsWith(`${base}/`),
+  );
+}
+
+// Falha na chamada conta como não admin.
+async function souAdmin(supabase: ReturnType<typeof createServerClient>): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.rpc('sou_admin_plataforma');
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
+
 // Protege todas as rotas: sem sessão, qualquer aba volta para /login.
 // Sem variáveis do Supabase configuradas, não bloqueia (dev sem banco).
 export async function updateSession(request: NextRequest) {
@@ -41,6 +61,13 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
+
+  if (ehCaminhoAdmin(pathname) && (!user || !(await souAdmin(supabase)))) {
+    const inexistente = request.nextUrl.clone();
+    inexistente.pathname = CAMINHO_INEXISTENTE;
+    inexistente.search = '';
+    return copiarCookies(response, NextResponse.rewrite(inexistente));
+  }
 
   if (!user && pathname !== '/login') {
     const loginUrl = request.nextUrl.clone();

@@ -183,6 +183,32 @@ describe('admin da plataforma: bloqueio de Conta e recursos', () => {
     ).rejects.toThrow(PERMISSAO);
   });
 
+  it('o usuário não se promove a admin da plataforma', async () => {
+    await expect(
+      comoUsuario(db, 'authenticated', USUARIO_A, () =>
+        db.query('insert into public.admins_plataforma (user_id) values ($1)', [USUARIO_A]),
+      ),
+    ).rejects.toThrow(PERMISSAO);
+    const { rows } = await db.query('select 1 from public.admins_plataforma where user_id = $1', [
+      USUARIO_A,
+    ]);
+    expect(rows).toHaveLength(0);
+  });
+
+  it('o usuário não muda bloqueada junto com o nome', async () => {
+    await db.query('update public.contas set bloqueada = true, bloqueada_em = now() where id = $1', [a.contaId]);
+    await expect(
+      comoUsuario(db, 'authenticated', USUARIO_A, () =>
+        db.query(`update public.contas set nome = 'x', bloqueada = false where id = $1`, [a.contaId]),
+      ),
+    ).rejects.toThrow(PERMISSAO);
+    const { rows } = await db.query<{ nome: string; bloqueada: boolean }>(
+      'select nome, bloqueada from public.contas where id = $1',
+      [a.contaId],
+    );
+    expect(rows[0]).toEqual({ nome: 'A', bloqueada: true });
+  });
+
   it('o usuário lê só os conta_recursos da própria Conta', async () => {
     const { rows } = await comoUsuario(db, 'authenticated', USUARIO_A, () =>
       db.query<{ conta_id: string }>('select conta_id from public.conta_recursos'),

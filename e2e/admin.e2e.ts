@@ -23,11 +23,13 @@ test('/admin responde 404 para quem não é admin da plataforma e não aparece n
   const resposta = await page.goto('/admin');
   expect(resposta?.status()).toBe(404);
 
-  const api = await page.request.post(
-    '/api/admin/contas/00000000-0000-4000-8000-000000000000/bloqueio',
-    {
-      data: { bloquear: true },
-    },
-  );
-  expect(api.status()).toBe(404);
+  // Qualquer método em /admin e /api/admin responde como uma rota que não existe.
+  const inexistente = await page.request.get('/api/rota-que-nao-existe');
+  const corpoInexistente = await inexistente.text();
+  const bloqueio = '/api/admin/contas/00000000-0000-4000-8000-000000000000/bloqueio';
+  for (const metodo of ['get', 'post', 'put', 'delete'] as const) {
+    const api = await page.request[metodo](bloqueio);
+    expect(api.status(), metodo).toBe(inexistente.status());
+    expect(await api.text(), metodo).toBe(corpoInexistente);
+  }
 });
