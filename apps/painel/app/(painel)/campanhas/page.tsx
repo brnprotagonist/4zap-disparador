@@ -145,6 +145,28 @@ export default function PaginaCampanhas() {
     }
   }
 
+  async function resolverIncertoDoEnvio(
+    campanhaId: string,
+    envioId: string,
+    resultado: 'saiu' | 'nao_saiu',
+  ) {
+    setErros([]);
+    try {
+      const resposta = await fetch(`/api/campanhas/envios/${envioId}/resolver`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resultado }),
+      });
+      if (!resposta.ok) {
+        const corpo = (await resposta.json()) as { erros?: string[] };
+        setErros(corpo.erros ?? ['Não foi possível resolver o envio.']);
+      }
+      await Promise.all([verEnvios(campanhaId), carregar()]);
+    } catch {
+      setErros(['Não foi possível falar com o servidor. Tente de novo.']);
+    }
+  }
+
   async function verEnvios(campanhaId: string) {
     try {
       const resposta = await fetch(`/api/campanhas/${campanhaId}`);
@@ -415,7 +437,30 @@ export default function PaginaCampanhas() {
                             <td>{envio.razaoSocial}</td>
                             <td>{envio.telefoneE164}</td>
                             <td>{new Date(envio.agendadoPara).toLocaleString('pt-BR')}</td>
-                            <td>{ROTULOS_STATUS_ENVIO[envio.status]}</td>
+                            <td>
+                              {ROTULOS_STATUS_ENVIO[envio.status]}
+                              {envio.status === 'incerto' ? (
+                                <>
+                                  {' '}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void resolverIncertoDoEnvio(campanha.id, envio.id, 'saiu')
+                                    }
+                                  >
+                                    Saiu
+                                  </button>{' '}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void resolverIncertoDoEnvio(campanha.id, envio.id, 'nao_saiu')
+                                    }
+                                  >
+                                    Não saiu
+                                  </button>
+                                </>
+                              ) : null}
+                            </td>
                           </tr>
                         ))}
                       </tbody>

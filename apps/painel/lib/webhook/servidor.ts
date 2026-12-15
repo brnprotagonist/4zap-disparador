@@ -31,6 +31,7 @@ interface LinhaEnvioWebhook {
   razao_social: string;
   status: string;
   enviado_em: string | null;
+  id_mensagem_externo: string | null;
 }
 
 function paraEnvio(linha: LinhaEnvioWebhook): EnvioDoWebhook {
@@ -43,11 +44,12 @@ function paraEnvio(linha: LinhaEnvioWebhook): EnvioDoWebhook {
     razaoSocial: linha.razao_social,
     status: linha.status as StatusEnvioBanco,
     enviadoEm: linha.enviado_em,
+    idMensagemExterno: linha.id_mensagem_externo,
   };
 }
 
 const COLUNAS_ENVIO =
-  'id,conta_id,campanha_id,empresa_id,telefone_e164,razao_social,status,enviado_em';
+  'id,conta_id,campanha_id,empresa_id,telefone_e164,razao_social,status,enviado_em,id_mensagem_externo';
 
 async function buscarEnvioPorMensagem(
   supabase: ClienteAdmin,
@@ -131,13 +133,14 @@ export function criarDependenciasWebhook(
       return data && data.length === 1 ? (data[0]?.id as string) : null;
     },
 
-    async atualizarStatusEnvio(envio, novoStatus, ultimoErro, enviadoEm) {
+    async atualizarStatusEnvio(envio, novoStatus, ultimoErro, enviadoEm, idMensagemExterno) {
       const valores: Record<string, unknown> = {
         status: novoStatus,
         atualizado_em: new Date().toISOString(),
       };
       if (ultimoErro !== null) valores.ultimo_erro = ultimoErro;
       if (enviadoEm !== null) valores.enviado_em = enviadoEm;
+      if (idMensagemExterno !== null) valores.id_mensagem_externo = idMensagemExterno;
       const { error } = await supabase
         .from('envios')
         .update(valores)
