@@ -5,8 +5,9 @@
  * do 4zap, com significado curto em português. 131048 e 131049 são
  * sinais de "pausar campanha" (regra de produto): a Campanha pausa
  * sozinha quando um Envio volta com um deles. 132015 e 132016 dizem que
- * o Modelo foi pausado ou desativado na Meta: o Envio volta para a fila
- * e o Modelo deixa de valer até a releitura.
+ * o Modelo foi pausado ou desativado na Meta: o Modelo deixa de valer até
+ * a releitura, e o Envio gasta uma tentativa (volta para a fila ou, no
+ * teto de tentativas, vira falhou).
  */
 
 /** Códigos de erro da Meta mapeados pelo 4zap. */
@@ -48,13 +49,13 @@ const ERROS_MAPEADOS: Readonly<Record<CodigoErroMapeado, InfoErroMapeado>> = {
   132015: {
     codigo: 132015,
     significado:
-      'O Modelo está pausado na Meta. O envio volta para a fila até o Modelo voltar a aprovado.',
+      'O Modelo está pausado na Meta. O envio gasta uma tentativa e espera o Modelo voltar a aprovado; no teto de tentativas, falha.',
     pausarCampanha: false,
   },
   132016: {
     codigo: 132016,
     significado:
-      'O Modelo foi desativado na Meta. O envio volta para a fila até o Modelo voltar a aprovado.',
+      'O Modelo foi desativado na Meta. O envio gasta uma tentativa e espera o Modelo voltar a aprovado; no teto de tentativas, falha.',
     pausarCampanha: false,
   },
 };
