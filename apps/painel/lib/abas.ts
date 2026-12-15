@@ -21,3 +21,8 @@ export const ABAS: readonly Aba[] = [
 export function abasVisiveis(recursos: readonly Recurso[]): Aba[] {
   return ABAS.filter((aba) => aba.recurso === undefined || recursos.includes(aba.recurso));
 }
+
+/** Destino de "/" e do login: a primeira aba que a Conta enxerga. */
+export function abaInicial(recursos: readonly Recurso[]): string {
+  return abasVisiveis(recursos)[0]?.href ?? '/listas';
+}

@@ -12,6 +12,13 @@ test('aba Empresas abre com frase, filtros, busca e uso do CNPJá', async ({ pag
   await page.getByLabel('E-mail').fill(email ?? '');
   await page.getByLabel('Senha').fill(senha ?? '');
   await page.getByRole('button', { name: 'Entrar' }).click();
+  const nav = page.getByRole('navigation', { name: 'Abas do painel' });
+  await expect(nav).toBeVisible();
+  test.skip(
+    (await nav.getByRole('link', { name: 'Empresas', exact: true }).count()) === 0,
+    "A Conta do E2E_EMAIL não tem o recurso busca_cnpj: conceda com insert into public.conta_recursos (conta_id, recurso) values ('<conta>', 'busca_cnpj') (README, seção Admin da plataforma).",
+  );
+  await page.goto('/empresas');
   await expect(page).toHaveURL(/\/empresas$/);
 
   await expect(

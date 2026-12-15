@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ABAS, abasVisiveis } from './abas';
+import { ABAS, abaInicial, abasVisiveis } from './abas';
 
 describe('ABAS', () => {
   it('tem as seis abas vazias do painel, na ordem do layout', () => {
@@ -38,5 +38,15 @@ describe('abasVisiveis', () => {
   it('com o recurso busca_cnpj tem a aba Empresas, na primeira posição', () => {
     const rotulos = abasVisiveis(['busca_cnpj']).map((aba) => aba.rotulo);
     expect(rotulos).toEqual(['Empresas', 'Listas', 'Modelos', 'Campanhas', 'Respostas', 'Número']);
+  });
+});
+
+describe('abaInicial', () => {
+  it('com busca_cnpj a primeira aba é /empresas', () => {
+    expect(abaInicial(['busca_cnpj'])).toBe('/empresas');
+  });
+
+  it('sem o recurso a primeira aba visível é /listas, nunca /empresas', () => {
+    expect(abaInicial([])).toBe('/listas');
   });
 });

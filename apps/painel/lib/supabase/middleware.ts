@@ -1,12 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-
-function destinoSeguro(valor: string | null): string {
-  if (valor && valor.startsWith('/') && !valor.startsWith('//') && valor !== '/login') {
-    return valor;
-  }
-  return '/empresas';
-}
+import { destinoSeguro } from './destino';
 
 function copiarCookies(origem: NextResponse, destino: NextResponse): NextResponse {
   origem.cookies.getAll().forEach((cookie) => {
