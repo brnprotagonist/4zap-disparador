@@ -45,6 +45,7 @@ interface Mundo {
   removidos: Array<{ contaId: string; telefone: string }>;
   pausas: Array<{ contaId: string; campanhaId: string; codigo: number; aviso: string }>;
   status: Array<{ envioId: string; novo: string; enviadoEm: string | null }>;
+  idsGravados: Array<{ envioId: string; idMensagemExterno: string | null }>;
 }
 
 function envio(parcial: Partial<EnvioDoWebhook> = {}): EnvioDoWebhook {
@@ -57,6 +58,7 @@ function envio(parcial: Partial<EnvioDoWebhook> = {}): EnvioDoWebhook {
     razaoSocial: 'Empresa Exemplo',
     status: 'enviada',
     enviadoEm: '2026-12-14T11:00:00.000Z',
+    idMensagemExterno: 'wamid.456',
     ...parcial,
   };
 }
@@ -70,6 +72,7 @@ function criarMundo(inicial: EnvioDoWebhook = envio()): Mundo {
     removidos: [],
     pausas: [],
     status: [],
+    idsGravados: [],
     deps: {
       eventoConcluido: vi.fn(async (chaveEvento: string) =>
         mundo.eventosRegistrados.has(chaveEvento),
@@ -86,15 +89,18 @@ function criarMundo(inicial: EnvioDoWebhook = envio()): Mundo {
         telefone === '+5511999998888' ? (mundo.envios.get('envio-1') ?? null) : null,
       ),
       contaUnica: vi.fn(async () => 'conta-1'),
-      atualizarStatusEnvio: vi.fn(async (env, novoStatus, _ultimoErro, enviadoEm) => {
-        void _ultimoErro;
-        mundo.status.push({ envioId: env.id, novo: novoStatus, enviadoEm });
-        const guardado = mundo.envios.get(env.id);
-        // Mesmo filtro do UPDATE no banco (servidor.ts).
-        if (!guardado || !statusDeOndePodeMover(novoStatus).includes(guardado.status)) return;
-        guardado.status = novoStatus;
-        if (enviadoEm !== null) guardado.enviadoEm = enviadoEm;
-      }),
+      atualizarStatusEnvio: vi.fn(
+        async (env, novoStatus, _ultimoErro, enviadoEm, idMensagemExterno) => {
+          void _ultimoErro;
+          mundo.status.push({ envioId: env.id, novo: novoStatus, enviadoEm });
+          mundo.idsGravados.push({ envioId: env.id, idMensagemExterno });
+          const guardado = mundo.envios.get(env.id);
+          // Mesmo filtro do UPDATE no banco (servidor.ts).
+          if (!guardado || !statusDeOndePodeMover(novoStatus).includes(guardado.status)) return;
+          guardado.status = novoStatus;
+          if (enviadoEm !== null) guardado.enviadoEm = enviadoEm;
+        },
+      ),
       adicionarNaoAceitou: vi.fn(async (contaId: string, telefone: string) => {
         mundo.naoAceitou.push({ contaId, telefone });
       }),
@@ -148,7 +154,9 @@ describe('envio incerto (falha ambígua depois do POST)', () => {
   const agora = new Date('2026-12-14T12:00:00.000Z');
 
   function mundoIncerto(): Mundo {
-    const mundo = criarMundo(envio({ status: 'incerto', enviadoEm: null }));
+    const mundo = criarMundo(
+      envio({ status: 'incerto', enviadoEm: null, idMensagemExterno: null }),
+    );
     // O envio incerto não tem id externo: o casamento vem pelo telefone.
     vi.mocked(mundo.deps.buscarEnvioPorMensagem).mockResolvedValue(null);
     return mundo;
@@ -181,6 +189,23 @@ describe('envio incerto (falha ambígua depois do POST)', () => {
     const resumo = await processarEventoWebhook(falhou, mundo.deps, agora);
     expect(resumo.statusAtualizado).toBe('falhou');
     expect(mundo.envios.get('envio-1')).toMatchObject({ status: 'falhou', enviadoEm: null });
+  });
+
+  it('a reconciliação pelo telefone grava o id da mensagem do evento', async () => {
+    const mundo = mundoIncerto();
+    const evento = ler(entregue);
+    if (evento.tipo !== 'statusMensagem') throw new Error('fixture inesperada');
+    expect(evento.idMensagem).not.toBe('');
+    await processarEventoWebhook(evento, mundo.deps, agora);
+    expect(mundo.idsGravados).toEqual([
+      { envioId: 'envio-1', idMensagemExterno: evento.idMensagem },
+    ]);
+  });
+
+  it('envio que já tem id externo não o recebe de novo', async () => {
+    const mundo = criarMundo();
+    await processarEventoWebhook(ler(entregue), mundo.deps, agora);
+    expect(mundo.idsGravados).toEqual([{ envioId: 'envio-1', idMensagemExterno: null }]);
   });
 
   it('envio que já tem enviado_em não tem o instante sobrescrito', async () => {

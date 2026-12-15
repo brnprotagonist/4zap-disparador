@@ -65,6 +65,8 @@ export interface EnvioDoWebhook {
   razaoSocial: string;
   status: StatusEnvioBanco;
   enviadoEm: string | null;
+  /** Id da mensagem na Meta; null enquanto o Envio só casou pelo telefone. */
+  idMensagemExterno: string | null;
 }
 
 /** Resposta a gravar na caixa de entrada (sem enviar nada de volta). */
@@ -105,12 +107,17 @@ export interface DependenciasWebhook {
   buscarEnvioPorTelefone(telefoneE164: string): Promise<EnvioDoWebhook | null>;
   /** Conta única do sistema (primeira versão), ou null se houver várias. */
   contaUnica(): Promise<string | null>;
-  /** `enviadoEm` não nulo preenche enviado_em (o Envio ainda não tinha). */
+  /**
+   * `enviadoEm` não nulo preenche enviado_em (o Envio ainda não tinha);
+   * `idMensagemExterno` não nulo grava o id externo (reconciliação pelo
+   * telefone: o Envio ainda não tinha).
+   */
   atualizarStatusEnvio(
     envio: EnvioDoWebhook,
     novoStatus: StatusEnvioBanco,
     ultimoErro: string | null,
     enviadoEm: string | null,
+    idMensagemExterno: string | null,
   ): Promise<void>;
   adicionarNaoAceitou(contaId: string, telefoneE164: string, motivo: string): Promise<void>;
   removerNumeroDasListas(contaId: string, telefoneE164: string): Promise<void>;
@@ -180,6 +187,11 @@ export function enviadoEmAoMover(
   agora: Date,
 ): string | null {
   return envio.enviadoEm === null && STATUS_DE_QUEM_SAIU.has(novo) ? agora.toISOString() : null;
+}
+
+/** Id externo a gravar: o do evento, só se o Envio ainda não tinha um. */
+export function idExternoAGravar(envio: EnvioDoWebhook, idMensagem: string): string | null {
+  return envio.idMensagemExterno === null && idMensagem.length > 0 ? idMensagem : null;
 }
 
 /** Status próprio do canal virado status do banco. */
@@ -351,6 +363,7 @@ async function processarStatusOuErro(
       statusNovo,
       statusNovo === 'falhou' ? detalheErro : null,
       enviadoEmAoMover(envio, statusNovo, agora),
+      idExternoAGravar(envio, evento.idMensagem),
     );
     resumo.statusAtualizado = statusNovo;
   }
@@ -438,6 +451,7 @@ async function processarMensagemRecebida(
       'respondida',
       null,
       enviadoEmAoMover(envio, 'respondida', agora),
+      null,
     );
     resumo.statusAtualizado = 'respondida';
   }
