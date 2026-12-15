@@ -38,12 +38,14 @@ describe('updateSession: /admin e /api/admin só existem para o admin', () => {
   });
 
   describe.each(METODOS)('%s em /api/admin/contas/x/bloqueio', (metodo) => {
-    it('sem usuário reescreve para o caminho que não existe, sem perguntar ao banco', async () => {
+    it('sem usuário segue a regra geral (redireciona para /login), sem perguntar ao banco', async () => {
       cliente.getUser.mockResolvedValue({ data: { user: null } });
       const resposta = await updateSession(
         requisicao('/api/admin/contas/x/bloqueio', metodo),
       );
-      expect(reescritoPara(resposta)).toBe(INEXISTENTE);
+      expect(reescritoPara(resposta)).toBeNull();
+      expect(resposta.status).toBe(307);
+      expect(new URL(resposta.headers.get('location') ?? '').pathname).toBe('/login');
       expect(cliente.rpc).not.toHaveBeenCalled();
     });
 
@@ -68,9 +70,23 @@ describe('updateSession: /admin e /api/admin só existem para o admin', () => {
     });
   });
 
-  it('GET em /admin: sem usuário e não admin reescrevem, admin segue', async () => {
+  it('anônimo em /admin e /api/admin tem o mesmo resultado que em /campanhas e /api/qualquer', async () => {
     cliente.getUser.mockResolvedValue({ data: { user: null } });
-    expect(reescritoPara(await updateSession(requisicao('/admin')))).toBe(INEXISTENTE);
+    const comum = await updateSession(requisicao('/campanhas'));
+    expect(comum.status).toBe(307);
+    for (const caminho of ['/admin', '/api/admin/contas/x/bloqueio']) {
+      const resposta = await updateSession(requisicao(caminho));
+      expect(resposta.status, caminho).toBe(comum.status);
+      expect(reescritoPara(resposta), caminho).toBeNull();
+      expect(new URL(resposta.headers.get('location') ?? '').pathname, caminho).toBe('/login');
+    }
+    const api = await updateSession(requisicao('/api/qualquer', 'POST'));
+    const apiAdmin = await updateSession(requisicao('/api/admin/x', 'POST'));
+    expect(apiAdmin.status).toBe(api.status);
+    expect(cliente.rpc).not.toHaveBeenCalled();
+  });
+
+  it('GET em /admin: não admin reescreve, admin segue', async () => {
 
     cliente.getUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
     cliente.rpc.mockResolvedValue({ data: false, error: null });
@@ -81,7 +97,8 @@ describe('updateSession: /admin e /api/admin só existem para o admin', () => {
   });
 
   it('subcaminhos e barra final de /admin também valem', async () => {
-    cliente.getUser.mockResolvedValue({ data: { user: null } });
+    cliente.getUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    cliente.rpc.mockResolvedValue({ data: false, error: null });
     for (const caminho of ['/admin/', '/admin/contas', '/api/admin']) {
       expect(reescritoPara(await updateSession(requisicao(caminho))), caminho).toBe(INEXISTENTE);
     }
