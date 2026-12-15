@@ -32,7 +32,7 @@ async function criarBase(db: PGlite): Promise<Base> {
     ),
     campanhas as (
       insert into public.campanhas (conta_id, nome, lista_id, modelo_id, quantidade, dias, empresas_por_dia)
-      select conta.id, nomes.nome, lista.id, modelo.id, 10, 1, 10
+      select conta.id, nomes.nome, lista.id, modelo.id, 10, 1, 250
       from conta, lista, modelo, (values ('A'), ('B')) as nomes (nome)
       returning id, nome, conta_id
     )
