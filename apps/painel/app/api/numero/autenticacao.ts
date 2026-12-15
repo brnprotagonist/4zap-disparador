@@ -13,7 +13,16 @@ export async function contextoAutenticado(): Promise<{ contaId: string } | { err
   const conta = await obterContaIdDoUsuario(usuario.id);
   if (conta.situacao !== 'ok') {
     return {
-      erro: NextResponse.json({ erros: [conta.situacao === 'bloqueada' ? MENSAGEM_CONTA_BLOQUEADA : 'Usuário sem conta vinculada.'] }, { status: 403 }),
+      erro: NextResponse.json(
+        {
+          erros: [
+            conta.situacao === 'bloqueada'
+              ? MENSAGEM_CONTA_BLOQUEADA
+              : 'Usuário sem conta vinculada.',
+          ],
+        },
+        { status: 403 },
+      ),
     };
   }
   const contaId = conta.contaId;

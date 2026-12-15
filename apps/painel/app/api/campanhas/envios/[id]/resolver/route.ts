@@ -14,7 +14,16 @@ export async function POST(request: Request, contexto: { params: Promise<{ id: s
   }
   const conta = await obterContaIdDoUsuario(usuario.id);
   if (conta.situacao !== 'ok') {
-    return NextResponse.json({ erros: [conta.situacao === 'bloqueada' ? MENSAGEM_CONTA_BLOQUEADA : 'Usuário sem conta vinculada.'] }, { status: 403 });
+    return NextResponse.json(
+      {
+        erros: [
+          conta.situacao === 'bloqueada'
+            ? MENSAGEM_CONTA_BLOQUEADA
+            : 'Usuário sem conta vinculada.',
+        ],
+      },
+      { status: 403 },
+    );
   }
   const contaId = conta.contaId;
 

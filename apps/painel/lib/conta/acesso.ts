@@ -33,9 +33,7 @@ export async function contaTemRecurso(contaId: string, recurso: Recurso): Promis
 export const MENSAGEM_CONTA_BLOQUEADA = 'Esta conta está bloqueada. Fale com o suporte.';
 
 export type SituacaoConta =
-  | { situacao: 'ok'; contaId: string }
-  | { situacao: 'sem_conta' }
-  | { situacao: 'bloqueada' };
+  { situacao: 'ok'; contaId: string } | { situacao: 'sem_conta' } | { situacao: 'bloqueada' };
 
 // Une o vínculo do usuário com o bloqueio da Conta. Quem resolve o contaId
 // (cada módulo tem a sua consulta) passa o resultado aqui; falha ao ler o
