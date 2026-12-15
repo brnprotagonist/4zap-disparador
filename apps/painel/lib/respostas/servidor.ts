@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { MENSAGEM_CONTA_BLOQUEADA, type SituacaoConta } from '../conta/acesso';
 import { createAdminClient } from '@/lib/supabase/server-admin';
 import type { AvisoPausaCampanha, RespostaGuardada } from './tipos';
 
@@ -88,4 +89,39 @@ export async function listarAvisosPausaDaConta(contaId: string): Promise<AvisoPa
     codigoErro: (linha.erro_pausa_codigo as number | null) ?? null,
     pausaEm: (linha.pausa_em as string | null) ?? null,
   }));
+}
+
+export interface CaixaDeRespostas {
+  respostas: RespostaGuardada[];
+  avisos: AvisoPausaCampanha[];
+  erroCarregar: string | null;
+}
+
+/**
+ * O que a aba Respostas mostra para a situação da Conta do usuário: Conta
+ * bloqueada ou sem vínculo não lê nada e devolve só a mensagem.
+ */
+export async function carregarCaixaDeRespostas(conta: SituacaoConta): Promise<CaixaDeRespostas> {
+  if (conta.situacao !== 'ok') {
+    return {
+      respostas: [],
+      avisos: [],
+      erroCarregar:
+        conta.situacao === 'bloqueada' ? MENSAGEM_CONTA_BLOQUEADA : 'Usuário sem conta vinculada.',
+    };
+  }
+  try {
+    const [respostas, avisos] = await Promise.all([
+      listarRespostasDaConta(conta.contaId),
+      listarAvisosPausaDaConta(conta.contaId),
+    ]);
+    return { respostas, avisos, erroCarregar: null };
+  } catch (causa) {
+    return {
+      respostas: [],
+      avisos: [],
+      erroCarregar:
+        causa instanceof Error ? causa.message : 'Não foi possível carregar as respostas.',
+    };
+  }
 }

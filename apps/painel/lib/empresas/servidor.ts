@@ -7,6 +7,7 @@ import {
   configuracaoIaDeAmbiente,
   type EmpresaEncontrada,
 } from '@4zap/empresas';
+import { situacaoDaConta, type SituacaoConta } from '../conta/acesso';
 import { createAdminClient } from '@/lib/supabase/server-admin';
 import { gravarEmpresas, linhasDeEmpresasParaGravar } from './linhas';
 
@@ -30,8 +31,12 @@ export function obterClienteIaFiltros(): ClienteIaFiltros {
   return clienteIaCache;
 }
 
-/** Conta do usuário logado (vínculo em conta_usuarios), ou null se não houver. */
-export async function obterContaIdDoUsuario(userId: string): Promise<string | null> {
+/**
+ * Conta do usuário logado (vínculo em conta_usuarios) e se ela pode usar o
+ * painel: `ok` com o contaId, `sem_conta` ou `bloqueada` (as rotas respondem
+ * 403 nos dois últimos, com mensagens diferentes).
+ */
+export async function obterContaIdDoUsuario(userId: string): Promise<SituacaoConta> {
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from('conta_usuarios')
@@ -39,8 +44,7 @@ export async function obterContaIdDoUsuario(userId: string): Promise<string | nu
     .eq('user_id', userId)
     .limit(1)
     .maybeSingle();
-  if (error || !data) return null;
-  return data.conta_id as string;
+  return situacaoDaConta(error || !data ? null : (data.conta_id as string));
 }
 
 export interface ResultadoSalvarLista {

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { MENSAGEM_CONTA_BLOQUEADA } from '@/lib/conta/acesso';
 import { atualizarModelosPendentes } from '@/lib/modelos/atualizacao';
 import { obterCanalEModo } from '@/lib/modelos/canal-servidor';
 import { inserirModelo, listarModelos, resolverContaId } from '@/lib/modelos/repositorio';
@@ -21,16 +22,22 @@ async function contextoAutenticado() {
       erro: NextResponse.json({ erros: ['Faça login para usar os modelos.'] }, { status: 401 }),
     };
   const supabase = await createSupabaseServerClient();
-  const contaId = await resolverContaId(supabase, usuario.id);
-  if (!contaId) {
+  const conta = await resolverContaId(supabase, usuario.id);
+  if (conta.situacao !== 'ok') {
     return {
       erro: NextResponse.json(
-        { erros: ['Usuário sem conta vinculada: não dá para guardar modelos.'] },
+        {
+          erros: [
+            conta.situacao === 'bloqueada'
+              ? MENSAGEM_CONTA_BLOQUEADA
+              : 'Usuário sem conta vinculada: não dá para guardar modelos.',
+          ],
+        },
         { status: 403 },
       ),
     };
   }
-  return { supabase, contaId };
+  return { supabase, contaId: conta.contaId };
 }
 
 export async function GET() {

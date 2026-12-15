@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { situacaoDaConta, type SituacaoConta } from '../conta/acesso';
 import type { createSupabaseServerClient } from '@/lib/supabase/server';
 import type { ModeloGuardado } from './tipos';
 import type { ModeloValidado } from './validacao';
@@ -7,19 +8,22 @@ import type { ResultadoSubmissao } from './servico';
 
 type ClienteSupabase = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
-/** Resolve a Conta do usuário logado pelo vínculo conta_usuarios (0001). */
+/**
+ * Resolve a Conta do usuário logado pelo vínculo conta_usuarios (0001) e
+ * distingue `sem_conta` de `bloqueada`.
+ */
 export async function resolverContaId(
   supabase: ClienteSupabase,
   userId: string,
-): Promise<string | null> {
+): Promise<SituacaoConta> {
   const { data, error } = await supabase
     .from('conta_usuarios')
     .select('conta_id')
     .eq('user_id', userId)
     .limit(1);
-  if (error || !data || data.length === 0) return null;
+  if (error || !data || data.length === 0) return situacaoDaConta(null);
   const contaId = (data[0] as { conta_id?: unknown } | undefined)?.conta_id;
-  return typeof contaId === 'string' ? contaId : null;
+  return situacaoDaConta(typeof contaId === 'string' ? contaId : null);
 }
 
 interface LinhaModelo {

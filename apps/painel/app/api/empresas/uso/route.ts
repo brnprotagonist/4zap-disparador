@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { contaTemRecursoOuNao, MENSAGEM_CONTA_BLOQUEADA } from '@/lib/conta/acesso';
 import { getUsuarioAtual } from '@/lib/supabase/server';
 import { obterClienteCnpja, obterContaIdDoUsuario } from '@/lib/empresas/servidor';
 
@@ -10,9 +11,21 @@ export async function GET() {
   if (!usuario) {
     return NextResponse.json({ erro: 'Faça login para ver o uso.' }, { status: 401 });
   }
-  const contaId = await obterContaIdDoUsuario(usuario.id);
-  if (!contaId) {
-    return NextResponse.json({ erro: 'Usuário sem Conta vinculada.' }, { status: 403 });
+  const conta = await obterContaIdDoUsuario(usuario.id);
+  if (conta.situacao !== 'ok') {
+    return NextResponse.json(
+      {
+        erro:
+          conta.situacao === 'bloqueada'
+            ? MENSAGEM_CONTA_BLOQUEADA
+            : 'Usuário sem Conta vinculada.',
+      },
+      { status: 403 },
+    );
+  }
+  const contaId = conta.contaId;
+  if (!(await contaTemRecursoOuNao(contaId, 'busca_cnpj'))) {
+    return NextResponse.json({ erro: 'Não encontrado.' }, { status: 404 });
   }
   return NextResponse.json({ uso: obterClienteCnpja().lerUso() });
 }

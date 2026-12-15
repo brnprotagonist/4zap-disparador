@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { MENSAGEM_CONTA_BLOQUEADA } from '@/lib/conta/acesso';
 import { lerResultadoIncerto, resolverIncerto } from '@/lib/campanhas/incerto';
 import { obterContaIdDoUsuario } from '@/lib/listas/servidor';
 import { getUsuarioAtual } from '@/lib/supabase/server';
@@ -11,10 +12,20 @@ export async function POST(request: Request, contexto: { params: Promise<{ id: s
   if (!usuario) {
     return NextResponse.json({ erros: ['Faça login para usar as campanhas.'] }, { status: 401 });
   }
-  const contaId = await obterContaIdDoUsuario(usuario.id);
-  if (!contaId) {
-    return NextResponse.json({ erros: ['Usuário sem conta vinculada.'] }, { status: 403 });
+  const conta = await obterContaIdDoUsuario(usuario.id);
+  if (conta.situacao !== 'ok') {
+    return NextResponse.json(
+      {
+        erros: [
+          conta.situacao === 'bloqueada'
+            ? MENSAGEM_CONTA_BLOQUEADA
+            : 'Usuário sem conta vinculada.',
+        ],
+      },
+      { status: 403 },
+    );
   }
+  const contaId = conta.contaId;
 
   let corpo: unknown;
   try {

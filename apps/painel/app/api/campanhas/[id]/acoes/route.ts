@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { MENSAGEM_CONTA_BLOQUEADA } from '@/lib/conta/acesso';
 import { mudarStatusCampanha, type AcaoCampanha } from '@/lib/campanhas/servidor';
 import { obterContaIdDoUsuario } from '@/lib/listas/servidor';
 import { getUsuarioAtual } from '@/lib/supabase/server';
@@ -12,12 +13,22 @@ async function contextoAutenticado() {
       erro: NextResponse.json({ erros: ['Faça login para usar as campanhas.'] }, { status: 401 }),
     };
   }
-  const contaId = await obterContaIdDoUsuario(usuario.id);
-  if (!contaId) {
+  const conta = await obterContaIdDoUsuario(usuario.id);
+  if (conta.situacao !== 'ok') {
     return {
-      erro: NextResponse.json({ erros: ['Usuário sem conta vinculada.'] }, { status: 403 }),
+      erro: NextResponse.json(
+        {
+          erros: [
+            conta.situacao === 'bloqueada'
+              ? MENSAGEM_CONTA_BLOQUEADA
+              : 'Usuário sem conta vinculada.',
+          ],
+        },
+        { status: 403 },
+      ),
     };
   }
+  const contaId = conta.contaId;
   return { contaId };
 }
 
