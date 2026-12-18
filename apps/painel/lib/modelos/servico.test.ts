@@ -27,7 +27,7 @@ describe('submeterModelo', () => {
 
     expect(buscar).toHaveBeenCalledTimes(0);
     expect(resultado.simulado).toBe(true);
-    expect(resultado.status).toBe('pendente');
+    expect(resultado.status).toBe('aprovado');
     expect(resultado.categoriaAprovada).toBe('marketing');
     expect(resultado.idExterno).toBeNull();
   });
@@ -35,7 +35,7 @@ describe('submeterModelo', () => {
   it('no Modo sandbox nem precisa de canal configurado', async () => {
     const resultado = await submeterModelo(null, 'sandbox', modelo);
     expect(resultado.simulado).toBe(true);
-    expect(resultado.status).toBe('pendente');
+    expect(resultado.status).toBe('aprovado');
   });
 
   it('em produção cria pelo canal e devolve status e categoria aprovada lidos da Meta', async () => {

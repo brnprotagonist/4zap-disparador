@@ -114,6 +114,39 @@ function filaEmMemoria(inicial: EnvioDaFila) {
 }
 
 describe('processarLote', () => {
+  it('com a legenda do sandbox, envia foto e legenda livres, sem template', async () => {
+    const loja = new LojaIdempotenciaMemoria();
+    const { canal, chamadasFetch } = criarCanal(loja);
+    const deps = dependencias(canal);
+
+    const resumo = await processarLote(
+      [envio({ legendaModelo: 'Olá! Promoção da semana.' })],
+      deps,
+    );
+
+    expect(resumo.enviadas).toBe(1);
+    const corpo = JSON.parse(String(chamadasFetch[0]?.init?.body)) as Record<string, unknown>;
+    expect(corpo.type).toBe('image');
+    expect(corpo.image).toEqual({
+      link: 'https://exemplo.com/foto.jpg',
+      caption: 'Olá! Promoção da semana.',
+    });
+  });
+
+  it('com a legenda do sandbox e sem foto, envia só o texto', async () => {
+    const loja = new LojaIdempotenciaMemoria();
+    const { canal, chamadasFetch } = criarCanal(loja);
+
+    await processarLote(
+      [envio({ imagemUrlModelo: null, legendaModelo: 'Só texto.' })],
+      dependencias(canal),
+    );
+
+    const corpo = JSON.parse(String(chamadasFetch[0]?.init?.body)) as Record<string, unknown>;
+    expect(corpo.type).toBe('text');
+    expect(corpo.text).toEqual({ body: 'Só texto.' });
+  });
+
   it('envia a mensagem do modelo e marca a linha como enviada', async () => {
     const loja = new LojaIdempotenciaMemoria();
     const { canal, chamadasFetch } = criarCanal(loja);

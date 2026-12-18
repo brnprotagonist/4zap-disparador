@@ -30,10 +30,11 @@ export async function submeterModelo(
   modelo: ModeloValidado,
 ): Promise<ResultadoSubmissao> {
   if (modo === 'sandbox') {
-    // Simulação: o canal nem é consultado (zero chamadas de rede).
+    // Simulação: o canal nem é consultado (zero chamadas de rede). Sem Meta
+    // para aprovar, nasce aprovado; o claim da fila só libera `aprovado`.
     return {
       simulado: true,
-      status: 'pendente',
+      status: 'aprovado',
       categoriaSolicitada: modelo.categoria,
       categoriaAprovada: modelo.categoria,
       idExterno: null,
