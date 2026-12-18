@@ -8,11 +8,11 @@ do CNPJá sai daqui. Só o painel consome este pacote.
 ## O que faz
 
 - `ClienteCnpja.pesquisar(filtros)`: pesquisa em
-  `GET /v2/establishments` do CNPJá com atividade
-  (`economicActivities.code.some`), situação (`status.code.in`,
+  `GET /v2/establishments` do CNPJá com atividade principal
+  (`primaryActivity.code.in`), situação (`status.code.in`,
   padrão só ativas), UF (`address.state.in`), município por código
-  IBGE (`address.municipality.in`) ou por nome (busca livre `search`,
-  uma busca por cidade) e telefones móveis
+  IBGE (`address.municipality.in`; o nome da cidade vira código pela
+  API de localidades do IBGE, em `src/ibge.ts`) e telefones móveis
   (`phones.type.code.some=MOBILE`). Pagina por cursor, deduplica pelo
   CNPJ e devolve razão social, atividade, cidade/UF, situação e
   celular em E.164 do Brasil (só celular; fixo é descartado).

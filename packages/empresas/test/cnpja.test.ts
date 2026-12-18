@@ -41,12 +41,12 @@ describe('ClienteCnpja.pesquisar', () => {
     expect(resultado.consultasCacheEstimadas).toBe(4);
 
     const primeiraUrl = String(chamadas[0]?.[0]);
-    expect(primeiraUrl).toContain('economicActivities.code.some=6311900%2C1091102');
+    expect(primeiraUrl).toContain('primaryActivity.code.in=6311900%2C1091102');
     expect(primeiraUrl).toContain('status.code.in=ACTIVE%2CSUSPENDED');
     expect(primeiraUrl).toContain('address.state.in=SP');
     const segundaUrl = String(chamadas[1]?.[0]);
     expect(segundaUrl).toContain('cursor=9ed11ce29dc14f9c78304c1a403e9f85');
-    expect(segundaUrl).not.toContain('economicActivities');
+    expect(segundaUrl).not.toContain('primaryActivity');
 
     const init = chamadas[0]?.[1] as RequestInit;
     expect((init.headers as Record<string, string>).Authorization).toBe('chave-de-teste');
@@ -74,17 +74,47 @@ describe('ClienteCnpja.pesquisar', () => {
     expect(resultado.empresas[2]?.situacao).toBe('suspensa');
   });
 
-  it('cidade por nome vira busca livre; código IBGE filtra direto', async () => {
+  it('cidade por nome vira código IBGE das UFs pedidas e filtra o município', async () => {
+    const municipiosIbge = [
+      { 'municipio-id': 3548500, 'municipio-nome': 'Santos', 'UF-sigla': 'SP' },
+      { 'municipio-id': 3548005, 'municipio-nome': 'Santo Anastácio', 'UF-sigla': 'SP' },
+      { 'municipio-id': 3550308, 'municipio-nome': 'São Paulo', 'UF-sigla': 'SP' },
+    ];
+    const vazia = { total: 0, nextCursor: null, records: [] };
+    const { buscar, chamadas } = criarFetchSequencial([municipiosIbge, vazia]);
+    const { cliente } = criarCliente(buscar);
+
+    await cliente.pesquisar({ cidades: ['santos', 'SAO PAULO'], ufs: ['sp'], limite: 5 });
+
+    expect(String(chamadas[0]?.[0])).toBe(
+      'https://servicodados.ibge.gov.br/api/v1/localidades/estados/SP/municipios?view=nivelado',
+    );
+    const busca = String(chamadas[1]?.[0]);
+    expect(busca).toContain('address.municipality.in=3548500%2C3550308');
+    expect(busca).not.toContain('search=');
+    expect(chamadas).toHaveLength(2);
+  });
+
+  it('cidade que o IBGE não conhece falha antes de consultar o CNPJá', async () => {
+    const { buscar, chamadas } = criarFetchSequencial([
+      [{ 'municipio-id': 3548500, 'municipio-nome': 'Santos', 'UF-sigla': 'SP' }],
+    ]);
+    const { cliente } = criarCliente(buscar);
+
+    await expect(cliente.pesquisar({ cidades: ['Santos', 'Gotham'], ufs: ['SP'] })).rejects.toThrow(
+      'Gotham',
+    );
+    expect(chamadas).toHaveLength(1);
+  });
+
+  it('código IBGE informado filtra direto, sem consultar o IBGE', async () => {
     const { buscar, chamadas } = criarFetchEspiao({ total: 0, nextCursor: null, records: [] });
     const { cliente } = criarCliente(buscar);
 
-    await cliente.pesquisar({ cidades: ['São Paulo'], limite: 5 });
-    expect(String(chamadas[0]?.[0])).toContain('search=S%C3%A3o+Paulo');
-
     await cliente.pesquisar({ codigosMunicipioIbge: ['3550308'], cidades: ['Ignorada'] });
-    const segunda = String(chamadas[1]?.[0]);
-    expect(segunda).toContain('address.municipality.in=3550308');
-    expect(segunda).not.toContain('search=');
+
+    expect(chamadas).toHaveLength(1);
+    expect(String(chamadas[0]?.[0])).toContain('address.municipality.in=3550308');
   });
 
   it('somenteCelular pede MOBILE ao CNPJá e descarta quem não tem celular', async () => {
