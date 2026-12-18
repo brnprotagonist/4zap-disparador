@@ -5,6 +5,9 @@ import { obterContaIdDoUsuario } from '@/lib/listas/servidor';
 import { getUsuarioAtual } from '@/lib/supabase/server';
 import type { RespostaGuardada } from '@/lib/respostas/tipos';
 
+// A página renderiza no servidor, e a Vercel roda em UTC.
+const FUSO_BRASILIA = { timeZone: 'America/Sao_Paulo' } as const;
+
 export const dynamic = 'force-dynamic';
 
 function rotuloDaResposta(resposta: RespostaGuardada): string {
@@ -42,7 +45,7 @@ export default async function PaginaRespostas() {
                 <strong>{aviso.nomeCampanha}</strong>
                 {aviso.codigoErro !== null ? ` (erro ${aviso.codigoErro})` : ''}: {aviso.aviso}
                 {aviso.pausaEm
-                  ? ` — pausou em ${new Date(aviso.pausaEm).toLocaleString('pt-BR')}`
+                  ? ` — pausou em ${new Date(aviso.pausaEm).toLocaleString('pt-BR', FUSO_BRASILIA)}`
                   : ''}
               </li>
             ))}
@@ -72,7 +75,7 @@ export default async function PaginaRespostas() {
                   <td>{resposta.telefoneE164}</td>
                   <td>{resposta.razaoSocial || '—'}</td>
                   <td>{resposta.texto || '(sem texto)'}</td>
-                  <td>{new Date(resposta.recebidaEm).toLocaleString('pt-BR')}</td>
+                  <td>{new Date(resposta.recebidaEm).toLocaleString('pt-BR', FUSO_BRASILIA)}</td>
                   <td>{resposta.nomeCampanha ?? '—'}</td>
                   <td>
                     {rotuloDaResposta(resposta)}
