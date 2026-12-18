@@ -35,6 +35,24 @@ interface LinhaClaim {
   imagem_url_modelo: string | null;
 }
 
+async function legendasDasCampanhas(
+  supabase: ReturnType<typeof createAdminClient>,
+  campanhaIds: string[],
+): Promise<Map<string, string>> {
+  if (campanhaIds.length === 0) return new Map();
+  const { data, error } = await supabase
+    .from('campanhas')
+    .select('id, modelos(legenda)')
+    .in('id', campanhaIds);
+  if (error) throw new Error(error.message);
+  const legendas = new Map<string, string>();
+  for (const linha of data ?? []) {
+    const modelo = Array.isArray(linha.modelos) ? linha.modelos[0] : linha.modelos;
+    if (modelo) legendas.set(linha.id as string, modelo.legenda as string);
+  }
+  return legendas;
+}
+
 export async function processarFilaPendente(limite = 10): Promise<ResumoProcessamento> {
   const supabase = createAdminClient();
 
@@ -90,17 +108,26 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
   });
   if (error) throw new Error(error.message);
 
-  const envios: EnvioDaFila[] = ((data ?? []) as LinhaClaim[]).map((linha) => ({
-    id: linha.envio_id,
-    contaId: linha.conta_id,
-    campanhaId: linha.campanha_id,
-    campanhaStatus: linha.campanha_status,
-    telefoneE164: linha.telefone_e164,
-    chaveIdempotencia: linha.chave_idempotencia,
-    tentativas: linha.tentativas,
-    nomeModelo: linha.nome_modelo,
-    imagemUrlModelo: linha.imagem_url_modelo,
-  }));
+  const linhas = (data ?? []) as LinhaClaim[];
+  const legendas =
+    modo === 'sandbox'
+      ? await legendasDasCampanhas(supabase, [...new Set(linhas.map((l) => l.campanha_id))])
+      : new Map<string, string>();
+  const envios: EnvioDaFila[] = linhas.map((linha) => {
+    const legenda = legendas.get(linha.campanha_id);
+    return {
+      ...(legenda !== undefined ? { legendaModelo: legenda } : {}),
+      id: linha.envio_id,
+      contaId: linha.conta_id,
+      campanhaId: linha.campanha_id,
+      campanhaStatus: linha.campanha_status,
+      telefoneE164: linha.telefone_e164,
+      chaveIdempotencia: linha.chave_idempotencia,
+      tentativas: linha.tentativas,
+      nomeModelo: linha.nome_modelo,
+      imagemUrlModelo: linha.imagem_url_modelo,
+    };
+  });
 
   const contaDoEnvio = new Map(envios.map((envio) => [envio.id, envio.contaId]));
 

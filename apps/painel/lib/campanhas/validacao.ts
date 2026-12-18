@@ -128,13 +128,13 @@ export function baloesSemModeloAprovado(
 }
 
 /**
- * Primeiro contato só por modelo aprovado. No Modo sandbox a criação é
- * simulada (status `pendente`, `simulado` verdadeiro) e também vale.
+ * Primeiro contato só por modelo aprovado. O Modelo simulado no sandbox
+ * nunca passou pela Meta: só dispara no Modo sandbox.
  */
 export function modeloPodeDisparar(
   modelo: { status: string; simulado: boolean },
   modo: 'sandbox' | 'producao',
 ): boolean {
-  if (modelo.status === 'aprovado') return true;
-  return modo === 'sandbox' && modelo.simulado;
+  if (modelo.simulado) return modo === 'sandbox';
+  return modelo.status === 'aprovado';
 }

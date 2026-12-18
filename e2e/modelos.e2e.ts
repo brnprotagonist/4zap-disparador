@@ -55,7 +55,7 @@ test('criar modelo com foto, legenda e 2º balão mostra a prévia e o status', 
   await page.getByRole('button', { name: 'Enviar modelo para aprovação' }).click();
 
   await expect(page.getByRole('heading', { name: 'Modelo enviado para aprovação' })).toBeVisible();
-  await expect(page.getByText(/Status:/)).toContainText('pendente');
+  await expect(page.getByText(/Status:/)).toContainText('aprovado');
   await expect(page.getByText(/Categoria aprovada:/)).toContainText('marketing');
   await expect(page.getByText(/simulad/i).first()).toBeVisible();
   await expect(page.getByText(nomeModelo)).toBeVisible();

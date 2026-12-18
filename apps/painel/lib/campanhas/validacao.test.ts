@@ -65,7 +65,8 @@ describe('modeloPodeDisparar', () => {
   );
 
   it('a criação simulada do sandbox vale só no sandbox', () => {
-    expect(modeloPodeDisparar({ status: 'pendente', simulado: true }, 'sandbox')).toBe(true);
+    expect(modeloPodeDisparar({ status: 'aprovado', simulado: true }, 'sandbox')).toBe(true);
+    expect(modeloPodeDisparar({ status: 'aprovado', simulado: true }, 'producao')).toBe(false);
     expect(modeloPodeDisparar({ status: 'pendente', simulado: true }, 'producao')).toBe(false);
   });
 

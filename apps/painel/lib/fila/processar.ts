@@ -35,6 +35,33 @@ export interface EnvioDaFila {
   tentativas: number;
   nomeModelo: string;
   imagemUrlModelo: string | null;
+  /**
+   * Só no Modo sandbox: a Kapso não envia templates pelo número de teste,
+   * então a foto e a legenda do Modelo saem como mensagem livre.
+   */
+  legendaModelo?: string;
+}
+
+function enviarDoEnvio(canal: CanalWhatsApp, envio: EnvioDaFila) {
+  const base = { chaveIdempotencia: envio.chaveIdempotencia, destino: envio.telefoneE164 };
+  if (envio.legendaModelo !== undefined) {
+    return envio.imagemUrlModelo
+      ? canal.enviarImagemLivre({
+          ...base,
+          imagemUrl: envio.imagemUrlModelo,
+          legenda: envio.legendaModelo,
+        })
+      : canal.enviarTextoLivre({ ...base, texto: envio.legendaModelo });
+  }
+  return canal.enviarModelo({
+    ...base,
+    balao: {
+      nomeModelo: envio.nomeModelo,
+      idioma: IDIOMA_MODELO,
+      ...(envio.imagemUrlModelo ? { imagemUrl: envio.imagemUrlModelo } : {}),
+      variaveis: [] as string[],
+    },
+  });
 }
 
 export interface DependenciasProcessamento {
@@ -115,20 +142,9 @@ export async function processarLote(
       continue;
     }
 
-    const balao = {
-      nomeModelo: envio.nomeModelo,
-      idioma: IDIOMA_MODELO,
-      ...(envio.imagemUrlModelo ? { imagemUrl: envio.imagemUrlModelo } : {}),
-      variaveis: [] as string[],
-    };
-
     let resultado;
     try {
-      resultado = await deps.canal.enviarModelo({
-        chaveIdempotencia: envio.chaveIdempotencia,
-        destino: envio.telefoneE164,
-        balao,
-      });
+      resultado = await enviarDoEnvio(deps.canal, envio);
     } catch (causa) {
       const erro = causa instanceof Error ? causa.message : 'Falha ao enviar a mensagem.';
       if (causa instanceof ErroEnvioIncerto) {
