@@ -49,6 +49,12 @@ As pastas `apps/` e `packages/` nascem com a demo. Até lá, o mapa descreve o d
 - O GitHub Actions não faz parte da prova. Antes do merge, rode `scripts/local-ci.sh <head>` no Git Bash e publique o resumo num comentário da PR.
 - Rode um arquivo de teste só com `pnpm exec vitest run <arquivo>`, na raiz.
 
+## Ritmo e orchestrator
+
+- Em toda tarefa, acompanhe o ritmo de uso da janela semanal do Claude. Se o ritmo passar do previsto, reduza o trabalho antes de esgotar a janela.
+- Use o orchestrator para trabalho com várias partes. Siga o PAUSE à risca e não lance nada sob PAUSE.
+- Ao reportar o ritmo, diga quanto sobra, quanto dá por dia até o reset e quanto a tarefa ainda gasta.
+
 ## Autorização
 
 Pedem autorização explícita do Brian:
