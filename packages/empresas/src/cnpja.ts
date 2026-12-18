@@ -8,11 +8,13 @@
  *   em cache; cada página consome consultas em cache conforme o número
  *   de registros retornados (mínimo de 1 por página).
  *   https://cnpja.com/docs/api/cnpj-search.md
- * - Filtros da API: `economicActivities.code.some=<CNAE>`,
- *   `status.code.in=ACTIVE,...`, `address.state.in=SP,...`,
- *   `address.municipality.in=<código IBGE de 7 dígitos>` e telefones
- *   móveis com `phones.type.code.some=MOBILE`. Não há filtro pelo nome
- *   do município: o nome só conta na busca livre (`search`).
+ * - Filtros da API: `primaryActivity.code.in=<CNAE>` (atividade
+ *   principal; `economicActivities.code.some` também casa as secundárias e
+ *   traz supermercados numa busca por padarias), `status.code.in=ACTIVE,...`,
+ *   `address.state.in=SP,...`, `address.municipality.in=<código IBGE de 7
+ *   dígitos>` e telefones móveis com `phones.type.code.some=MOBILE`. Não há
+ *   filtro pelo nome do município, e a busca livre (`search`) casa texto em
+ *   qualquer campo: o nome da cidade vira código IBGE antes (ibge.ts).
  * - Limites do plano grátis: 5 requisições por segundo (e simultâneas),
  *   100 consultas em tempo real e 1.000 em cache por mês. Cota esgotada
  *   responde 402; excesso de ritmo, 429.
@@ -27,6 +29,7 @@
  */
 
 import { ErroCnpja, ErroCotaCnpjaEsgotada } from './erros.js';
+import { codigosIbgeDasCidades } from './ibge.js';
 import { meiDoRegistroCnpja } from './mei.js';
 import { primeiroCelularE164 } from './telefone.js';
 
@@ -49,14 +52,12 @@ export const SITUACAO_DO_CODIGO_CNPJA: Readonly<Record<string, SituacaoEmpresa>>
   ) as Record<string, SituacaoEmpresa>;
 
 export interface FiltrosBuscaEmpresas {
-  /** Códigos CNAE de 7 dígitos (atividade principal ou secundária). */
+  /** Códigos CNAE de 7 dígitos da atividade principal. */
   cnaes?: string[];
   /**
-   * Nomes de cidades, ex.: "São Paulo". Como a API não filtra pelo nome
-   * do município, cada cidade vira uma busca livre (`search=<cidade>`)
-   * combinada aos demais filtros; os resultados são juntados e
-   * deduplicados pelo CNPJ. Para filtrar direto, prefira
-   * `codigosMunicipioIbge`.
+   * Nomes de cidades, ex.: "São Paulo". Cada nome vira o código IBGE do
+   * município, procurado nas `ufs` quando houver. Nome desconhecido falha
+   * com ErroCnpja. Ignorado quando `codigosMunicipioIbge` vem preenchido.
    */
   cidades?: string[];
   /** Códigos IBGE de município (7 dígitos), filtro direto da API. */
@@ -232,47 +233,47 @@ export class ClienteCnpja {
   }
 
   /**
-   * Pesquisa empresas pelos filtros. Sem códigos IBGE, cada cidade por
-   * nome vira uma busca livre própria, e os resultados são juntados.
+   * Pesquisa empresas pelos filtros. Sem códigos IBGE, os nomes das
+   * cidades viram códigos IBGE antes da consulta ao CNPJá.
    */
   async pesquisar(filtros: FiltrosBuscaEmpresas): Promise<ResultadoBuscaEmpresas> {
     const limite = Math.min(Math.max(Math.trunc(filtros.limite ?? 50), 1), 1000);
-    const cidades = filtros.codigosMunicipioIbge?.length
-      ? []
-      : (filtros.cidades ?? []).filter((cidade) => cidade.trim().length > 0);
-    const buscas = cidades.length > 0 ? cidades : [undefined];
+    const ufs = (filtros.ufs ?? []).map((uf) => uf.trim().toUpperCase()).filter(Boolean);
+    const cidades = (filtros.cidades ?? []).filter((cidade) => cidade.trim().length > 0);
+    const codigosIbge = filtros.codigosMunicipioIbge?.length
+      ? filtros.codigosMunicipioIbge.filter((c) => /^\d{7}$/.test(c))
+      : cidades.length > 0
+        ? await codigosIbgeDasCidades(cidades, ufs, this.#buscar)
+        : [];
 
     const encontradas = new Map<string, EmpresaEncontrada>();
-    let total = 0;
-    let consultas = 0;
-    for (const cidade of buscas) {
-      const pagina = await this.#pesquisarUmaVez(filtros, cidade, limite, encontradas);
-      total = Math.max(total, pagina.total);
-      consultas += pagina.consultas;
-      if (encontradas.size >= limite) break;
-    }
+    const { total, consultas } = await this.#pesquisarPaginas(
+      filtros,
+      ufs,
+      codigosIbge,
+      limite,
+      encontradas,
+    );
     const empresas = [...encontradas.values()].slice(0, limite);
     return { empresas, total, consultasCacheEstimadas: consultas };
   }
 
-  async #pesquisarUmaVez(
+  async #pesquisarPaginas(
     filtros: FiltrosBuscaEmpresas,
-    cidade: string | undefined,
+    ufs: string[],
+    codigosIbge: string[],
     limite: number,
     encontradas: Map<string, EmpresaEncontrada>,
   ): Promise<{ total: number; consultas: number }> {
     const parametros = new URLSearchParams();
     const cnaes = (filtros.cnaes ?? []).map((c) => c.replace(/\D/g, '')).filter(Boolean);
-    if (cnaes.length > 0) parametros.set('economicActivities.code.some', cnaes.join(','));
+    if (cnaes.length > 0) parametros.set('primaryActivity.code.in', cnaes.join(','));
     const situacoes: SituacaoEmpresa[] =
       filtros.situacoes && filtros.situacoes.length > 0 ? filtros.situacoes : ['ativa'];
     parametros.set('status.code.in', situacoes.map((s) => CODIGO_SITUACAO_CNPJA[s]).join(','));
-    const ufs = (filtros.ufs ?? []).map((uf) => uf.trim().toUpperCase()).filter(Boolean);
     if (ufs.length > 0) parametros.set('address.state.in', ufs.join(','));
-    const codigosIbge = (filtros.codigosMunicipioIbge ?? []).filter((c) => /^\d{7}$/.test(c));
     if (codigosIbge.length > 0) parametros.set('address.municipality.in', codigosIbge.join(','));
     if (filtros.somenteCelular === true) parametros.set('phones.type.code.some', 'MOBILE');
-    if (cidade !== undefined) parametros.set('search', cidade);
     parametros.set('limit', String(Math.min(TAMANHO_PAGINA, limite)));
 
     let total = 0;
