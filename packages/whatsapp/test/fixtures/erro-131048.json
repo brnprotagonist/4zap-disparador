@@ -1,0 +1,9 @@
+{
+  "error": {
+    "message": "Spam rate limit hit. You are sending messages too quickly.",
+    "type": "OAuthException",
+    "code": 131048,
+    "error_subcode": 131048,
+    "fbtrace_id": "AXk7s_8dR4eVHp9Kq2MmNlO"
+  }
+}

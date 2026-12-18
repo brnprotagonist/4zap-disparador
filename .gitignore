@@ -10,3 +10,4 @@ playwright-report/
 *.tsbuildinfo
 .next/
 .vercel/
+next-env.d.ts

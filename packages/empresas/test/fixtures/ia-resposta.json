@@ -1,0 +1,16 @@
+{
+  "id": "chatcmpl-exemplo",
+  "object": "chat.completion",
+  "model": "deepseek-v4.1-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"cnaes\":[{\"codigo\":\"1091102\",\"descricao\":\"Fabricação de produtos de panificação industrial\"},{\"codigo\":\"4729602\",\"descricao\":\"Comércio varejista de mercadorias em lojas especializadas com predominância de produtos alimentícios - padarias\"}],\"cidades\":[{\"nome\":\"São Paulo\",\"uf\":\"SP\"}],\"situacoes\":[\"ativa\"]}"
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": { "prompt_tokens": 165, "completion_tokens": 183, "total_tokens": 348 }
+}

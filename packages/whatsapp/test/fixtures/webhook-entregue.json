@@ -1,0 +1,38 @@
+{
+  "message": {
+    "id": "wamid.456",
+    "timestamp": "1730092888",
+    "type": "template",
+    "to": "5511999998888",
+    "kapso": {
+      "direction": "outbound",
+      "status": "delivered",
+      "processing_status": "completed",
+      "origin": "cloud_api",
+      "has_media": false,
+      "statuses": [
+        {
+          "id": "wamid.456",
+          "status": "sent",
+          "timestamp": "1730092860",
+          "recipient_id": "5511999998888"
+        },
+        {
+          "id": "wamid.456",
+          "status": "delivered",
+          "timestamp": "1730092888",
+          "recipient_id": "5511999998888"
+        }
+      ]
+    }
+  },
+  "conversation": {
+    "id": "conv_123",
+    "contact_name": "Empresa Exemplo",
+    "phone_number": "5511999998888",
+    "status": "active",
+    "phone_number_id": "1906385232743451"
+  },
+  "is_new_conversation": false,
+  "phone_number_id": "1906385232743451"
+}

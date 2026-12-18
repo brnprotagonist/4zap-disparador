@@ -1,0 +1,13 @@
+{
+  "id": "chatcmpl-exemplo-outro",
+  "object": "chat.completion",
+  "model": "deepseek-v4.1-flash",
+  "choices": [
+    {
+      "index": 0,
+      "message": { "role": "assistant", "content": "{\"rotulo\":\"outro\"}" },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": { "prompt_tokens": 160, "completion_tokens": 11, "total_tokens": 171 }
+}

@@ -1,0 +1,16 @@
+{
+  "data": [
+    {
+      "id": "1192339204654487",
+      "name": "oferta_embalagens",
+      "language": "pt_BR",
+      "status": "APPROVED",
+      "category": "MARKETING",
+      "components": [
+        { "type": "HEADER", "format": "IMAGE" },
+        { "type": "BODY", "text": "Olá {{1}}, segue a oferta de {{2}}." }
+      ]
+    }
+  ],
+  "paging": { "cursors": { "before": "MAZDZD", "after": "MjQZD" } }
+}

@@ -1,0 +1,65 @@
+{
+  "total": 3,
+  "limit": 2,
+  "nextCursor": "9ed11ce29dc14f9c78304c1a403e9f85",
+  "records": [
+    {
+      "updatedAt": "2026-01-27T03:00:00.000Z",
+      "taxId": "37335118000180",
+      "incorporationDate": "2020-06-05",
+      "type": { "code": "HEAD", "label": "Matriz" },
+      "tradeName": "Cnpja",
+      "status": { "code": "ACTIVE", "label": "Ativa" },
+      "statusDate": "2020-06-05",
+      "address": {
+        "city": "São Paulo",
+        "state": "SP",
+        "postalCode": "01452922",
+        "municipality": "3550308"
+      },
+      "phones": [
+        { "number": "+551130000000", "type": { "code": "LANDLINE", "label": "Fixo" } },
+        { "number": "+5511971564144", "type": { "code": "MOBILE", "label": "Celular" } }
+      ],
+      "emails": [
+        {
+          "address": "contato@cnpja.example",
+          "type": { "code": "CORPORATE", "label": "Corporativo" }
+        }
+      ],
+      "primaryActivity": {
+        "code": "6311900",
+        "label": "Tratamento de dados, provedores de serviços de aplicação e serviços de hospedagem na internet"
+      },
+      "secondaryActivities": [],
+      "company": {
+        "id": "37335118",
+        "legalName": "CNPJA TECNOLOGIA LTDA",
+        "size": { "code": "SMALL", "label": "Empresa de Pequeno Porte" }
+      }
+    },
+    {
+      "updatedAt": "2026-01-27T03:00:00.000Z",
+      "taxId": "11222333000181",
+      "incorporationDate": "2019-03-11",
+      "type": { "code": "HEAD", "label": "Matriz" },
+      "tradeName": null,
+      "status": { "code": "ACTIVE", "label": "Ativa" },
+      "address": {
+        "city": "Campinas",
+        "state": "SP",
+        "postalCode": "13010000",
+        "municipality": "3509502"
+      },
+      "phones": [{ "number": "+551930000000", "type": { "code": "LANDLINE", "label": "Fixo" } }],
+      "primaryActivity": {
+        "code": "5611201",
+        "label": "Restaurantes e similares"
+      },
+      "company": {
+        "id": "11222333",
+        "legalName": "RESTAURANTE EXEMPLO LTDA"
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "message": {
+    "id": "wamid.123",
+    "timestamp": "1730092800",
+    "type": "text",
+    "from": "5511999998888",
+    "text": { "body": "sair" },
+    "kapso": {
+      "direction": "inbound",
+      "status": "received",
+      "processing_status": "pending",
+      "origin": "cloud_api",
+      "has_media": false,
+      "content": "sair"
+    }
+  },
+  "conversation": {
+    "id": "conv_123",
+    "contact_name": "Empresa Exemplo",
+    "phone_number": "5511999998888",
+    "status": "active",
+    "phone_number_id": "1906385232743451"
+  },
+  "is_new_conversation": true,
+  "phone_number_id": "1906385232743451"
+}

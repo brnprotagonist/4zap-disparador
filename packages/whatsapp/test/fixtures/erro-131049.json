@@ -1,0 +1,9 @@
+{
+  "error": {
+    "message": "The user has reached the marketing messages per user limit.",
+    "type": "OAuthException",
+    "code": 131049,
+    "error_subcode": 131049,
+    "fbtrace_id": "AXk7s_8dR4eVHp9Kq2MmNlO"
+  }
+}

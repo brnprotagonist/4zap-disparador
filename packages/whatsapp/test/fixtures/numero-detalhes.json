@@ -1,0 +1,8 @@
+{
+  "id": "1906385232743451",
+  "verified_name": "Embalagens Exemplo",
+  "display_phone_number": "+55 11 99999-8888",
+  "quality_rating": "GREEN",
+  "messaging_limit_tier": "TIER_250",
+  "throughput": { "level": "STANDARD" }
+}
