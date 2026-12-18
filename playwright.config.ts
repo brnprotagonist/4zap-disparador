@@ -37,12 +37,18 @@ function carregarEnvLocal(): void {
 carregarEnvLocal();
 
 const porta = 3100;
-const baseURL = `http://127.0.0.1:${porta}`;
+// E2E_BASE_URL roda os cenários contra um painel publicado, sem servidor local.
+const baseRemota = process.env.E2E_BASE_URL;
+const baseURL = baseRemota ?? `http://127.0.0.1:${porta}`;
 
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
   reporter: 'list',
+  // Os cenários usam o mesmo usuário, e Sair encerra todas as sessões dele.
+  workers: 1,
+  // Um painel publicado responde mais devagar que o servidor local.
+  expect: { timeout: baseRemota ? 20_000 : 5_000 },
   use: {
     baseURL,
     // O trace gravaria o fill de E2E_PASSWORD num zip em test-results/.
@@ -54,15 +60,17 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  webServer: {
-    command: `pnpm --filter @4zap/painel exec next dev --webpack --port ${porta}`,
-    url: `${baseURL}/login`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
-    env: {
-      NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '',
-      SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
-    },
-  },
+  webServer: baseRemota
+    ? undefined
+    : {
+        command: `pnpm --filter @4zap/painel exec next dev --webpack --port ${porta}`,
+        url: `${baseURL}/login`,
+        reuseExistingServer: !process.env.CI,
+        timeout: 180_000,
+        env: {
+          NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '',
+          SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
+        },
+      },
 });
