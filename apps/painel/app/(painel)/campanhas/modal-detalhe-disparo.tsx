@@ -2,16 +2,21 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Botao, Modal, Progresso } from '@/components/ui';
-import { contarEnviosPorDia, resumoEnviosPorStatus } from '@/lib/campanhas/detalhe';
+import {
+  contarEnviosPorDia,
+  resumoEnviosPorStatus,
+  temStatusForaDoResumo,
+} from '@/lib/campanhas/detalhe';
 import { formatarDiaMes } from '@/lib/campanhas/formulario';
 import {
   AVISO_PAUSA_PADRAO,
+  acoesDoDisparo,
+  aparenciaDoDisparo,
   mensagensRestantes,
   textoCancelamento,
   textoConfirmacaoRetomada,
 } from '@/lib/campanhas/tela';
 import {
-  ROTULOS_STATUS_CAMPANHA,
   ROTULOS_STATUS_ENVIO,
   type CampanhaGuardada,
   type EnvioGuardado,
@@ -69,7 +74,9 @@ export function ModalDetalheDisparo({
 
   const enviosPorDia = useMemo(() => contarEnviosPorDia(envios ?? []), [envios]);
 
-  const resumoPorStatus = resumoEnviosPorStatus(campanha.enviosPorStatus);
+  const resumoPorStatus = temStatusForaDoResumo(campanha.enviosPorStatus)
+    ? resumoEnviosPorStatus(campanha.enviosPorStatus)
+    : '';
   const porcentagem = campanha.quantidade > 0 ? (campanha.enviadas / campanha.quantidade) * 100 : 0;
 
   const linhas: Array<{ rotulo: string; valor: string | number }> = [
@@ -87,7 +94,7 @@ export function ModalDetalheDisparo({
       )} a ${campanha.empresasPorDia}/dia`,
     },
     { rotulo: 'Balões', valor: campanha.baloes.join(', ') },
-    { rotulo: 'Status', valor: ROTULOS_STATUS_CAMPANHA[campanha.status] },
+    { rotulo: 'Status', valor: aparenciaDoDisparo(campanha).rotulo },
     { rotulo: 'Na fila', valor: campanha.naFila },
     { rotulo: 'Enviadas', valor: `${campanha.enviadas} de ${campanha.quantidade}` },
     { rotulo: 'Entregues', valor: campanha.entregues },
@@ -156,9 +163,10 @@ export function ModalDetalheDisparo({
     }
   }
 
-  const cancelarDisponivel = campanha.status !== 'cancelada';
-  const pausarDisponivel = campanha.status === 'ativa';
-  const retomarDisponivel = essaPausa(campanha);
+  const acoes = acoesDoDisparo(campanha.status);
+  const cancelarDisponivel = acoes.cancelar;
+  const pausarDisponivel = acoes.pausar;
+  const retomarDisponivel = acoes.retomar;
   const temRodape = cancelarDisponivel || pausarDisponivel || retomarDisponivel;
 
   return (

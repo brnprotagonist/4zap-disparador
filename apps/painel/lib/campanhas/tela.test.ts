@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   APARENCIA_STATUS_DISPARO,
   AVISO_PAUSA_PADRAO,
+  acoesDoDisparo,
+  aparenciaDoDisparo,
   descricaoDoDisparo,
   faixaDeDias,
   mensagensRestantes,
@@ -49,6 +51,85 @@ describe('APARENCIA_STATUS_DISPARO', () => {
     expect(APARENCIA_STATUS_DISPARO.parada.rotulo).toBe('Parado');
     expect(APARENCIA_STATUS_DISPARO.concluida.rotulo).toBe('Concluído');
     expect(APARENCIA_STATUS_DISPARO.cancelada.rotulo).toBe('Cancelado');
+  });
+});
+
+describe('aparenciaDoDisparo', () => {
+  // 28/12/2026, 12h em Brasília (15h UTC).
+  const AGORA = new Date('2026-12-28T15:00:00.000Z');
+
+  it('mostra Agendado quando ativa, nada enviado e o primeiro dia está no futuro', () => {
+    expect(
+      aparenciaDoDisparo(
+        campanha({
+          status: 'ativa',
+          enviadas: 0,
+          primeiroDia: '2027-01-04',
+          ultimoDia: '2027-01-05',
+        }),
+        AGORA,
+      ),
+    ).toEqual({ rotulo: 'Agendado', tom: 'info' });
+  });
+
+  it('mostra Enviando quando o primeiro dia é hoje', () => {
+    expect(
+      aparenciaDoDisparo(
+        campanha({ status: 'ativa', enviadas: 0, primeiroDia: '2026-12-28' }),
+        AGORA,
+      ).rotulo,
+    ).toBe('Enviando');
+  });
+
+  it('mostra Enviando quando o primeiro dia é no futuro mas algo já foi enviado', () => {
+    expect(
+      aparenciaDoDisparo(
+        campanha({ status: 'ativa', enviadas: 1, primeiroDia: '2026-12-29' }),
+        AGORA,
+      ).rotulo,
+    ).toBe('Enviando');
+  });
+
+  it('compara o primeiro dia pelo dia em Brasília', () => {
+    // 02h UTC do dia 29 ainda é 23h do dia 28 em Brasília: 29/12 é futuro.
+    const agora = new Date('2026-12-29T02:00:00.000Z');
+    expect(
+      aparenciaDoDisparo(
+        campanha({ status: 'ativa', enviadas: 0, primeiroDia: '2026-12-29' }),
+        agora,
+      ).rotulo,
+    ).toBe('Agendado');
+  });
+
+  it('mostra Concluído e mantém os demais rótulos pelo status', () => {
+    expect(
+      aparenciaDoDisparo(
+        campanha({ status: 'concluida', enviadas: 5, primeiroDia: '2026-12-21' }),
+        AGORA,
+      ).rotulo,
+    ).toBe('Concluído');
+    expect(
+      aparenciaDoDisparo(
+        campanha({ status: 'pausada', enviadas: 0, primeiroDia: '2027-01-04' }),
+        AGORA,
+      ).rotulo,
+    ).toBe('Pausado');
+  });
+});
+
+describe('acoesDoDisparo', () => {
+  it('não oferece ação para Disparo concluído nem cancelado', () => {
+    expect(acoesDoDisparo('concluida')).toEqual({ pausar: false, retomar: false, cancelar: false });
+    expect(acoesDoDisparo('cancelada')).toEqual({ pausar: false, retomar: false, cancelar: false });
+  });
+
+  it('oferece Pausar e Cancelar para Disparo ativo', () => {
+    expect(acoesDoDisparo('ativa')).toEqual({ pausar: true, retomar: false, cancelar: true });
+  });
+
+  it('oferece Retomar e Cancelar para Disparo pausado ou parado', () => {
+    expect(acoesDoDisparo('pausada')).toEqual({ pausar: false, retomar: true, cancelar: true });
+    expect(acoesDoDisparo('parada')).toEqual({ pausar: false, retomar: true, cancelar: true });
   });
 });
 
