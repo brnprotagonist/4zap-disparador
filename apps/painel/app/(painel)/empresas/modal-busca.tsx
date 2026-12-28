@@ -12,7 +12,6 @@ import {
   Vazio,
 } from '@/components/ui';
 import {
-  formatarCustoIa,
   formatarQuantidadeEmpresas,
   formatarUsoCnpja,
   ROTULOS_SITUACAO,
@@ -134,9 +133,6 @@ export function ModalBuscaEmpresas({ aberto, aoFechar, aoSalvar }: ModalBuscaEmp
               {busca.erro}
             </p>
           ) : null}
-          {busca.custoIa !== undefined ? (
-            <p className="ui-field-hint">{formatarCustoIa(busca.custoIa)}</p>
-          ) : null}
         </div>
       ) : null}
 
@@ -152,9 +148,6 @@ export function ModalBuscaEmpresas({ aberto, aoFechar, aoSalvar }: ModalBuscaEmp
             <p className="ui-field-hint" role="status">
               {busca.mensagem}
             </p>
-          ) : null}
-          {busca.custoIa !== undefined ? (
-            <p className="ui-field-hint">{formatarCustoIa(busca.custoIa)}</p>
           ) : null}
 
           <Campo rotulo="Atividades (CNAE, um por linha)" htmlFor="filtro-cnaes">

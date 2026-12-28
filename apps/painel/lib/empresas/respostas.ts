@@ -128,17 +128,10 @@ export function formatarCustoIa(custo: number): string {
 }
 
 export function formatarUsoCnpja(uso: UsoCnpjaUi | undefined): string {
-  if (!uso) return 'Uso do CNPJá: Carregando o uso…';
-  return [
-    `Uso do CNPJá: ${uso.requisicoes} requisição(ões) nesta sessão,`,
-    `~${uso.consultasCacheEstimadas} consultas em cache estimadas;`,
-    `plano grátis: ${uso.limiteRequisicoesPorSegundo} requisições/segundo,`,
-    `${uso.cotaCacheMensalPlanoFree} consultas em cache e`,
-    `${uso.cotaTempoRealMensalPlanoFree} em tempo real por mês.`,
-    uso.saldoOficial,
-  ]
-    .filter((parte) => parte.length > 0)
-    .join(' ');
+  if (!uso) return 'Carregando o uso…';
+  const buscas =
+    uso.requisicoes === 1 ? 'Busca nesta sessão: 1.' : `Buscas nesta sessão: ${uso.requisicoes}.`;
+  return `${buscas} O plano grátis traz até 1.000 empresas por mês.`;
 }
 
 /** Frase da busca como rótulo do resumo; sem frase, resume os filtros editados. */

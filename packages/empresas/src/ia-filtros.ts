@@ -12,6 +12,7 @@
  * Fonte: https://opencode.ai/docs/console/go (consultado em 2026-12-14).
  */
 
+import { corrigirCnaesSugeridos } from './cnae-oficial.js';
 import { ErroIaFiltros } from './erros.js';
 import type { SituacaoEmpresa } from './cnpja.js';
 import type { FuncaoFetch } from './cnpja.js';
@@ -135,17 +136,16 @@ export function validarFiltrosDaFrase(bruto: unknown): FiltrosDaFrase {
   if (!ehRegistro(bruto)) {
     throw new ErroIaFiltros('A IA não devolveu os filtros no formato esperado.');
   }
-  const cnaes: CnaeSugerido[] = [];
-  const vistos = new Set<string>();
+  const sugeridos: CnaeSugerido[] = [];
   if (Array.isArray(bruto.cnaes)) {
     for (const item of bruto.cnaes) {
       if (!ehRegistro(item)) continue;
       const codigo = textoDe(item.codigo)?.replace(/\D/g, '') ?? '';
-      if (!/^\d{7}$/.test(codigo) || vistos.has(codigo)) continue;
-      vistos.add(codigo);
-      cnaes.push({ codigo, descricao: textoDe(item.descricao) ?? '' });
+      if (!/^\d{7}$/.test(codigo)) continue;
+      sugeridos.push({ codigo, descricao: textoDe(item.descricao) ?? '' });
     }
   }
+  const cnaes = corrigirCnaesSugeridos(sugeridos);
   const cidades: CidadeSugerida[] = [];
   if (Array.isArray(bruto.cidades)) {
     for (const item of bruto.cidades) {

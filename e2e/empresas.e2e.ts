@@ -81,8 +81,11 @@ test('modal Buscar empresas converte a frase, confere filtros e busca empresas',
   await page.goto('/listas?buscar=1');
   const modal = page.getByRole('dialog', { name: 'Buscar empresas' });
   await expect(modal).toBeVisible();
-  await expect(modal.getByText(/Uso do CNPJá/)).toBeVisible();
-  await expect(modal.getByText(/consultas em cache/)).toBeVisible();
+  await expect(
+    modal.getByText('Buscas nesta sessão: 2. O plano grátis traz até 1.000 empresas por mês.'),
+  ).toBeVisible();
+  await expect(modal).not.toContainText('requisição(ões)');
+  await expect(modal).not.toContainText('US$');
 
   await modal.getByLabel('Ramo e cidade').fill('Padarias em Campinas');
   await modal.getByRole('button', { name: 'Converter frase em filtros' }).click();
@@ -92,6 +95,7 @@ test('modal Buscar empresas converte a frase, confere filtros e busca empresas',
   const cidades = modal.getByLabel(/Cidades \(uma por linha/);
   await expect(atividades).toHaveValue(/1091102/);
   await expect(cidades).toHaveValue(/Campinas;SP/);
+  await expect(modal).not.toContainText('US$');
 
   // Conferir e editar atividades e cidades antes de buscar faz parte do fluxo.
   await atividades.fill('1091102 - Fabricação de produtos de panificação');
