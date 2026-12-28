@@ -46,6 +46,7 @@ test('login, navega pelo painel novo (desktop e mobile), fotografa telas e pop-u
 
   const foto = async (nome: string) => {
     await page.waitForLoadState('networkidle');
+    await expect(page.getByText(/^Carregando/)).toHaveCount(0);
     await page.screenshot({
       animations: 'disabled',
       path: join(dirEvidencia ?? '', `${nome}-${testInfo.project.name}.png`),
