@@ -106,7 +106,11 @@ export function Modal({
       data-tone={TOM[tom]}
       data-size={TAMANHO[tamanho]}
       aria-labelledby={tituloId}
-      onClose={aoFechar}
+      // O modo estrito fecha e reabre o diálogo na montagem, e o evento `close`
+      // chega depois da reabertura: com o diálogo aberto, ele não conta.
+      onClose={(evento) => {
+        if (!evento.currentTarget.open) aoFechar();
+      }}
       onCancel={(evento) => {
         evento.preventDefault();
         aoFechar();

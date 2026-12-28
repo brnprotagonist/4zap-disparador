@@ -39,9 +39,6 @@ interface PainelCampanhasProps {
 
 const INTERVALO_ATUALIZACAO_MS = 30_000;
 
-const DESCRICAO_DISPAROS =
-  'Escolha a operação, a mensagem, os balões e a quantidade (até 250 empresas por rodada). O ritmo divide a rodada em dias, de segunda a sexta, das 9h às 17h (horário de Brasília), espalhado ao longo do dia. Antes de confirmar, confira o custo previsto e o uso da Kapso no mês.';
-
 export default function PainelCampanhas({
   abrirNovoInicial,
   listaInicial: listaInicialProp,
@@ -236,7 +233,6 @@ export default function PainelCampanhas({
     <div className="ui-page" data-page="disparos">
       <CabecalhoPagina
         titulo="Disparos"
-        descricao={DESCRICAO_DISPAROS}
         acoes={
           <Botao variante="primario" icone="enviar" onClick={abrirNovo} disabled={!dados}>
             Novo disparo

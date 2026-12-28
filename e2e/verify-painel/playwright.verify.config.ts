@@ -36,7 +36,9 @@ export default defineConfig({
   reporter: 'list',
   workers: 1,
   retries: 0,
-  timeout: 120_000,
+  timeout: 240_000,
+  // O servidor de desenvolvimento compila cada rota na primeira visita.
+  expect: { timeout: 30_000 },
   use: {
     baseURL,
     // Sem trace: a sessão de login não deve virar artefato.

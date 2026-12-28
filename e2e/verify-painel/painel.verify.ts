@@ -45,7 +45,9 @@ test('login, navega pelo painel novo (desktop e mobile), fotografa telas e pop-u
   page.on('pageerror', (erro) => errosConsole.push(`pageerror: ${erro.message}`));
 
   const foto = async (nome: string) => {
+    await page.waitForLoadState('networkidle');
     await page.screenshot({
+      animations: 'disabled',
       path: join(dirEvidencia ?? '', `${nome}-${testInfo.project.name}.png`),
     });
   };
@@ -94,7 +96,7 @@ test('login, navega pelo painel novo (desktop e mobile), fotografa telas e pop-u
 
   try {
     // Sem login: a rota protegida volta para /login; o print é esse estado.
-    await page.goto('/empresas');
+    await page.goto('/hoje');
     await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
     await expect(page.getByRole('heading', { name: 'Entrar no 4zap', exact: true })).toBeVisible();
     await semRolagemHorizontal('login');
