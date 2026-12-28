@@ -565,12 +565,12 @@ describe('criarCampanha: início agendado', () => {
   });
 
   it('sem inicioEm usa o instante da criação como início do Ritmo', async () => {
-    // 15:00Z = 12h de Brasília na segunda: o horário das 9h já passou,
-    // então a única empresa cai na terça às 9h de Brasília.
+    // 15:00Z = 12h de Brasília na segunda: começando dentro da janela, a
+    // única empresa sai hoje mesmo, às 12h de Brasília.
     await criarCampanha('conta-1', { ...ENTRADA, quantidade: 1 }, AGORA);
 
     expect((inseridos.envios ?? []).map((envio) => envio.agendado_para)).toEqual([
-      '2026-12-15T12:00:00.000Z',
+      '2026-12-14T15:00:00.000Z',
     ]);
   });
 });

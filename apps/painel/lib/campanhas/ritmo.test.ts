@@ -149,6 +149,74 @@ describe('agendarEnvios', () => {
       expect(ehFeriadoNacional(ano, mes, dia)).toBe(false);
     }
   });
+
+  it('segunda 14h, 1 por dia, 3 envios: hoje, amanhã e depois de amanhã', () => {
+    const segunda14h = new Date('2026-12-14T17:00:00.000Z');
+    const agendados = agendarEnvios({ quantidade: 3, empresasPorDia: 1, inicio: segunda14h });
+    expect(agendados.map((d) => d.toISOString())).toEqual([
+      '2026-12-14T17:00:00.000Z',
+      '2026-12-15T12:00:00.000Z',
+      '2026-12-16T12:00:00.000Z',
+    ]);
+  });
+
+  it('segunda 14h, 30 por dia, 5 envios: todos hoje, espalhados e antes das 17h', () => {
+    const segunda14h = new Date('2026-12-14T17:00:00.000Z');
+    const agendados = agendarEnvios({ quantidade: 5, empresasPorDia: 30, inicio: segunda14h });
+    expect(agendados.map((d) => d.toISOString())).toEqual([
+      '2026-12-14T17:00:00.000Z',
+      '2026-12-14T17:36:00.000Z',
+      '2026-12-14T18:12:00.000Z',
+      '2026-12-14T18:48:00.000Z',
+      '2026-12-14T19:24:00.000Z',
+    ]);
+    for (const instante of agendados) {
+      const parte = partesBrasilia(instante);
+      expect(parte.hora).toBeGreaterThanOrEqual(14);
+      expect(parte.hora).toBeLessThan(17);
+    }
+  });
+
+  it('começando dentro da janela, o primeiro dia não passa da fração do teto que cabe', () => {
+    const segunda14h = new Date('2026-12-14T17:00:00.000Z');
+    const agendados = agendarEnvios({ quantidade: 40, empresasPorDia: 30, inicio: segunda14h });
+    const porDia = new Map<string, number>();
+    for (const instante of agendados) {
+      const dia = diaIsoEmBrasilia(instante);
+      porDia.set(dia, (porDia.get(dia) ?? 0) + 1);
+    }
+    // 3h restantes de 8h: ceil(30 * 3 / 8) = 12 hoje; os outros 28 amanhã.
+    expect([...porDia.values()]).toEqual([12, 28]);
+    expect(Math.max(...porDia.values())).toBeLessThanOrEqual(30);
+    const hoje = agendados.filter((d) => diaIsoEmBrasilia(d) === '2026-12-14');
+    expect(partesBrasilia(hoje[0] as Date).hora).toBe(14);
+    const ultimo = partesBrasilia(hoje[hoje.length - 1] as Date);
+    expect(ultimo.hora * 60 + ultimo.minuto).toBeLessThan(17 * 60);
+  });
+
+  it('16h59 com 30 por dia agenda no máximo 1 envio hoje', () => {
+    const segunda16h59 = new Date('2026-12-14T19:59:00.000Z');
+    const agendados = agendarEnvios({ quantidade: 5, empresasPorDia: 30, inicio: segunda16h59 });
+    expect(agendados).toHaveLength(5);
+    const hoje = agendados.filter((d) => diaIsoEmBrasilia(d) === '2026-12-14');
+    expect(hoje).toHaveLength(1);
+    expect(hoje[0]?.toISOString()).toBe('2026-12-14T19:59:00.000Z');
+    const amanha = agendados.filter((d) => diaIsoEmBrasilia(d) === '2026-12-15');
+    expect(amanha).toHaveLength(4);
+    for (const instante of amanha) {
+      expect(partesBrasilia(instante).hora).toBeLessThan(17);
+    }
+  });
+
+  it('17h em ponto não agenda nada hoje', () => {
+    const segunda17h = new Date('2026-12-14T20:00:00.000Z');
+    const agendados = agendarEnvios({ quantidade: 2, empresasPorDia: 30, inicio: segunda17h });
+    expect(agendados.map((d) => d.toISOString())).toEqual([
+      '2026-12-15T12:00:00.000Z',
+      '2026-12-15T16:00:00.000Z',
+    ]);
+    expect(agendados.some((d) => diaIsoEmBrasilia(d) === '2026-12-14')).toBe(false);
+  });
 });
 
 /** Sexta-feira 2026-12-11, 16h59 em Brasília (= 19h59 UTC). */
@@ -185,12 +253,12 @@ describe('proximoInstanteNaJanela', () => {
 });
 
 describe('planoDeRetomada', () => {
-  it('retomada na sexta 16h59 reagenda a partir de segunda 9h, no ritmo por dia', () => {
+  it('retomada na sexta 16h59 reagenda a partir de agora, no ritmo por dia', () => {
     const ids = Array.from({ length: 5 }, (_v, i) => `envio-${i}`);
     const plano = planoDeRetomada(ids, 2, SEXTA_16H59);
 
     expect(plano.map((p) => p.id)).toEqual(ids);
-    expect(plano[0]?.agendadoPara.toISOString()).toBe(SEGUNDA_9H.toISOString());
+    expect(plano[0]?.agendadoPara.toISOString()).toBe(SEXTA_16H59.toISOString());
     const porDia = new Map<string, number>();
     for (const { agendadoPara } of plano) {
       const parte = partesBrasilia(agendadoPara);
@@ -198,10 +266,14 @@ describe('planoDeRetomada', () => {
       expect(parte.diaDaSemana).toBeLessThanOrEqual(5);
       expect(parte.hora).toBeGreaterThanOrEqual(9);
       expect(parte.hora).toBeLessThan(17);
-      const dia = agendadoPara.toISOString().slice(0, 10);
+      const dia = diaIsoEmBrasilia(agendadoPara);
       porDia.set(dia, (porDia.get(dia) ?? 0) + 1);
     }
-    expect([...porDia.values()]).toEqual([2, 2, 1]);
+    expect([...porDia.entries()]).toEqual([
+      ['2026-12-11', 1],
+      ['2026-12-14', 2],
+      ['2026-12-15', 2],
+    ]);
   });
 
   it('retomada no sábado não agenda nada para o fim de semana', () => {
@@ -212,12 +284,21 @@ describe('planoDeRetomada', () => {
     }
   });
 
-  it('retomada na véspera do Natal reagenda para segunda, pulando o feriado', () => {
+  it('retomada na véspera do Natal às 16h59 agenda uma na quinta e pula o feriado', () => {
     const quinta16h59 = new Date('2026-12-24T19:59:00.000Z');
     const plano = planoDeRetomada(['a', 'b'], 1, quinta16h59);
     expect(plano.map((p) => p.agendadoPara.toISOString())).toEqual([
+      '2026-12-24T19:59:00.000Z',
       '2026-12-28T12:00:00.000Z',
-      '2026-12-29T12:00:00.000Z',
+    ]);
+  });
+
+  it('retomada às 17h em ponto começa na segunda às 9h', () => {
+    const sexta17h = new Date('2026-12-11T20:00:00.000Z');
+    const plano = planoDeRetomada(['a', 'b'], 1, sexta17h);
+    expect(plano.map((p) => p.agendadoPara.toISOString())).toEqual([
+      '2026-12-14T12:00:00.000Z',
+      '2026-12-15T12:00:00.000Z',
     ]);
   });
 });

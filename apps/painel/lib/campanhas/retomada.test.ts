@@ -10,8 +10,13 @@ interface Operacao {
   filtros: Array<[string, unknown]>;
 }
 
+interface Pendente {
+  id: string;
+  agendadoPara: string;
+}
+
 /** Cliente falso: registra cada consulta e devolve as linhas `na_fila` dadas. */
-function clienteFalso(idsNaFila: string[]) {
+function clienteFalso(pendentes: Pendente[]) {
   const operacoes: Operacao[] = [];
   const cliente = {
     from(tabela: string) {
@@ -32,7 +37,13 @@ function clienteFalso(idsNaFila: string[]) {
         then: (resolver: (valor: unknown) => unknown) =>
           resolver(
             operacao.tipo === 'select'
-              ? { data: idsNaFila.map((id) => ({ id })), error: null }
+              ? {
+                  data: pendentes.map(({ id, agendadoPara }) => ({
+                    id,
+                    agendado_para: agendadoPara,
+                  })),
+                  error: null,
+                }
               : { error: null },
           ),
       };
@@ -47,9 +58,19 @@ const SEXTA_16H59 = new Date('2026-12-11T19:59:00.000Z');
 /** Segunda-feira 2026-12-14, 9h em Brasília. */
 const SEGUNDA_9H = '2026-12-14T12:00:00.000Z';
 
+function horariosDasAtualizacoes(operacoes: Operacao[]): string[] {
+  return operacoes
+    .filter((operacao) => operacao.tipo === 'update')
+    .map((operacao) => operacao.valores?.agendado_para as string);
+}
+
 describe('reagendarPendentesDaCampanha', () => {
-  it('retomada na sexta 16h59 reagenda os pendentes a partir de segunda 9h, por conta', async () => {
-    const { cliente, operacoes } = clienteFalso(['e1', 'e2', 'e3']);
+  it('retomada com pendentes vencidos na sexta 16h59 parte de agora, por conta', async () => {
+    const { cliente, operacoes } = clienteFalso([
+      { id: 'e1', agendadoPara: '2026-12-11T12:00:00.000Z' },
+      { id: 'e2', agendadoPara: '2026-12-11T12:16:00.000Z' },
+      { id: 'e3', agendadoPara: '2026-12-11T14:00:00.000Z' },
+    ]);
 
     const total = await reagendarPendentesDaCampanha(cliente, {
       contaId: 'conta-1',
@@ -71,10 +92,53 @@ describe('reagendarPendentesDaCampanha', () => {
       'e2',
       'e3',
     ]);
-    const horarios = atualizacoes.map((a) => a.valores?.agendado_para as string);
-    expect(horarios[0]).toBe(SEGUNDA_9H);
-    expect(horarios[1]).toBe('2026-12-14T16:00:00.000Z');
-    expect(horarios[2]).toBe('2026-12-15T12:00:00.000Z');
+    expect(horariosDasAtualizacoes(operacoes)).toEqual([
+      SEXTA_16H59.toISOString(),
+      SEGUNDA_9H,
+      '2026-12-14T16:00:00.000Z',
+    ]);
+  });
+
+  it('retomada com primeiro pendente em dia futuro mantém esse dia como primeiro', async () => {
+    const { cliente, operacoes } = clienteFalso([
+      { id: 'e1', agendadoPara: '2027-01-04T12:00:00.000Z' },
+      { id: 'e2', agendadoPara: '2027-01-04T12:16:00.000Z' },
+      { id: 'e3', agendadoPara: '2027-01-05T12:00:00.000Z' },
+    ]);
+
+    const total = await reagendarPendentesDaCampanha(cliente, {
+      contaId: 'conta-1',
+      campanhaId: 'campanha-1',
+      empresasPorDia: 2,
+      agora: new Date('2026-12-28T17:00:00.000Z'), // segunda 14h em Brasília
+    });
+
+    expect(total).toBe(3);
+    expect(horariosDasAtualizacoes(operacoes)).toEqual([
+      '2027-01-04T12:00:00.000Z',
+      '2027-01-04T16:00:00.000Z',
+      '2027-01-05T12:00:00.000Z',
+    ]);
+  });
+
+  it('primeiro pendente hoje mantém a partida de agora, mesmo antes do horário dele', async () => {
+    const { cliente, operacoes } = clienteFalso([
+      { id: 'e1', agendadoPara: '2026-12-14T18:00:00.000Z' }, // hoje às 15h
+      { id: 'e2', agendadoPara: '2026-12-14T18:16:00.000Z' },
+    ]);
+
+    const total = await reagendarPendentesDaCampanha(cliente, {
+      contaId: 'conta-1',
+      campanhaId: 'campanha-1',
+      empresasPorDia: 1,
+      agora: new Date('2026-12-14T13:00:00.000Z'), // segunda 10h em Brasília
+    });
+
+    expect(total).toBe(2);
+    expect(horariosDasAtualizacoes(operacoes)).toEqual([
+      '2026-12-14T13:00:00.000Z',
+      '2026-12-15T12:00:00.000Z',
+    ]);
   });
 
   it('sem pendentes, nada é atualizado', async () => {
