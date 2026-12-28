@@ -170,7 +170,8 @@ function psql(sql) {
 
 // A CLI lê a senha de SUPABASE_DB_PASSWORD: em argv (--password) ela ficaria visível no `ps`.
 function supabase(args) {
-  return rodar('supabase', [...args, `--remote=${REF}`], {
+  // Dentro de um agente a CLI troca a tabela por JSON; --agent=no mantém o texto.
+  return rodar('supabase', [...args, '--agent=no', `--remote=${REF}`], {
     env: { SUPABASE_DB_PASSWORD: ENV.SUPABASE_DB_SENHA },
     segredos: [ENV.SUPABASE_DB_SENHA, ENV.SUPABASE_SERVICE_ROLE_KEY],
   });
@@ -181,7 +182,7 @@ function supabase(args) {
 function migrationsPendentes(saida) {
   const linhas = stripVTControlCharacters(saida)
     .split(/\r?\n/)
-    .map((linha) => linha.split('|').map((celula) => celula.trim()))
+    .map((linha) => linha.split('|').map((celula) => celula.replaceAll('`', '').trim()))
     .filter(
       (celulas) => celulas.length >= 2 && (/^\d+$/.test(celulas[0]) || /^\d+$/.test(celulas[1])),
     );
