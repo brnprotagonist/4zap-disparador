@@ -39,6 +39,48 @@ describe('validarCampanha', () => {
   });
 });
 
+describe('validarCampanha: inicioEm', () => {
+  const AGORA = new Date('2026-12-14T15:00:00.000Z'); // 14/12, 12h em Brasília
+
+  it('aceita hoje e até 60 dias à frente, preservando inicioEm', () => {
+    const hoje = validarCampanha({ ...base, inicioEm: '2026-12-14' }, AGORA);
+    expect(hoje.ok).toBe(true);
+    if (hoje.ok) expect(hoje.valor.inicioEm).toBe('2026-12-14');
+
+    expect(validarCampanha({ ...base, inicioEm: '2027-02-12' }, AGORA).ok).toBe(true);
+
+    const semCampo = validarCampanha(base, AGORA);
+    expect(semCampo.ok).toBe(true);
+    if (semCampo.ok) expect('inicioEm' in semCampo.valor).toBe(false);
+  });
+
+  it('recusa data no passado', () => {
+    const resultado = validarCampanha({ ...base, inicioEm: '2026-12-13' }, AGORA);
+    expect(resultado.ok).toBe(false);
+    if (!resultado.ok) expect(resultado.erros.join(' ')).toMatch(/passado/);
+  });
+
+  it('recusa data mais de 60 dias à frente', () => {
+    const resultado = validarCampanha({ ...base, inicioEm: '2027-02-13' }, AGORA);
+    expect(resultado.ok).toBe(false);
+    if (!resultado.ok) expect(resultado.erros.join(' ')).toMatch(/60/);
+  });
+
+  it.each(['', '2026-02-30', '2026-13-01', '25/12/2026', '2026-2-3', 'amanhã'])(
+    'recusa data malformada ou inexistente: %s',
+    (inicioEm) => {
+      const resultado = validarCampanha({ ...base, inicioEm }, AGORA);
+      expect(resultado.ok).toBe(false);
+    },
+  );
+
+  it('usa o dia de Brasília para o limite de passado', () => {
+    const agoraNoite = new Date('2026-12-15T02:00:00.000Z'); // 23h de 14/12 em Brasília
+    expect(validarCampanha({ ...base, inicioEm: '2026-12-14' }, agoraNoite).ok).toBe(true);
+    expect(validarCampanha({ ...base, inicioEm: '2026-12-13' }, agoraNoite).ok).toBe(false);
+  });
+});
+
 describe('balões aprovados', () => {
   it('hoje só o 1º balão tem modelo aprovado próprio', () => {
     expect(baloesAprovadosDoModelo({ balao2: null, balao3: null })).toEqual([1]);
