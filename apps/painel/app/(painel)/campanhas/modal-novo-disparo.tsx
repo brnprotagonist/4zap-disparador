@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Botao, Campo, Modal, Segmentado } from '@/components/ui';
-import { avisoDoDegrau } from '@/lib/aquecimento/trajetoria';
 import { formatarReais } from '@/lib/campanhas/custo';
 import {
   AVISO_SO_PRIMEIRO_BALAO,
@@ -11,6 +10,7 @@ import {
   EXPLICACAO_BALAO_SEM_MODELO,
   MAX_DIAS_PROGRAMA,
   MODOS_ENVIO,
+  avisoDoAquecimento,
   calcularPrevisaoDisparo,
   formatarDiaMes,
   listarDiasDeInicio,
@@ -149,13 +149,7 @@ export function ModalNovoDisparo({
   const podeEnviar =
     previsao.ok && pedido !== null && !criando && avaliacaoUso?.podeConfirmar !== false;
 
-  const empresasPorDiaAviso = modo === 'prog' ? numeroOuNaN(porDiaTexto) : numeroOuNaN(totalTexto);
-  const avisoAquecimento = aquecimento
-    ? avisoDoDegrau(
-        Number.isFinite(empresasPorDiaAviso) ? empresasPorDiaAviso : 0,
-        aquecimento.resumo,
-      )
-    : null;
+  const avisoAquecimento = aquecimento ? avisoDoAquecimento(entrada, aquecimento.resumo) : null;
 
   const aprovados = modeloEscolhido?.baloesAprovados ?? [1];
   const modelosVazios = modelos.length > 0 && modelosDisponiveis.length === 0;
@@ -228,20 +222,42 @@ export function ModalNovoDisparo({
         tamanho="grande"
         aoEnviar={aoEnviarFormulario}
         rodape={
-          <>
-            <Botao variante="fantasma" onClick={aoFechar} disabled={criando}>
-              Cancelar
-            </Botao>
-            <Botao
-              variante="primario"
-              type="submit"
-              icone="enviar"
-              disabled={!podeEnviar}
-              pendente={criando}
-            >
-              Disparar
-            </Botao>
-          </>
+          <div className={estilos.rodapeDisparo}>
+            <div className={estilos.rodapeResumo}>
+              <span className={estilos.rodapeTextoResumo}>
+                {previsao.ok ? previsao.resumo : 'Resumo do disparo'}
+              </span>
+              {previsao.ok && previsao.custoCentavos !== null ? (
+                <strong
+                  className={estilos.rodapeCusto}
+                  aria-label={`Custo previsto: ${formatarReais(previsao.custoCentavos)}`}
+                >
+                  {formatarReais(previsao.custoCentavos)}
+                </strong>
+              ) : (
+                <strong className={estilos.rodapeCusto}>—</strong>
+              )}
+              {!previsao.ok && previsao.motivo ? (
+                <span className={estilos.rodapeMotivo} role="alert">
+                  {previsao.motivo}
+                </span>
+              ) : null}
+            </div>
+            <div className={estilos.rodapeBotoes}>
+              <Botao variante="fantasma" onClick={aoFechar} disabled={criando}>
+                Cancelar
+              </Botao>
+              <Botao
+                variante="primario"
+                type="submit"
+                icone="enviar"
+                disabled={!podeEnviar}
+                pendente={criando}
+              >
+                Disparar
+              </Botao>
+            </div>
+          </div>
         }
       >
         <div className="form-grid">
@@ -461,19 +477,6 @@ export function ModalNovoDisparo({
         ) : null}
 
         <div className="dialog-amount">
-          <span>{previsao.ok ? previsao.resumo : 'Resumo do disparo'}</span>
-          {previsao.ok && previsao.custoCentavos !== null ? (
-            <strong aria-label={`Custo previsto: ${formatarReais(previsao.custoCentavos)}`}>
-              {formatarReais(previsao.custoCentavos)}
-            </strong>
-          ) : (
-            <strong>—</strong>
-          )}
-          {!previsao.ok && previsao.motivo ? (
-            <span className={estilos.aviso} role="alert">
-              {previsao.motivo}
-            </span>
-          ) : null}
           {custoDetalhado ? <span className={estilos.detalheCusto}>{custoDetalhado}</span> : null}
           {avisoAquecimento ? (
             <span className={estilos.aviso} role="alert" aria-label="Aviso do aquecimento">

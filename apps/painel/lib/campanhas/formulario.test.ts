@@ -3,6 +3,7 @@ import { calcularCustoPrevisto, formatarPrecoPorBalao } from './custo';
 import {
   AVISO_SO_PRIMEIRO_BALAO,
   DICA_DIAS_UTEIS,
+  avisoDoAquecimento,
   calcularPrevisaoDisparo,
   formatarDiaMes,
   listarDiasDeInicio,
@@ -211,6 +212,42 @@ describe('calcularPrevisaoDisparo', () => {
     const semTotal = calcularPrevisaoDisparo(entrada({ modo: 'unico', total: Number.NaN }));
     expect(semTotal.ok).toBe(false);
     expect(semTotal.custoCentavos).toBeNull();
+  });
+});
+
+describe('avisoDoAquecimento', () => {
+  const resumoDegrau30 = {
+    origem: 'novo' as const,
+    dia: 12,
+    etapa: { id: 'degraus' as const, dias: '10–14+', titulo: 'Degraus', oQueFazer: '' },
+    oQueFazerHoje: '',
+    degrau: 30 as const,
+    parado: false,
+    limiteDiario: 30,
+  };
+
+  it('avisa quando o valor válido passa do Degrau do aquecimento', () => {
+    expect(avisoDoAquecimento(entrada({ porDia: 40 }), resumoDegrau30)).toMatch(
+      /no máximo 30 empresas por dia/,
+    );
+    expect(avisoDoAquecimento(entrada({ porDia: 20 }), resumoDegrau30)).toBeNull();
+    expect(avisoDoAquecimento(entrada({ modo: 'unico', total: 40 }), resumoDegrau30)).toMatch(
+      /no máximo 30 empresas por dia/,
+    );
+  });
+
+  it('não mostra o aviso quando o valor está acima do limite ou é inválido', () => {
+    expect(
+      avisoDoAquecimento(entrada({ porDia: 121, limitePorDia: 120 }), resumoDegrau30),
+    ).toBeNull();
+    expect(avisoDoAquecimento(entrada({ porDia: 0 }), resumoDegrau30)).toBeNull();
+    expect(avisoDoAquecimento(entrada({ porDia: -5 }), resumoDegrau30)).toBeNull();
+    expect(avisoDoAquecimento(entrada({ porDia: 1.5 }), resumoDegrau30)).toBeNull();
+    expect(avisoDoAquecimento(entrada({ porDia: Number.NaN }), resumoDegrau30)).toBeNull();
+    expect(avisoDoAquecimento(entrada({ porDia: 1, limitePorDia: 0 }), resumoDegrau30)).toBeNull();
+    expect(
+      avisoDoAquecimento(entrada({ modo: 'unico', total: 121, limitePorDia: 120 }), resumoDegrau30),
+    ).toBeNull();
   });
 });
 

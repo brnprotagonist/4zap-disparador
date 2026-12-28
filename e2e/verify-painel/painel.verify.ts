@@ -181,6 +181,16 @@ test('login, navega pelo painel novo (desktop e mobile), fotografa telas e pop-u
         const dialogo = page.getByRole('dialog', { name: 'Novo disparo', exact: true });
         await expect(dialogo).toBeVisible();
         await semRolagemHorizontal('disparos-novo');
+        const rodape = dialogo.locator('.modal-foot');
+        await expect(rodape).toContainText(/empresas?/);
+        const custo = rodape.getByLabel(/^Custo previsto: R\$/);
+        await expect(custo).toBeVisible();
+        await expect(custo).toBeInViewport();
+        if (ehMobile) {
+          const caixa = await rodape.boundingBox();
+          const altura = page.viewportSize()?.height ?? 844;
+          expect(caixa?.height ?? 0).toBeLessThanOrEqual(altura * 0.3);
+        }
         await foto('disparos-novo');
         await fecharDialogo(dialogo);
       }

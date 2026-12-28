@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contarEnviosPorDia, resumoEnviosPorStatus } from './detalhe';
+import { contarEnviosPorDia, resumoEnviosPorStatus, temStatusForaDoResumo } from './detalhe';
 
 describe('contarEnviosPorDia', () => {
   it('agrupa por dia em Brasília e ordena os dias', () => {
@@ -23,5 +23,30 @@ describe('resumoEnviosPorStatus', () => {
       'Na fila: 2 · Enviada: 3',
     );
     expect(resumoEnviosPorStatus({})).toBe('');
+  });
+});
+
+describe('temStatusForaDoResumo', () => {
+  it('esconde Por status quando todos os status já aparecem nas linhas acima', () => {
+    expect(
+      temStatusForaDoResumo({
+        na_fila: 2,
+        enviando: 0,
+        enviada: 3,
+        entregue: 1,
+        lida: 1,
+        respondida: 1,
+        falhou: 1,
+        incerto: 0,
+        cancelada: 0,
+      }),
+    ).toBe(false);
+    expect(temStatusForaDoResumo({})).toBe(false);
+  });
+
+  it('mostra Por status quando há incerto, cancelada ou enviando com contagem', () => {
+    expect(temStatusForaDoResumo({ enviada: 3, incerto: 1 })).toBe(true);
+    expect(temStatusForaDoResumo({ cancelada: 2 })).toBe(true);
+    expect(temStatusForaDoResumo({ enviando: 1 })).toBe(true);
   });
 });

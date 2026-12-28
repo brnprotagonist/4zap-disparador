@@ -27,6 +27,24 @@ export function contarEnviosPorDia(
     .map(([dia, total]) => ({ dia, total }));
 }
 
+const STATUS_RESUMIDOS_ACIMA: ReadonlySet<StatusEnvio> = new Set<StatusEnvio>([
+  'na_fila',
+  'enviada',
+  'entregue',
+  'lida',
+  'respondida',
+  'falhou',
+]);
+
+/** Há status com contagem que as linhas acima do detalhe não mostram (ex.: incerto, cancelada)? */
+export function temStatusForaDoResumo(
+  enviosPorStatus: Partial<Record<StatusEnvio, number>>,
+): boolean {
+  return (Object.keys(ROTULOS_STATUS_ENVIO) as StatusEnvio[]).some(
+    (status) => !STATUS_RESUMIDOS_ACIMA.has(status) && (enviosPorStatus[status] ?? 0) > 0,
+  );
+}
+
 /** Ex.: "Na fila: 2 · Enviada: 3"; vazio quando não há contagem. */
 export function resumoEnviosPorStatus(
   enviosPorStatus: Partial<Record<StatusEnvio, number>>,
