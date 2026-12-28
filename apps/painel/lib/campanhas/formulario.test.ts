@@ -176,6 +176,14 @@ describe('calcularPrevisaoDisparo', () => {
     expect(previsao.custoCentavos).toBe(32 * 10 * 2);
   });
 
+  it('sem limite no Número, aponta para a aba Número', () => {
+    const previsao = calcularPrevisaoDisparo(entrada({ limitePorDia: 0 }));
+    expect(previsao.ok).toBe(false);
+    expect(previsao.motivo).toBe(
+      'Seu número ainda não pode enviar. Veja o que falta na aba Número.',
+    );
+  });
+
   it('bloqueia mensagens por dia acima de limitePorDia', () => {
     const previsao = calcularPrevisaoDisparo(entrada({ porDia: 121 }));
     expect(previsao.ok).toBe(false);

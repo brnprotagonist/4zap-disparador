@@ -8,7 +8,6 @@ import {
   contarItensMarcados,
   faixasDegrau,
   janelaDoDiaEmBrasilia,
-  limiteDoDiaAtual,
   medidor24h,
   medidorHoje,
   medidorMes,
@@ -36,11 +35,9 @@ describe('selo de qualidade', () => {
 });
 
 describe('medidores', () => {
-  it('Hoje usa o Degrau atual e cai para 250 fora do aquecimento', () => {
-    expect(limiteDoDiaAtual(60)).toBe(60);
-    expect(limiteDoDiaAtual(null)).toBe(250);
+  it('Hoje usa o limite do dia e mostra 0 quando o Número ainda não pode enviar', () => {
     expect(medidorHoje(15, 60)).toEqual({ valor: 15, limite: 60, porcentagem: 25 });
-    expect(medidorHoje(98, null)).toEqual({ valor: 98, limite: 250, porcentagem: 39.2 });
+    expect(medidorHoje(0, 0)).toEqual({ valor: 0, limite: 0, porcentagem: null });
   });
 
   it('Últimas 24 horas usa enviados24h de limite24h', () => {
@@ -66,12 +63,12 @@ describe('stepper de Degraus', () => {
     expect(faixas.map((faixa) => faixa.indice)).toEqual([1, 2, 3, 4]);
   });
 
-  it('fora do aquecimento mostra o Degrau alcançado (250) como Agora e os menores como Feito', () => {
+  it('sem Degrau atual nenhum aparece como Feito ou Agora', () => {
     expect(faixasDegrau(null).map((faixa) => [faixa.valor, faixa.rotulo])).toEqual([
-      [30, 'Feito'],
-      [60, 'Feito'],
-      [120, 'Feito'],
-      [250, 'Agora'],
+      [30, 'Próximo'],
+      [60, 'Próximo'],
+      [120, 'Próximo'],
+      [250, 'Próximo'],
     ]);
   });
 });

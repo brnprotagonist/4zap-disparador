@@ -315,7 +315,23 @@ async function semear(contaId) {
       throw new Error('seed recusado: Envio na_fila só pode existir em Campanha pausada.');
     }
   }
-  for (const [tabela, linhas] of linhasParaInserir(seed)) {
+  // Sem trajetória o painel bloqueia o disparo. Degrau 250 porque a fila usa o
+  // menor limite entre as Contas: assim a Conta de teste nunca reduz o das outras.
+  // A exclusão da Conta apaga esta linha em cascata.
+  const dia = new Date(Date.now() - 20 * 86_400_000).toISOString().slice(0, 10);
+  const trajetoria = {
+    conta_id: contaId,
+    resposta_conexao: 'usado',
+    origem: 'usado',
+    inicio: dia,
+    degrau: 250,
+    degrau_desde: dia,
+    limite_diario: 250,
+  };
+  for (const [tabela, linhas] of [
+    ['aquecimento_numero', [trajetoria]],
+    ...linhasParaInserir(seed),
+  ]) {
     if (linhas.length === 0) continue;
     const resposta = await rest(`/rest/v1/${tabela}`, {
       method: 'POST',

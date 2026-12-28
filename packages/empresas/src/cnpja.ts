@@ -30,7 +30,7 @@
 
 import { ErroCnpja, ErroCotaCnpjaEsgotada } from './erros.js';
 import { codigosIbgeDasCidades } from './ibge.js';
-import { meiDoRegistroCnpja } from './mei.js';
+import { meiDoRegistroCnpja, REGIMES_SEM_MEI } from './mei.js';
 import { primeiroCelularE164 } from './telefone.js';
 
 export type FuncaoFetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -301,6 +301,8 @@ export class ClienteCnpja {
     if (ufs.length > 0) parametros.set('address.state.in', ufs.join(','));
     if (codigosIbge.length > 0) parametros.set('address.municipality.in', codigosIbge.join(','));
     if (filtros.somenteCelular === true) parametros.set('phones.type.code.some', 'MOBILE');
+    // MEI nunca entra na Lista limpa: fora da pesquisa, ele também não gasta a cota.
+    parametros.set('company.taxRegime.type.code.in', REGIMES_SEM_MEI.join(','));
     parametros.set('limit', String(Math.min(TAMANHO_PAGINA, limite)));
 
     let total = 0;

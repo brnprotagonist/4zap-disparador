@@ -115,7 +115,7 @@ function PainelNumero({ dados, aoMudar }: { dados: DadosNumero; aoMudar: () => v
   return (
     <>
       <div className="metrics" style={{ marginBottom: 18 }}>
-        <Medidor rotulo="Hoje" medida={medidorHoje(dados.enviadosHoje, degrau)} />
+        <Medidor rotulo="Hoje" medida={medidorHoje(dados.enviadosHoje, sinais.limiteDiario)} />
         <Medidor
           rotulo="Últimas 24 horas"
           medida={medidor24h(dados.enviados24h, dados.limite24h)}

@@ -38,17 +38,19 @@
       "company": {
         "id": "41222333",
         "legalName": "MARIA SILVA CABELEIREIRA",
-        "nature": {
-          "id": 2135,
-          "text": "Empresário (Individual)"
-        },
         "size": {
           "code": "MICRO",
           "label": "Microempresa"
         },
-        "simei": {
-          "optant": true,
-          "since": "2021-03-01"
+        "legalNature": {
+          "code": "2135",
+          "label": "Empresário (Individual)"
+        },
+        "taxRegime": {
+          "type": {
+            "code": "SIMPLES_NACIONAL_SIMEI",
+            "label": "Simples Nacional (MEI)"
+          }
         }
       }
     },
@@ -87,9 +89,9 @@
       "company": {
         "id": "41222333",
         "legalName": "JOAO SOUZA SALAO",
-        "nature": {
-          "id": 2135,
-          "text": "Empresário (Individual)"
+        "legalNature": {
+          "code": "2135",
+          "label": "Empresário (Individual)"
         }
       }
     },
@@ -128,13 +130,15 @@
       "company": {
         "id": "41222333",
         "legalName": "ANA COSTA BELEZA",
-        "nature": {
-          "id": 2135,
-          "text": "Empresário (Individual)"
+        "legalNature": {
+          "code": "2135",
+          "label": "Empresário (Individual)"
         },
-        "simei": {
-          "optant": false,
-          "since": null
+        "taxRegime": {
+          "type": {
+            "code": "SIMPLES_NACIONAL",
+            "label": "Simples Nacional"
+          }
         }
       }
     },
@@ -173,13 +177,13 @@
       "company": {
         "id": "41222333",
         "legalName": "SALAO EXEMPLO LTDA",
-        "nature": {
-          "id": 2062,
-          "text": "Sociedade Empresária Limitada"
-        },
         "size": {
           "code": "SMALL",
           "label": "Empresa de Pequeno Porte"
+        },
+        "legalNature": {
+          "code": "2062",
+          "label": "Sociedade Empresária Limitada"
         }
       }
     },

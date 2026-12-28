@@ -1,4 +1,4 @@
-import { normalizarTelefoneBrasil } from '@4zap/empresas';
+import { nomeIndicaMei, normalizarTelefoneBrasil } from '@4zap/empresas';
 
 /**
  * Lista limpa (CONTEXT.md): resultado depois dos filtros de proteção.
@@ -67,6 +67,12 @@ export function celularValido(empresa: EmpresaParaListaLimpa): string | undefine
   return normalizado?.ehCelular === true ? normalizado.e164 : undefined;
 }
 
+/** Sinal da origem; sem ele, o nome de MEI (raiz do CNPJ na frente) já basta. */
+function sinalDeMei(empresa: EmpresaParaListaLimpa): boolean | null {
+  if (typeof empresa.ehMei === 'boolean') return empresa.ehMei;
+  return nomeIndicaMei(empresa.razaoSocial, empresa.cnpj) ? true : null;
+}
+
 function estaAtiva(empresa: EmpresaParaListaLimpa): boolean {
   const codigo = (empresa.situacaoCodigo ?? '').trim().toUpperCase();
   const situacao = (empresa.situacao ?? '').trim().toLowerCase();
@@ -110,11 +116,12 @@ export function aplicarListaLimpa(
   let meiNaoChecado = 0;
   for (const empresa of empresas) {
     const celular = celularValido(empresa);
+    const mei = sinalDeMei(empresa);
     if (celular === undefined) {
       removidasPorRegra.semCelular += 1;
     } else if (!estaAtiva(empresa)) {
       removidasPorRegra.inativa += 1;
-    } else if (empresa.ehMei === true) {
+    } else if (mei === true) {
       removidasPorRegra.mei += 1;
     } else if (compartilhados.has(celular)) {
       removidasPorRegra.telefoneCompartilhado += 1;
@@ -130,7 +137,7 @@ export function aplicarListaLimpa(
       removidasPorRegra.naoAceitouContato += 1;
     } else {
       limpas.push(empresa);
-      if (typeof empresa.ehMei !== 'boolean') meiNaoChecado += 1;
+      if (mei === null) meiNaoChecado += 1;
     }
   }
   return { limpas, removidasPorRegra, meiNaoChecado };

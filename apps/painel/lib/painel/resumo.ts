@@ -71,7 +71,7 @@ export function montarResumoPainel(dados: DadosResumoPainel): ResumoPainel {
 
   const limiteHoje =
     dados.estadoAquecimento === null
-      ? LIMITE_META_24H
+      ? 0
       : Math.min(
           LIMITE_META_24H,
           resumirAquecimento(dados.estadoAquecimento, dados.hoje).limiteDiario,

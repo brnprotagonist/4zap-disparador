@@ -14,6 +14,7 @@
 
 import { corrigirCnaesSugeridos } from './cnae-oficial.js';
 import { ErroIaFiltros } from './erros.js';
+import { tabelaDeRamosComuns } from './ramos-comuns.js';
 import type { SituacaoEmpresa } from './cnpja.js';
 import type { FuncaoFetch } from './cnpja.js';
 
@@ -63,9 +64,13 @@ const PROMPT_SISTEMA = [
   '"cidades":[{"nome":"nome da cidade","uf":"UF de 2 letras"}],',
   '"situacoes":["ativa"]}',
   'Use códigos CNAE reais de 7 dígitos, os mais específicos para o público.',
+  'Se o ramo pedido está na tabela abaixo, liste só o código dele, com o nome da tabela.',
+  'Não acrescente ramos parecidos que a pessoa não pediu.',
+  'Se a frase pede quem compra ou usa um produto, liste de 3 a 6 ramos da tabela que usam o produto, e não quem o fabrica ou vende.',
   'Nas cidades, use o nome oficial e a UF. Se a frase não disser cidade, liste vazia.',
   'Em situacoes, use apenas: ativa, suspensa, inapta, baixada, nula.',
   'Se a frase não disser a situação, use ["ativa"].',
+  `Tabela:\n${tabelaDeRamosComuns()}`,
 ].join('\n');
 
 export interface CnaeSugerido {
