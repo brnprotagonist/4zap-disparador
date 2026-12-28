@@ -134,7 +134,53 @@ export function filtrarConversas(
 }
 
 export function rotuloClassificacao(classificacao: RotuloResposta | null): string {
-  return classificacao === null ? 'aguardando classificação' : ROTULOS_RESPOSTA[classificacao];
+  return classificacao === null ? 'Aguardando classificação' : ROTULOS_RESPOSTA[classificacao];
+}
+
+const FORMATO_DIA_BRASILIA = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Sao_Paulo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+function diaEmBrasilia(instante: string): string | null {
+  const data = new Date(instante);
+  if (Number.isNaN(data.getTime())) return null;
+  return FORMATO_DIA_BRASILIA.format(data);
+}
+
+function diaAnterior(hoje: string): string {
+  const referencia = new Date(`${hoje}T12:00:00Z`);
+  referencia.setUTCDate(referencia.getUTCDate() - 1);
+  return referencia.toISOString().slice(0, 10);
+}
+
+/**
+ * Data curta da lista de Respostas, sempre em America/Sao_Paulo:
+ * hoje mostra a hora (`15h54`), ontem `ontem`, no mesmo ano `18/12` e de
+ * outro ano `18/12/25`.
+ */
+export function rotuloDataListaRespostas(instante: string, hoje: string): string {
+  const dia = diaEmBrasilia(instante);
+  if (!dia) return '—';
+  if (dia === hoje) return horaEmBrasilia(instante);
+  if (dia === diaAnterior(hoje)) return 'ontem';
+  const [ano, mes, diaDoMes] = dia.split('-');
+  if (ano === hoje.slice(0, 4)) return `${diaDoMes}/${mes}`;
+  return `${diaDoMes}/${mes}/${ano.slice(2)}`;
+}
+
+/**
+ * Data e hora curtas do painel lateral, em America/Sao_Paulo, sem segundos:
+ * `18/12/2026, 15h54`.
+ */
+export function dataHoraCurtaEmBrasilia(instante: string | null | undefined): string {
+  if (!instante) return '—';
+  const dia = diaEmBrasilia(instante);
+  if (!dia) return '—';
+  const [ano, mes, diaDoMes] = dia.split('-');
+  return `${diaDoMes}/${mes}/${ano}, ${horaEmBrasilia(instante)}`;
 }
 
 /**

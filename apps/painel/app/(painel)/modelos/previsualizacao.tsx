@@ -1,8 +1,53 @@
 'use client';
 
+import { useState } from 'react';
 import { Icone, iniciaisDoNome } from '@/components/ui';
-import { baloesDaPrevia } from '@/lib/modelos/apresentacao';
+import {
+  baloesDaPrevia,
+  TEXTO_FOTO_NAO_ENCONTRADA,
+  type StatusFotoPrevia,
+} from '@/lib/modelos/apresentacao';
 import estilos from './modelos.module.css';
+
+type EstadoImagem = 'carregando' | 'carregada' | 'erro';
+
+/**
+ * A imagem é checada no próprio navegador: se não abrir, mostra um bloco
+ * neutro no lugar do ícone quebrado e avisa o formulário pelo callback.
+ */
+function ImagemDoBalao({
+  url,
+  aoMudarStatus,
+}: {
+  url: string;
+  aoMudarStatus?: (status: StatusFotoPrevia) => void;
+}) {
+  const [estado, setEstado] = useState<EstadoImagem>('carregando');
+
+  if (estado === 'erro') {
+    return (
+      <span className={estilos.fotoNaoEncontrada} role="img" aria-label={TEXTO_FOTO_NAO_ENCONTRADA}>
+        {TEXTO_FOTO_NAO_ENCONTRADA}
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={url}
+      alt="Foto do cabeçalho da mensagem"
+      className={estilos.imagem}
+      onLoad={() => {
+        setEstado('carregada');
+        aoMudarStatus?.('carregada');
+      }}
+      onError={() => {
+        setEstado('erro');
+        aoMudarStatus?.('erro');
+      }}
+    />
+  );
+}
 
 /**
  * Prévia de como o Modelo chega no celular: foto + texto do 1º balão e os
@@ -14,12 +59,14 @@ export function PrevisualizacaoModelo({
   legenda,
   balao2,
   balao3,
+  aoMudarStatusImagem,
 }: {
   contaNome: string;
   imagemUrl: string;
   legenda: string;
   balao2: string;
   balao3: string;
+  aoMudarStatusImagem?: (status: StatusFotoPrevia) => void;
 }) {
   const baloes = baloesDaPrevia({ imagemUrl, legenda, balao2, balao3 });
 
@@ -54,10 +101,10 @@ export function PrevisualizacaoModelo({
               data-dir="in"
             >
               {balao.imagemUrl ? (
-                <img
-                  src={balao.imagemUrl}
-                  alt="Foto do cabeçalho do modelo"
-                  className={estilos.imagem}
+                <ImagemDoBalao
+                  key={balao.imagemUrl}
+                  url={balao.imagemUrl}
+                  aoMudarStatus={aoMudarStatusImagem}
                 />
               ) : null}
               <span className={`wa-text ${estilos.texto}`} style={{ whiteSpace: 'pre-line' }}>

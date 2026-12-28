@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MENSAGEM_FOTO_NAO_ABRIU,
   apresentarStatus,
   baloesDaPrevia,
   categoriaFoiReclassificada,
+  fotoImpedeEnvio,
+  mensagemFotoPendente,
   rotuloCategoria,
   textoPareceOferta,
 } from './apresentacao';
@@ -71,6 +74,32 @@ describe('baloesDaPrevia', () => {
     expect(baloesDaPrevia({ imagemUrl: 'https://x.test/f.jpg', legenda: '  ' })).toEqual([
       { texto: '', imagemUrl: 'https://x.test/f.jpg' },
     ]);
+  });
+});
+
+describe('checagem da foto da prévia', () => {
+  it('impede o envio enquanto a foto carrega ou falhou ao abrir', () => {
+    expect(fotoImpedeEnvio('carregando')).toBe(true);
+    expect(fotoImpedeEnvio('erro')).toBe(true);
+    expect(fotoImpedeEnvio('carregada')).toBe(false);
+    expect(fotoImpedeEnvio('sem-url')).toBe(false);
+  });
+
+  it('mostra o erro do campo só quando há URL pendente ou quebrada', () => {
+    expect(mensagemFotoPendente('https://exemplo.com/foto.jpg', 'carregando')).toBe(
+      MENSAGEM_FOTO_NAO_ABRIU,
+    );
+    expect(mensagemFotoPendente('  https://exemplo.com/foto.jpg ', 'erro')).toBe(
+      MENSAGEM_FOTO_NAO_ABRIU,
+    );
+    expect(mensagemFotoPendente('https://exemplo.com/nao-existe.jpg', 'erro')).toBe(
+      MENSAGEM_FOTO_NAO_ABRIU,
+    );
+    expect(mensagemFotoPendente('https://exemplo.com/foto.jpg', 'carregada')).toBeUndefined();
+    expect(mensagemFotoPendente('', 'sem-url')).toBeUndefined();
+    expect(MENSAGEM_FOTO_NAO_ABRIU).toBe(
+      'A foto não abriu. Confira o link: ele precisa ser público e terminar numa imagem.',
+    );
   });
 });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   contarConversas,
+  dataHoraCurtaEmBrasilia,
   filtrarConversas,
   linhaDeAvisoPausa,
   montarConversas,
@@ -8,6 +9,7 @@ import {
   normalizarParaBusca,
   podeMarcarComoLida,
   rotuloClassificacao,
+  rotuloDataListaRespostas,
 } from './conversas';
 import type { RespostaGuardada } from './tipos';
 
@@ -196,9 +198,39 @@ describe('classificação e itens da conversa', () => {
     );
   });
 
-  it('rotula a classificação nula como aguardando', () => {
-    expect(rotuloClassificacao(null)).toBe('aguardando classificação');
-    expect(rotuloClassificacao('nao_tenho_interesse')).toBe('não tenho interesse');
+  it('mostra a classificação com rótulo legível, não o valor cru', () => {
+    expect(rotuloClassificacao(null)).toBe('Aguardando classificação');
+    expect(rotuloClassificacao('outro')).toBe('Outro');
+    expect(rotuloClassificacao('sair')).toBe('Sair');
+    expect(rotuloClassificacao('parar')).toBe('Parar');
+    expect(rotuloClassificacao('nao_tenho_interesse')).toBe('Não tenho interesse');
+  });
+
+  it('mostra a data do painel lateral sem segundos, em Brasília', () => {
+    expect(dataHoraCurtaEmBrasilia('2026-12-18T18:54:30Z')).toBe('18/12/2026, 15h54');
+    expect(dataHoraCurtaEmBrasilia('2026-12-28T02:05:00Z')).toBe('27/12/2026, 23h05');
+    expect(dataHoraCurtaEmBrasilia(null)).toBe('—');
+    expect(dataHoraCurtaEmBrasilia('data inválida')).toBe('—');
+  });
+});
+
+describe('data curta da lista de Respostas', () => {
+  const hoje = '2026-12-28';
+
+  it('hoje mostra a hora de Brasília', () => {
+    expect(rotuloDataListaRespostas('2026-12-28T18:54:00Z', hoje)).toBe('15h54');
+  });
+
+  it('ontem mostra "ontem", inclusive no limite do fuso', () => {
+    expect(rotuloDataListaRespostas('2026-12-27T18:00:00Z', hoje)).toBe('ontem');
+    // 01:00 UTC do dia 28 ainda é 22:00 do dia 27 em São Paulo.
+    expect(rotuloDataListaRespostas('2026-12-28T01:00:00Z', hoje)).toBe('ontem');
+  });
+
+  it('mais antigo mostra dia/mês no mesmo ano e dia/mês/ano em outro ano', () => {
+    expect(rotuloDataListaRespostas('2026-12-18T18:00:00Z', hoje)).toBe('18/12');
+    expect(rotuloDataListaRespostas('2025-12-18T18:00:00Z', hoje)).toBe('18/12/25');
+    expect(rotuloDataListaRespostas('data inválida', hoje)).toBe('—');
   });
 
   it('separa dia, nossa mensagem e resposta com separador de dia', () => {

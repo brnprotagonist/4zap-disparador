@@ -33,14 +33,17 @@ export interface ErrosClassificados {
 }
 
 function campoDoErro(erro: string): CampoFormulario | null {
-  if (erro.startsWith('Nome do modelo') || erro.includes('já existe um modelo com esse nome')) {
+  if (
+    erro.startsWith('Nome da mensagem') ||
+    erro.includes('já existe uma mensagem com esse nome')
+  ) {
     return 'nome';
   }
   if (erro.startsWith('Categoria inválida') || erro.startsWith('Texto com cara de promoção')) {
     return 'tipo';
   }
   if (erro.startsWith('Foto do cabeçalho')) return 'foto';
-  if (erro.startsWith('Legenda') || erro.startsWith('O modelo termina')) return 'texto';
+  if (erro.startsWith('Legenda') || erro.startsWith('A mensagem termina')) return 'texto';
   if (erro.startsWith('2º balão')) return 'balao2';
   if (erro.startsWith('3º balão')) return 'balao3';
   return null;

@@ -3,16 +3,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Avatar, Etiqueta, Icone } from '@/components/ui';
-import { dataHoraEmBrasilia, horaEmBrasilia } from '@/lib/painel/apresentacao';
 import { pedirJson } from '@/lib/painel/pedir-json';
 import { ehRotuloOptOut } from '@/lib/respostas/classificador';
 import {
   contarConversas,
+  dataHoraCurtaEmBrasilia,
   filtrarConversas,
   montarConversas,
   montarItensDaConversa,
   podeMarcarComoLida,
   rotuloClassificacao,
+  rotuloDataListaRespostas,
   type ConversaResposta,
   type FiltroConversas,
 } from '@/lib/respostas/conversas';
@@ -240,7 +241,7 @@ export function CaixaRespostas({ respostas, idInicial, hoje }: CaixaRespostasPro
                   <span className="convo-item-top">
                     <strong>{conversa.empresa || '—'}</strong>
                     <time dateTime={conversa.ultima.recebidaEm}>
-                      {horaEmBrasilia(conversa.ultima.recebidaEm)}
+                      {rotuloDataListaRespostas(conversa.ultima.recebidaEm, hoje)}
                     </time>
                   </span>
                   <span className="convo-item-preview">
@@ -410,7 +411,7 @@ export function CaixaRespostas({ respostas, idInicial, hoje }: CaixaRespostasPro
                   <div className="kv">
                     <span className="eyebrow">Hora</span>
                     <span className={`kv-value ${estilos.quebra}`}>
-                      {dataHoraEmBrasilia(conversaAtiva.ultima.recebidaEm)}
+                      {dataHoraCurtaEmBrasilia(conversaAtiva.ultima.recebidaEm)}
                     </span>
                   </div>
                 </>

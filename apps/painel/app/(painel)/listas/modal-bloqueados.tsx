@@ -42,15 +42,13 @@ export function ModalBloqueados({
         { telefone, motivo },
         { erroPadrao: (status) => `HTTP ${status}` },
       );
-      setMensagem('Telefone adicionado a "não aceitou contato". Nenhuma mensagem foi enviada.');
+      setMensagem('Celular bloqueado. Nenhuma mensagem foi enviada para a pessoa.');
       setTelefone('');
       setMotivo('');
       await aoAtualizar();
     } catch (falha) {
       setErro(
-        falha instanceof Error
-          ? falha.message
-          : 'Não foi possível adicionar a "não aceitou contato".',
+        falha instanceof Error ? falha.message : 'Não foi possível bloquear o celular.',
       );
     } finally {
       setEnviando(false);
@@ -77,7 +75,7 @@ export function ModalBloqueados({
             pendente={enviando}
             disabled={enviando || telefone.trim().length === 0}
           >
-            Adicionar a não aceitou contato
+            Bloquear celular
           </Botao>
         </>
       }
@@ -89,8 +87,8 @@ export function ModalBloqueados({
         </p>
 
         <div className={estilos.bloco}>
-          <h3 className={estilos.tituloSecao}>Não aceitou contato</h3>
-          {carregando && linhas.length === 0 ? <p>Carregando bloqueados…</p> : null}
+          <h3 className={estilos.tituloSecao}>Quem não quer receber</h3>
+          {carregando && linhas.length === 0 ? <p>Carregando…</p> : null}
           {erroCarregar ? (
             <div className={estilos.erro}>
               <p className="ui-field-error" role="alert">
@@ -111,12 +109,12 @@ export function ModalBloqueados({
               ))}
             </div>
           ) : !carregando && !erroCarregar ? (
-            <p>Ninguém em &quot;não aceitou contato&quot; ainda.</p>
+            <p>Ninguém bloqueado ainda.</p>
           ) : null}
         </div>
 
         <div className={estilos.formBloqueado}>
-          <Campo rotulo="Celular em não aceitou contato" htmlFor="celular-nao-aceitou">
+          <Campo rotulo="Celular" htmlFor="celular-nao-aceitou">
             <input
               id="celular-nao-aceitou"
               className="ui-input"
