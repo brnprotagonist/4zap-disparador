@@ -1,0 +1,21 @@
+.abaPeriodo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.principal {
+  min-width: 0;
+}
+
+.quebra {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.acaoCard {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
