@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>4zap, painel de disparos</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+<link rel="stylesheet" href="pulso/pulso.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1650D0}a:hover{color:#10182B}
+button.app-nav-item{border:0;width:100%;text-align:left;font-family:inherit;cursor:pointer}
+button.app-nav-item:not([aria-current='page']):not(:hover){background:transparent}
+:is(strong,h1,h2,h3)>span{font:inherit!important;letter-spacing:inherit!important;color:inherit!important}
+.crm-card-pending span{margin-left:0}
+.app-main{overflow-x:clip}
+.crm-col{flex:1 1 240px}
+.crm-card{cursor:default}
+.nome{border:0;background:none;padding:0;text-align:left;cursor:pointer;color:inherit;font:inherit;min-width:0}
+.nome:hover strong{color:var(--ui-brand-ink)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:18px;align-items:start}
+.msgs{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,400px);gap:24px;align-items:start}
+.tb{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px;font-variant-numeric:tabular-nums}
+.tb th,.tb td{text-align:right;font-weight:500;padding:12px 0;border-bottom:1px solid var(--ui-line-soft)}
+.tb tr>:first-child{text-align:left}.tb thead th{color:var(--ui-muted);font-size:12px;padding-top:0}
+.tb tbody tr:last-child>*{border-bottom:0}
+.nova{animation:moved-glow 1.6s ease-out}
+.linha{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;font-size:14px}
+.linha+.linha{box-shadow:inset 0 1px 0 var(--ui-line-soft)}
+.linha strong{font-variant-numeric:tabular-nums}
+.ui-list-row.sel{background:var(--ui-brand-tint)}
+.azul{--ui-brand:#1F63F2;--ui-brand-strong:#164FCB;--ui-brand-soft:#e6eefd;--ui-brand-tint:#f1f6ff;--ui-brand-ink:#1650D0}
+.azul .ui-button[data-variant='primary']{background:#1F63F2;box-shadow:0 1px 2px rgb(22 79 203 / 30%),inset 0 1px 0 rgb(255 255 255 / 22%)}
+.azul .app-nav-item[aria-current='page']{background:linear-gradient(120deg,#e6eefd,#f1f6ff);box-shadow:inset 0 0 0 1px rgb(31 99 230 / 14%)}
+.azul .company-avatar,.azul .modal-icon[data-tone='brand']{background:#1F63F2}
+.azul .progress>i{background:#1F63F2}
+@container painel (max-width:760px){.msgs{grid-template-columns:minmax(0,1fr)}.esc-m{display:none!important}}
+@media(max-width:900px){.link-button{min-height:40px}}
+</style>
+</helmet>
+<div class="{{ tema }}">
+<div class="app-shell" data-menu="open">
+<aside class="app-sidebar" aria-label="Menu principal">
+<div class="app-sidebar-top"><span class="app-sidebar-brand"><span style="display: block; font-size: 24px; line-height: 1; font-weight: 700; letter-spacing: -.02em; color: #10182B">4zap</span></span></div>
+<div class="app-sidebar-company"><span class="company-avatar" aria-hidden="true">AE</span><span class="app-sidebar-company-name"><strong>Aurora Embalagens</strong><span>Caixas e sacolas</span></span></div>
+<nav class="app-nav" aria-label="Páginas">
+<button class="app-nav-item" type="button" onClick="{{ n.hoje.ir }}" aria-current="{{ n.hoje.on }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20h14V9.5"></path><path d="M10 20v-5h4v5"></path></svg><span class="app-nav-label">Hoje</span></button>
+<button class="app-nav-item" type="button" onClick="{{ n.disparos.ir }}" aria-current="{{ n.disparos.on }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-7Z"></path><path d="m12 13 8-9"></path></svg><span class="app-nav-label">Disparos</span></button>
+<button class="app-nav-item" type="button" onClick="{{ n.contatos.ir }}" aria-current="{{ n.contatos.on }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0"></path><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"></path></svg><span class="app-nav-label">Operações</span></button>
+<button class="app-nav-item" type="button" onClick="{{ n.mensagens.ir }}" aria-current="{{ n.mensagens.on }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"></path><path d="M14 3v6h6"></path></svg><span class="app-nav-label">Mensagens</span></button>
+<button class="app-nav-item" type="button" onClick="{{ n.respostas.ir }}" aria-current="{{ n.respostas.on }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"></path></svg><span class="app-nav-label">Respostas</span><sc-if value="{{ temNovas }}" hint-placeholder-val="{{ true }}"><span class="app-nav-badge">{{ novas }}</span></sc-if></button>
+<button class="app-nav-item" type="button" onClick="{{ n.numero.ir }}" aria-current="{{ n.numero.on }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><path d="M11 18h2"></path></svg><span class="app-nav-label">Número</span></button>
+</nav>
+<div class="app-sidebar-status"><sc-if value="{{ enviando }}" hint-placeholder-val="{{ true }}"><span class="live-pulse" style="margin-top: 3px" aria-hidden="true"></span></sc-if><sc-if value="{{ parado }}" hint-placeholder-val="{{ false }}"><span class="attn-dot" style="margin-top: 4px" aria-hidden="true"></span></sc-if><div class="app-sidebar-status-copy"><strong style="color: {{ rodCor }}">{{ rodape }}</strong>{{ hoje }} de {{ limite }} hoje</div></div>
+</aside>
+
+<div class="app-main"><div class="app-main-inner">
+<header class="app-header">
+<div class="company-heading"><strong>Aurora Embalagens</strong></div>
+<div class="header-actions"><sc-if value="{{ temPend }}" hint-placeholder-val="{{ true }}"><button class="waiting-pill" type="button" onClick="{{ abrePend }}"><span class="attn-dot" aria-hidden="true"></span><span><span class="tnum">{{ nPend }}</span> <span class="long">{{ rotPend }}</span></span><span class="go">Resolver <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"></path></svg></span></button></sc-if><span class="avatar" aria-label="Perfil">BR</span></div>
+</header>
+<main id="main">
+
+<sc-if value="{{ t.hoje }}" hint-placeholder-val="{{ true }}">
+<div class="ui-page" data-page="hoje">
+<div class="today-hero" data-period="tarde"><span class="date"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg> Terça, 22 de dezembro</span><div class="today-hero-row"><h1>Boa tarde. <em>{{ frase }}</em></h1><button class="ui-button" data-variant="primary" data-size="lg" type="button" onClick="{{ novo }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-7Z"></path><path d="m12 13 8-9"></path></svg> Novo disparo</button></div></div>
+<section class="ui-section"><div class="ui-section-head"><h2 class="ui-section-title">Como foi</h2><div class="ui-tablist" role="group" aria-label="Período"><sc-for list="{{ periodos }}" as="p" hint-placeholder-count="3"><button class="ui-tab" type="button" onClick="{{ p.usar }}" aria-pressed="{{ p.on }}">{{ p.nome }}</button></sc-for></div></div>
+<div class="metrics"><sc-for list="{{ metricas }}" as="m" hint-placeholder-count="5"><div class="ui-metric"><span class="ui-metric-label">{{ m.nome }}</span><span class="ui-metric-value">{{ m.v }}</span><span class="ui-metric-hint">{{ m.d }}</span></div></sc-for></div></section>
+<section class="ui-section">
+<div class="needs-group"><div class="needs-group-head"><span class="tile" data-tone="warning"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h11l-2 4 2 4H5"></path></svg></span>Pendências<span class="count-badge">{{ nTudo }}</span></div><ul class="ui-list">
+<sc-if value="{{ temDuv }}" hint-placeholder-val="{{ true }}"><li><div class="ui-list-row need-row"><span class="avatar" data-tone="4" aria-hidden="true">CE</span><div class="ui-list-main"><span class="ui-list-title"><strong>Confeitaria da Esquina</strong></span><span class="expects">A mensagem saiu?</span><span class="since">13h25</span></div><div class="need-actions"><button class="ui-button" data-variant="soft" data-size="sm" type="button" onClick="{{ abrePend }}">Resolver</button></div></div></li></sc-if>
+
+<sc-for list="{{ pausados }}" as="c" hint-placeholder-count="1"><li><div class="ui-list-row need-row"><span class="avatar" data-tone="2" aria-hidden="true">{{ c.ini }}</span><div class="ui-list-main"><span class="ui-list-title"><strong>{{ c.nome }}</strong></span><span class="expects">{{ c.porque }}</span><span class="since">{{ c.env }} de {{ c.total }} enviadas</span></div><div class="need-actions"><button class="ui-button" data-variant="soft" data-size="sm" type="button" onClick="{{ c.abrir }}">Resolver</button></div></div></li></sc-for>
+
+<sc-for list="{{ respNovas }}" as="r" hint-placeholder-count="2"><li><div class="ui-list-row need-row"><span class="avatar" data-tone="{{ r.tom }}" aria-hidden="true">{{ r.ini }}</span><div class="ui-list-main"><span class="ui-list-title"><strong>{{ r.quem }}</strong></span><span class="expects">{{ r.texto }}</span><span class="since">{{ r.hora }}</span></div><div class="need-actions"><button class="ui-button" data-variant="soft" data-size="sm" type="button" onClick="{{ r.abrir }}">Abrir</button></div></div></li></sc-for>
+<sc-if value="{{ semTudo }}" hint-placeholder-val="{{ false }}"><li><div class="need-empty"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg> Está tudo em dia.</div></li></sc-if></ul></div>
+</section>
+</div>
+</sc-if>
+
+<sc-if value="{{ t.disparos }}" hint-placeholder-val="{{ false }}">
+<div class="ui-page" data-page="crm">
+<div class="ui-page-head"><div class="ui-page-copy"><h1 class="ui-page-title">Disparos</h1></div><div class="ui-page-actions"><button class="ui-button" data-variant="primary" type="button" onClick="{{ novo }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-7Z"></path><path d="m12 13 8-9"></path></svg> Novo disparo</button></div></div>
+<ul class="ui-list"><sc-for list="{{ disps }}" as="c" hint-placeholder-count="4"><li class="{{ c.classe }}"><div class="ui-list-row" style="flex-wrap: wrap"><span class="avatar" data-tone="{{ c.tom }}" aria-hidden="true">{{ c.ini }}</span><span class="ui-list-main" style="flex: 1 1 240px"><span class="ui-list-title" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><button class="nome" type="button" onClick="{{ c.abrir }}"><strong>{{ c.nome }}</strong></button><span class="ui-badge" data-tone="{{ c.stTom }}">{{ c.stNome }}</span></span><span class="ui-list-description">{{ c.sub }}</span></span><div style="flex: 0 1 200px; min-width: 140px; display: grid; gap: 6px"><span class="tnum" style="font-size: 13px">{{ c.env }} de {{ c.total }}</span><div class="progress" aria-hidden="true"><i style="width: {{c.pct}}%"></i></div></div><sc-if value="{{ c.temAcao }}" hint-placeholder-val="{{ false }}"><button class="ui-button" data-variant="soft" data-size="sm" type="button" onClick="{{ c.alternar }}">{{ c.acao }}</button></sc-if></div></li></sc-for></ul>
+</div>
+</sc-if>
+
+<sc-if value="{{ t.contatos }}" hint-placeholder-val="{{ false }}">
+<div class="ui-page" data-page="contatos">
+<div class="ui-page-head"><div class="ui-page-copy"><h1 class="ui-page-title">Operações</h1></div><div class="ui-page-actions"><button class="ui-button" type="button" onClick="{{ abreImporta }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6"></path><path d="M4 20h16"></path></svg> Importar planilha</button><button class="ui-button" type="button" onClick="{{ abreBusca }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg> Buscar empresas</button><button class="ui-button" data-variant="primary" type="button" onClick="{{ abreOp }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg> Nova operação</button></div></div>
+<ul class="ui-list"><sc-for list="{{ listas }}" as="l" hint-placeholder-count="4"><li class="{{ l.classe }}"><div class="ui-list-row" style="flex-wrap: wrap"><span class="avatar" data-tone="{{ l.tom }}" aria-hidden="true">{{ l.ini }}</span><span class="ui-list-main" style="flex: 1 1 180px"><span class="ui-list-title">{{ l.nome }}</span><span class="ui-list-description">{{ l.total }} empresas</span></span><button class="link-button" type="button" onClick="{{ l.ver }}" aria-label="{{ l.rotulo }}">{{ l.prontas }} prontas</button><button class="ui-button" data-variant="soft" data-size="sm" type="button" onClick="{{ l.usar }}" disabled="{{ l.vazia }}">Disparar</button></div></li></sc-for></ul>
+<button class="ui-button" data-variant="ghost" type="button" onClick="{{ abreBloq }}" style="margin-top: 14px"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg> 3 bloqueados</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ t.mensagens }}" hint-placeholder-val="{{ false }}">
+<div class="ui-page" data-page="mensagens">
+<div class="ui-page-head"><div class="ui-page-copy"><h1 class="ui-page-title">Mensagens</h1></div><div class="ui-page-actions"><sc-if value="{{ m.vendo }}" hint-placeholder-val="{{ true }}"><button class="ui-button" data-variant="primary" type="button" onClick="{{ m.criar }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg> Nova mensagem</button></sc-if></div></div>
+<div class="msgs"><div>
+<sc-if value="{{ m.vendo }}" hint-placeholder-val="{{ true }}"><ul class="ui-list"><sc-for list="{{ m.lista }}" as="x" hint-placeholder-count="4"><li><button class="ui-list-row {{ x.sel }}" type="button" onClick="{{ x.ver }}" aria-pressed="{{ x.on }}"><span class="ui-list-main"><span class="ui-list-title">{{ x.nome }}</span></span><span class="ui-badge" data-tone="{{ x.tom }}">{{ x.st }}</span></button></li></sc-for></ul></sc-if>
+<sc-if value="{{ m.criando }}" hint-placeholder-val="{{ false }}"><form class="perfil-block" onSubmit="{{ m.enviar }}"><label class="ui-field"><span class="ui-field-label">Nome</span><input class="ui-input" value="{{ m.nome }}" onChange="{{ m.setNome }}"></label><label class="ui-field"><span class="ui-field-label">Tipo</span><select class="ui-select" value="{{ m.tipo }}" onChange="{{ m.setTipo }}"><option value="marketing">Marketing, R$ 0,32</option><option value="utilidade">Aviso de pedido, R$ 0,035</option></select></label><label class="ui-field"><span class="ui-field-label">Texto</span><textarea class="ui-textarea" rows="6" maxlength="950" value="{{ m.texto }}" onChange="{{ m.setTexto }}"></textarea></label><sc-if value="{{ m.promo }}" hint-placeholder-val="{{ false }}"><p class="ui-field-error" role="alert">Isto parece oferta. Escolha o tipo Marketing.</p></sc-if><div style="display: flex; flex-wrap: wrap; gap: 8px"><button class="ui-button" data-variant="primary" type="submit" disabled="{{ m.trava }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-7Z"></path><path d="m12 13 8-9"></path></svg> Enviar para aprovação</button><button class="ui-button" data-variant="ghost" type="button" onClick="{{ m.sair }}">Cancelar</button></div></form></sc-if>
+</div>
+<div class="wa" role="group" aria-label="Prévia no WhatsApp" style="height: 560px"><div class="wa-head"><span class="wa-back" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"></path></svg></span><span class="wa-avatar" aria-hidden="true" style="color: #1650D0; font-weight: 800; font-size: 14px">AE</span><div class="wa-id"><strong>Aurora Embalagens</strong><span>Conta comercial</span></div></div><div class="wa-body"><span class="wa-day">Hoje</span><div class="wa-msg tail" data-dir="in"><span class="wa-text" style="white-space: pre-line">{{ balaoM }}</span><span class="wa-meta">9h00</span></div></div></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ t.respostas }}" hint-placeholder-val="{{ false }}">
+<div class="ui-page" data-page="conversas">
+<div class="ui-page-head"><div class="ui-page-copy"><h1 class="ui-page-title">Respostas</h1></div></div>
+<div class="inbox" data-list="open" data-details="open" data-pane="{{ painel }}" data-details-overlay="closed">
+<section class="inbox-pane inbox-list" aria-label="Lista de respostas"><div class="list-tools"><label class="search"><span class="sr-only">Buscar resposta</span><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input class="ui-input" type="search" placeholder="Buscar" value="{{ busca }}" onChange="{{ setBusca }}"></label><div class="chips" role="group" aria-label="Filtrar"><sc-for list="{{ filtros }}" as="f" hint-placeholder-count="3"><button class="chip" type="button" onClick="{{ f.usar }}" aria-pressed="{{ f.on }}">{{ f.nome }} <span class="n">{{ f.n }}</span></button></sc-for></div></div>
+<div class="pane-scroll"><sc-for list="{{ resp }}" as="r" hint-placeholder-count="6"><button class="convo-item" type="button" onClick="{{ r.ver }}" aria-current="{{ r.on }}" data-attn="{{ r.nova }}"><span class="avatar" data-tone="{{ r.tom }}" aria-hidden="true">{{ r.ini }}</span><span class="convo-item-main"><span class="convo-item-top"><strong>{{ r.quem }}</strong><time>{{ r.hora }}</time></span><span class="convo-item-preview">{{ r.texto }}</span></span></button></sc-for><sc-if value="{{ semResp }}" hint-placeholder-val="{{ false }}"><p class="need-empty">Nenhuma resposta.</p></sc-if></div></section>
+<section class="inbox-pane inbox-chat" aria-label="Conversa"><div class="chat"><div class="chat-head"><button class="icon-button mobile-back" type="button" onClick="{{ voltaLista }}" aria-label="Voltar para a lista"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"></path></svg></button><span class="avatar" data-tone="{{ conv.tom }}" aria-hidden="true">{{ conv.ini }}</span><div class="chat-head-id"><strong>{{ conv.quem }}</strong><span>{{ conv.fone }}</span></div></div>
+<div class="chat-scroll"><span class="day-sep">{{ conv.dia }}</span><div class="bubble" data-from="ia" style="white-space: pre-line">{{ conv.enviada }}<span class="bubble-meta">{{ conv.saiu }}</span></div><div class="bubble" data-from="cliente">{{ conv.texto }}<span class="bubble-meta">{{ conv.h2 }}</span></div><sc-if value="{{ conv.saida }}" hint-placeholder-val="{{ false }}"><span class="chat-event" data-tone="warning"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg> Bloqueada, não recebe mais</span></sc-if></div>
+<div class="chat-foot"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"></path><path d="M9 9.2c0 3.2 2.6 5.8 5.8 5.8l1-1.6-2-1-1 1a3.6 3.6 0 0 1-2.2-2.2l1-1-1-2Z"></path></svg><span>Responda pelo WhatsApp do celular.</span></div></div></section>
+<aside class="inbox-pane inbox-details" aria-label="Detalhes"><div class="pane-head"><h2>Empresa</h2></div><div class="pane-scroll"><div class="details"><div class="details-id"><span class="avatar" data-size="lg" data-tone="{{ conv.tom }}" aria-hidden="true">{{ conv.ini }}</span><div><h3>{{ conv.quem }}</h3></div></div><div class="kv"><span class="eyebrow">Situação</span><span><span class="ui-badge" data-tone="{{ conv.stTom }}">{{ conv.st }}</span></span></div><div class="kv"><span class="eyebrow">Disparo</span><span class="kv-value">Padarias e docerias</span></div><div class="kv"><span class="eyebrow">Mensagem</span><span class="kv-value">Tabela de dezembro</span></div></div></div></aside>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ t.numero }}" hint-placeholder-val="{{ false }}">
+<div class="ui-page" data-page="numero">
+<div class="ui-page-head"><div class="ui-page-copy"><h1 class="ui-page-title">Número</h1></div><div class="ui-page-actions"><span class="ui-badge" data-tone="{{ qTom }}" style="font-size: 13px; padding: 5px 12px">{{ qTxt }}</span></div></div>
+<div class="metrics" style="margin-bottom: 18px"><sc-for list="{{ medidas }}" as="x" hint-placeholder-count="3"><div class="ui-metric"><span class="ui-metric-label">{{ x.nome }}</span><span class="ui-metric-value">{{ x.v }} <small>de {{ x.de }}</small></span><div class="progress" aria-hidden="true"><i style="width: {{x.p}}%"></i></div></div></sc-for></div>
+<ol class="asst-stepper" aria-label="Limite por dia"><sc-for list="{{ degraus }}" as="d" hint-placeholder-count="4"><li data-state="{{ d.st }}"><span class="n">{{ d.i }}</span><span style="display: grid; line-height: 1.25"><strong>{{ d.n }} por dia</strong><span class="meta">{{ d.d }}</span></span></li></sc-for></ol>
+<div class="cols"><section class="perfil-block"><div class="perfil-block-head"><h2>Últimos dias</h2></div><table class="tb"><thead><tr><th scope="col" style="width: 31%">Dia</th><th scope="col" style="width: 23%">Entregues</th><th scope="col" style="width: 23%">Lidas</th><th scope="col" style="width: 23%">Respostas</th></tr></thead><tbody><tr><th scope="row" style="font-weight: 700">Hoje</th><td>{{ hj.e }}</td><td>{{ hj.l }}</td><td>{{ hj.r }}</td></tr><tr><th scope="row">21/12</th><td>115</td><td>76</td><td>12</td></tr><tr><th scope="row">16/12</th><td>57</td><td>40</td><td>8</td></tr><tr><th scope="row">15/12</th><td>28</td><td>19</td><td>4</td></tr><tr><th scope="row">14/12</th><td>29</td><td>19</td><td>4</td></tr></tbody></table></section>
+<section class="perfil-block"><div class="perfil-block-head"><h2>Perfil no WhatsApp</h2><span class="ui-badge">{{ perfilN }} de 5</span></div><div><sc-for list="{{ perfil }}" as="p" hint-placeholder-count="5"><label class="check-line"><input type="checkbox" checked="{{ p.on }}" onChange="{{ p.troca }}">{{ p.nome }}</label></sc-for></div></section></div>
+</div>
+</sc-if>
+</main>
+</div></div></div>
+
+<nav class="mobile-navigation" aria-label="Navegação">
+<button class="mobile-nav-item" type="button" onClick="{{ n.hoje.ir }}" aria-current="{{ n.hoje.on }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20h14V9.5"></path><path d="M10 20v-5h4v5"></path></svg><span>Hoje</span></button>
+<button class="mobile-nav-item" type="button" onClick="{{ n.disparos.ir }}" aria-current="{{ n.disparos.on }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-7Z"></path><path d="m12 13 8-9"></path></svg><span>Disparos</span></button>
+<button class="mobile-nav-item" type="button" onClick="{{ n.contatos.ir }}" aria-current="{{ n.contatos.on }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0"></path><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"></path></svg><span>Operações</span></button>
+<button class="mobile-nav-item" type="button" onClick="{{ n.respostas.ir }}" aria-current="{{ n.respostas.on }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"></path></svg><span>Respostas</span><sc-if value="{{ temNovas }}" hint-placeholder-val="{{ true }}"><span class="mobile-nav-badge">{{ novas }}</span></sc-if></button>
+<button class="mobile-nav-item" type="button" onClick="{{ abreMais }}" aria-current="{{ maisOn }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"></rect><rect x="14" y="4" width="6" height="6" rx="1.5"></rect><rect x="4" y="14" width="6" height="6" rx="1.5"></rect><rect x="14" y="14" width="6" height="6" rx="1.5"></rect></svg><span>Mais</span></button>
+</nav>
+
+<sc-if value="{{ aberto }}" hint-placeholder-val="{{ false }}">
+<div class="layer" onKeyDown="{{ tecla }}"><div class="layer-backdrop" onClick="{{ fecha }}"></div>
+<div class="modal {{ md.classe }}" ref="{{ refModal }}" tabindex="-1" role="dialog" aria-modal="true" aria-label="{{ md.titulo }}" data-size="{{ md.tam }}" data-tone="{{ md.tom }}" style="outline: none">
+<div class="modal-glow" aria-hidden="true"></div>
+<div class="modal-head"><sc-if value="{{ md.temIcone }}" hint-placeholder-val="{{ true }}"><span class="modal-icon" data-tone="{{ md.tom }}" aria-hidden="true"><sc-if value="{{ md.iEnviar }}" hint-placeholder-val="{{ true }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-7Z"></path><path d="m12 13 8-9"></path></svg></sc-if><sc-if value="{{ md.iAlerta }}" hint-placeholder-val="{{ false }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20Z"></path><path d="M12 10v5M12 18h.01"></path></svg></sc-if><sc-if value="{{ md.iGente }}" hint-placeholder-val="{{ false }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0"></path><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"></path></svg></sc-if></span></sc-if><div class="modal-titles" style="align-self: center"><h2>{{ md.titulo }}</h2></div><button class="icon-button modal-close" type="button" onClick="{{ fecha }}" aria-label="Fechar"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+
+<sc-if value="{{ md.novo }}" hint-placeholder-val="{{ false }}"><form onSubmit="{{ f.enviar }}" style="display: contents"><div class="modal-body"><div class="form-grid"><label class="ui-field"><span class="ui-field-label">Para</span><select class="ui-select" value="{{ f.lista }}" onChange="{{ f.setLista }}"><sc-for list="{{ f.listas }}" as="o" hint-placeholder-count="2"><option value="{{ o.id }}">{{ o.nome }}</option></sc-for></select></label><label class="ui-field"><span class="ui-field-label">Mensagem</span><select class="ui-select" value="{{ f.msg }}" onChange="{{ f.setMsg }}"><sc-for list="{{ f.msgs }}" as="o" hint-placeholder-count="2"><option value="{{ o.id }}">{{ o.nome }}</option></sc-for></select></label><div class="ui-field" style="grid-column: 1 / -1"><span class="ui-field-label">Como enviar</span><div class="ui-tablist" role="group" aria-label="Como enviar" style="display: flex"><sc-for list="{{ f.modos }}" as="o" hint-placeholder-count="2"><button class="ui-tab" type="button" onClick="{{ o.usar }}" aria-pressed="{{ o.on }}" style="flex: 1; justify-content: center; text-align: center">{{ o.nome }}</button></sc-for></div><span class="ui-field-hint">{{ f.dica }}</span></div><label class="ui-field"><span class="ui-field-label">{{ f.rotIni }}</span><select class="ui-select" value="{{ f.ini }}" onChange="{{ f.setIni }}"><sc-for list="{{ f.dias }}" as="o" hint-placeholder-count="3"><option value="{{ o.id }}">{{ o.nome }}</option></sc-for></select></label><sc-if value="{{ f.prog }}" hint-placeholder-val="{{ true }}"><label class="ui-field"><span class="ui-field-label">Mensagens por dia</span><input class="ui-input" type="number" inputmode="numeric" min="1" max="{{ f.max }}" value="{{ f.ritmo }}" onChange="{{ f.setRitmo }}"><span class="ui-field-hint">Até {{ f.max }} por dia no seu número</span></label><label class="ui-field"><span class="ui-field-label">Por quantos dias</span><input class="ui-input" type="number" inputmode="numeric" min="1" max="30" value="{{ f.nDias }}" onChange="{{ f.setDias }}"><span class="ui-field-hint">Só dias úteis</span></label></sc-if><sc-if value="{{ f.manual }}" hint-placeholder-val="{{ false }}"><label class="ui-field"><span class="ui-field-label">Quantas mensagens</span><input class="ui-input" type="number" inputmode="numeric" min="1" value="{{ f.pedido }}" onChange="{{ f.setQtd }}"><span class="ui-field-hint">Cabem até {{ f.cabe }} nesse dia</span></label></sc-if></div>
+<div class="bubble" data-from="ia" style="white-space: pre-line; max-width: 100%">{{ balao }}</div>
+<div class="dialog-amount"><span>{{ f.resumo }}</span><strong>{{ f.custo }}</strong><sc-if value="{{ f.temAviso }}" hint-placeholder-val="{{ false }}"><span style="color: var(--ui-warning-ink)">{{ f.aviso }}</span></sc-if></div></div><div class="modal-foot"><button class="ui-button" data-variant="ghost" type="button" onClick="{{ fecha }}">Cancelar</button><button class="ui-button" data-variant="primary" type="submit" disabled="{{ f.trava }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-7Z"></path><path d="m12 13 8-9"></path></svg> Disparar</button></div></form></sc-if>
+
+<sc-if value="{{ md.foi }}" hint-placeholder-val="{{ false }}"><div class="modal-body"><div class="success-step" role="status"><span class="success-mark"><svg class="done-check" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"></circle><path d="m14.5 24.5 6.5 6.5 12.5-13"></path></svg></span><h3>{{ md.t1 }}</h3><p>{{ md.t2 }}</p></div></div><div class="modal-foot"><button class="ui-button" data-variant="primary" type="button" onClick="{{ verQuadro }}">Ver disparos</button></div></sc-if>
+
+<sc-if value="{{ md.pend }}" hint-placeholder-val="{{ false }}"><div class="modal-body"><sc-if value="{{ temDuv }}" hint-placeholder-val="{{ true }}"><article class="ui-pending"><div class="ui-pending-head"><span class="avatar" data-tone="4" aria-hidden="true">CE</span><div class="ui-pending-id"><strong>Confeitaria da Esquina</strong><span>Padarias e docerias, 13h25</span></div></div><p class="ui-pending-expects">Esta mensagem saiu?</p><div class="ui-pending-foot"><span class="ui-field-hint">Confira a conversa no celular.</span><span style="display: flex; gap: 8px"><button class="ui-button" type="button" onClick="{{ naoSaiu }}">Não saiu</button><button class="ui-button" data-variant="primary" type="button" onClick="{{ saiu }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg> Saiu</button></span></div></article></sc-if>
+<sc-for list="{{ pausados }}" as="c" hint-placeholder-count="1"><article class="ui-pending"><div class="ui-pending-head"><span class="avatar" data-tone="2" aria-hidden="true">{{ c.ini }}</span><div class="ui-pending-id"><strong>{{ c.nome }}</strong><span>{{ c.env }} de {{ c.total }} enviadas</span></div><span class="ui-badge" data-tone="warning">Pausado</span></div><p class="ui-pending-expects">{{ c.porque }}</p><div class="ui-pending-foot"><button class="ui-button" data-variant="danger-ghost" type="button" onClick="{{ c.cancelar }}">Cancelar disparo</button><button class="ui-button" data-variant="primary" type="button" onClick="{{ c.retomar }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5Z" fill="currentColor"></path></svg> Retomar</button></div></article></sc-for>
+<sc-if value="{{ semPend }}" hint-placeholder-val="{{ false }}"><div class="waiting-done"><svg class="done-check" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"></circle><path d="m14.5 24.5 6.5 6.5 12.5-13"></path></svg><h3>Tudo resolvido</h3></div></sc-if></div></sc-if>
+
+<sc-if value="{{ md.det }}" hint-placeholder-val="{{ false }}"><div class="modal-body"><div><div class="progress" aria-hidden="true" style="margin-bottom: 10px"><i style="width: {{det.pct}}%"></i></div><sc-for list="{{ det.linhas }}" as="x" hint-placeholder-count="5"><div class="linha"><span>{{ x.nome }}</span><strong>{{ x.v }}</strong></div></sc-for></div></div><sc-if value="{{ det.viva }}" hint-placeholder-val="{{ false }}"><div class="modal-foot"><button class="ui-button spacer" data-variant="danger-ghost" type="button" onClick="{{ det.cancelar }}">Cancelar disparo</button><button class="ui-button" data-variant="primary" type="button" onClick="{{ det.alternar }}">{{ det.acao }}</button></div></sc-if></sc-if>
+
+<sc-if value="{{ md.conf }}" hint-placeholder-val="{{ false }}"><div class="modal-body"><p class="lead">{{ md.texto }}</p></div><div class="modal-foot"><button class="ui-button" data-variant="ghost" type="button" onClick="{{ fecha }}">Voltar</button><button class="ui-button" data-variant="{{ md.varOk }}" type="button" onClick="{{ md.ok }}">{{ md.nomeOk }}</button></div></sc-if>
+
+<sc-if value="{{ md.info }}" hint-placeholder-val="{{ false }}"><div class="modal-body"><div><sc-for list="{{ md.linhas }}" as="x" hint-placeholder-count="4"><div class="linha"><span>{{ x.nome }}</span><strong>{{ x.v }}</strong></div></sc-for></div></div></sc-if>
+
+<sc-if value="{{ md.busca }}" hint-placeholder-val="{{ false }}"><form onSubmit="{{ b.ir }}" style="display: contents"><div class="modal-body"><label class="ui-field"><span class="ui-field-label">Ramo e cidade</span><input class="ui-input" value="{{ b.frase }}" onChange="{{ b.setFrase }}" placeholder="Padarias em Campinas"></label><sc-if value="{{ b.nada }}" hint-placeholder-val="{{ false }}"><p class="ui-field-error" role="alert">Diga o ramo e a cidade.</p></sc-if><sc-if value="{{ b.achou }}" hint-placeholder-val="{{ false }}"><div class="dialog-amount"><span>{{ b.filtro }}</span><strong>24 empresas</strong></div></sc-if></div><div class="modal-foot"><button class="ui-button" data-variant="ghost" type="button" onClick="{{ fecha }}">Cancelar</button><button class="ui-button" data-variant="primary" type="submit" aria-busy="{{ b.indo }}">{{ b.rot }}</button></div></form></sc-if>
+
+<sc-if value="{{ md.importa }}" hint-placeholder-val="{{ false }}"><form onSubmit="{{ i.ir }}" style="display: contents"><div class="modal-body"><label class="ui-field"><span class="ui-field-label">Arquivo CSV</span><input class="ui-input" type="file" accept=".csv,text/csv" onChange="{{ i.ler }}"><span class="ui-field-hint">Colunas: cnpj, razao_social, celular</span></label><label class="ui-field"><span class="ui-field-label">Nome da lista</span><input class="ui-input" value="{{ i.nome }}" onChange="{{ i.setNome }}"></label><sc-if value="{{ i.leu }}" hint-placeholder-val="{{ false }}"><div class="dialog-amount"><span>{{ i.fora }}</span><strong>{{ i.txt }}</strong></div></sc-if></div><div class="modal-foot"><button class="ui-button" data-variant="ghost" type="button" onClick="{{ fecha }}">Cancelar</button><button class="ui-button" data-variant="primary" type="submit" disabled="{{ i.trava }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6"></path><path d="M4 20h16"></path></svg> Importar</button></div></form></sc-if>
+
+<sc-if value="{{ md.op }}" hint-placeholder-val="{{ false }}"><form onSubmit="{{ op.ir }}" style="display: contents"><div class="modal-body"><label class="ui-field"><span class="ui-field-label">Nome da operação</span><input class="ui-input" value="{{ op.nome }}" onChange="{{ op.setNome }}" placeholder="Padarias de Santos"></label><div class="ui-field"><span class="ui-field-label">Contatos</span><div class="ui-tablist" role="group" aria-label="De onde vêm os contatos" style="display: flex"><sc-for list="{{ op.modos }}" as="x" hint-placeholder-count="2"><button class="ui-tab" type="button" onClick="{{ x.usar }}" aria-pressed="{{ x.on }}" style="flex: 1; justify-content: center; text-align: center">{{ x.nome }}</button></sc-for></div></div><sc-if value="{{ op.planilha }}" hint-placeholder-val="{{ true }}"><label class="ui-field"><span class="ui-field-label">Arquivo Excel ou CSV</span><input class="ui-input" type="file" accept=".xlsx,.xls,.csv,text/csv" onChange="{{ op.ler }}"><span class="ui-field-hint">Colunas: cnpj, razao_social, celular</span></label></sc-if><sc-if value="{{ op.salvos }}" hint-placeholder-val="{{ false }}"><div><sc-for list="{{ op.listas }}" as="x" hint-placeholder-count="4"><label class="check-line"><input type="checkbox" checked="{{ x.on }}" onChange="{{ x.troca }}"><span style="flex: 1">{{ x.nome }}</span> <span class="tnum" style="color: var(--ui-muted)">{{ x.n }}</span></label></sc-for></div></sc-if><sc-if value="{{ op.temTotal }}" hint-placeholder-val="{{ false }}"><div class="dialog-amount"><span>{{ op.obs }}</span><strong>{{ op.total }}</strong></div></sc-if></div><div class="modal-foot"><button class="ui-button" data-variant="ghost" type="button" onClick="{{ fecha }}">Cancelar</button><button class="ui-button" data-variant="primary" type="submit" disabled="{{ op.trava }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 20 4l-4 16-4-7Z"></path><path d="m12 13 8-9"></path></svg> Criar e disparar</button></div></form></sc-if>
+
+<sc-if value="{{ md.mais }}" hint-placeholder-val="{{ false }}"><div class="modal-body"><div class="menu-list"><button class="popover-item" type="button" onClick="{{ n.mensagens.ir }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"></path><path d="M14 3v6h6"></path></svg> Mensagens</button><button class="popover-item" type="button" onClick="{{ n.numero.ir }}"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><path d="M11 18h2"></path></svg> Número</button></div></div></sc-if>
+</div></div>
+</sc-if>
+<div class="ui-toast-region" role="status" aria-live="polite"><sc-if value="{{ temToast }}" hint-placeholder-val="{{ false }}"><div class="ui-toast"><span>{{ toast }}</span></div></sc-if></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"cor":{"editor":"enum","default":"azul","options":["roxo","azul"]},"qualidade":{"editor":"enum","default":"verde","options":["verde","amarela","vermelha"]},"vivo":{"editor":null,"default":true},"inicial":{"editor":null,"default":""},"$preview":{"width":1440,"height":900}}'>
+const FRASE = 'Se não for do seu interesse, é só me avisar.';
+const HOJE = '2026-12-22', LIMITE = 120;
+const REGRAS = ['Sem celular', 'Empresa inativa', 'MEI', 'Telefone repetido', 'Já recebeu ou está na fila', 'Bloqueadas'];
+const TERMOS = ['promocao', 'oferta', 'desconto', 'cupom', 'gratis', 'compre', 'imperdivel', 'aproveite', 'ganhe', 'brinde'];
+const limpo = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const dia = (iso, k) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); };
+const semana = (iso) => new Date(iso + 'T12:00:00Z').getUTCDay();
+const br = (iso) => iso.slice(8) + '/' + iso.slice(5, 7);
+const DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const FERIADO = { '12-25': 'Natal', '01-01': 'Ano-Novo' };
+const soma = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+const iniciais = (n) => { const p = n.split(' ').filter((x) => x.length > 2); return ((p[0] || n).charAt(0) + (p[1] || '').charAt(0)).toUpperCase(); };
+const TELAS = ['hoje', 'disparos', 'contatos', 'mensagens', 'respostas', 'numero'];
+const PEND = { tipo: 'pend', titulo: 'Esperando você', tom: 'warning', icone: 'alerta', tam: 'md' };
+const NOVO = { tipo: 'novo', titulo: 'Novo disparo', tom: 'brand', icone: 'enviar', tam: 'lg' };
+const R = [['Café Maria Canela', 'Tenho interesse. Pode me ligar às 16h?', '13h36', 7436, '13h20'], ['Doceria Dona Zefa', 'Entrega em Guarulhos?', '12h51', 1084, '12h40'], ['Panificadora Bom Miolo', 'Sair', '12h06', 6732, '11h58', 1], ['Padaria Pão da Praça', 'Qual o pedido mínimo?', '11h21', 2380, '11h02'], ['Confeitaria Três Fornos', 'Bom dia, manda a tabela por favor', '10h36', 8028, '10h15'], ['Café Vó Nina', 'Vocês fazem caixa para bolo de 2 kg?', '9h50', 3676, '9h21'], ['Café Dois Irmãos', 'Não tenho interesse', 'ontem', 4471, '14h10', 1, '14h32']];
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const ini = props.inicial || '';
+    const pop = ini === 'novo' ? NOVO : ini === 'pend' ? PEND : ini.startsWith('det:') ? { tipo: 'det', id: ini.slice(4) } : null;
+    this.state = {
+      tela: TELAS.includes(ini) ? ini : ini === 'novo' || ini.startsWith('det:') ? 'disparos' : 'hoje', k: 0, nova: '', col: 'env', per: 0, pop, toast: '',
+      camp: [
+        { id: 'a', nome: 'Padarias e docerias', msg: 'Tabela de dezembro', total: 250, env: 139, ent: 132, lid: 95, res: 17, fal: 4, st: 'ativa', duvida: true, plano: { '2026-12-21': 85, '2026-12-22': 85, '2026-12-23': 80 } },
+        { id: 'n', nome: 'Caixas de Natal', msg: 'Caixas de Natal', total: 120, env: 35, ent: 33, lid: 16, res: 1, fal: 2, st: 'pausada', motivo: 'A mensagem recebeu bloqueios', plano: { '2026-12-21': 35 } },
+        { id: 'p', nome: 'Pizzarias de Campinas', msg: 'Tabela de dezembro', total: 120, env: 120, ent: 114, lid: 78, res: 16, fal: 6, st: 'concluida', plano: { '2026-12-14': 30, '2026-12-15': 30, '2026-12-16': 60 } },
+        { id: 'c', nome: 'Clientes atuais', msg: 'Tabela de dezembro', total: 50, env: 50, ent: 49, lid: 41, res: 14, fal: 1, st: 'concluida', plano: { '2026-12-11': 50 } }
+      ],
+      listas: [
+        { id: 'l2', nome: 'Lojas de presente SP', total: 318, r: [40, 12, 38, 9, 0, 3] },
+        { id: 'l3', nome: 'Pizzarias de Campinas', total: 187, r: [15, 4, 12, 3, 120, 3] },
+        { id: 'l4', nome: 'Clientes atuais', total: 64, r: [2, 0, 0, 1, 50, 0] },
+        { id: 'l1', nome: 'Padarias e docerias SP', total: 412, r: [58, 21, 47, 17, 264, 5] }
+      ],
+      msgs: [
+        { id: 'm1', nome: 'Tabela de dezembro', st: 'ok', c: 32, t: 'Oi! Trabalho com caixas e sacolas para loja.\n\nPosso te mandar a tabela de dezembro?' },
+        { id: 'm2', nome: 'Caixas de Natal', st: 'baixa', c: 32, t: 'Oi! Chegaram as caixas de Natal.\n\nQuer ver os tamanhos?' },
+        { id: 'm3', nome: 'Pedido confirmado', st: 'ok', c: 3.5, t: 'Seu pedido foi confirmado. Avisamos por aqui quando sair para entrega.' },
+        { id: 'm4', nome: 'Tabela de janeiro', st: 'espera', c: 32, t: 'Oi! A tabela de janeiro já saiu.\n\nPosso te mandar?' }
+      ],
+      f: { lista: 'l2', msg: 'm1', ini: '2026-12-23', modo: 'prog', ritmo: 80, dias: 3, qtd: 120 },
+      mSel: 'm1', mNovo: null, conv: 0, lidas: ini === 'respostas' ? { 0: true } : {}, painel: 'list', busca: '', filtro: 0,
+      perfil: [true, true, true, false, true],
+      b: { frase: '', filtro: '', nada: false, indo: false }, i: { nome: '', n: null, fora: 0 }, op: { nome: '', modo: 0, n: null, fora: 0, sel: [] }
+    };
+    this.refModal = (e) => { this.elModal = e; };
+    this.seq = 0; this.prazos = [];
+    this.ant = { pop: this.state.pop, q: this.q() };
+  }
+  componentDidMount() {
+    this.mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.ligar = () => { clearInterval(this.relogio); if ((this.props.vivo ?? true) && !this.mq.matches) this.relogio = setInterval(() => this.anda(), 4000); };
+    this.mq.addEventListener('change', this.ligar); this.ligar();
+    if (this.q() !== 'verde') this.avisoQ();
+  }
+  componentWillUnmount() { clearInterval(this.relogio); this.prazos.forEach(clearTimeout); clearTimeout(this.pt); if (this.mq) this.mq.removeEventListener('change', this.ligar); }
+  componentDidUpdate() {
+    const a = this.ant, s = this.state; this.ant = { pop: s.pop, q: this.q() };
+    if (s.pop && !a.pop) this.volta = document.activeElement;
+    if (s.pop && this.elModal && document.hasFocus() && (s.pop !== a.pop || (a.pop && !this.elModal.contains(document.activeElement)))) this.elModal.focus({ preventScroll: true });
+    else if (!s.pop && a.pop && this.volta && this.volta.isConnected) this.volta.focus({ preventScroll: true });
+    if (a.q !== this.q() && this.q() !== 'verde') this.avisoQ();
+  }
+  q() { return this.props.qualidade ?? 'verde'; }
+  anda() {
+    if (this.q() !== 'verde') return;
+    this.setState((s) => {
+      const c = s.camp.find((x) => x.id === 'a'); if (!c || c.st !== 'ativa' || c.env >= 170) return {};
+      const k = s.k + 1; return { k, camp: s.camp.map((x) => x.id === 'a' ? { ...x, env: 139 + k, ent: 132 + k, lid: 95 + Math.floor(k * .7), res: 17 + Math.floor(k / 8) } : x) };
+    });
+  }
+  diz(t) { clearTimeout(this.pt); this.setState({ toast: t }); this.pt = setTimeout(() => this.setState({ toast: '' }), 3500); }
+  mudaC(id, x) { this.setState((s) => ({ camp: s.camp.map((c) => c.id === id ? { ...c, ...x } : c) })); }
+  abre(pop) { clearTimeout(this.pt); this.setState({ pop, toast: '' }); }
+  fecha() { const p = this.state.pop; this.setState({ pop: (p && p.volta) || null, b: { frase: '', filtro: '', nada: false, indo: false }, i: { nome: '', n: null, fora: 0 }, op: { nome: '', modo: 0, n: null, fora: 0, sel: [] } }); }
+  ir(tela) {
+    this.setState((s) => ({ tela, pop: null, mNovo: null, painel: 'list', lidas: tela === 'respostas' && window.innerWidth > 900 ? { ...s.lidas, [s.conv]: true } : s.lidas }));
+    try { window.scrollTo(0, 0); } catch (e) { /* sem rolagem */ }
+  }
+  avisoQ() {
+    const v = this.q() === 'vermelha';
+    this.abre({ tipo: 'conf', tam: 'sm', tom: v ? 'danger' : 'warning', icone: 'alerta', titulo: v ? 'Disparos parados' : 'Disparos pausados', texto: v ? 'A qualidade do seu número está ruim. Nada sai até ela voltar ao normal.' : 'A qualidade do seu número caiu. Nada sai enquanto ela não melhorar.', nomeOk: 'Ver número', varOk: 'primary', ok: () => this.ir('numero') });
+  }
+  usado(iso, camp) { return camp.reduce((n, c) => n + (c.st === 'cancelada' ? 0 : c.plano[iso] || 0), 0); }
+  livre(d) { let g = 0; while (g++ < 120 && (!(semana(d) % 6) || this.usado(d, this.state.camp) >= LIMITE)) d = dia(d, 1); return d; }
+  agenda(qtd, ritmo, ini) {
+    const p = {}; let resta = qtd, d = ini, g = 0;
+    while (resta > 0 && g++ < 120) { const w = semana(d); if (w && w < 6) { const n = Math.min(ritmo, resta, Math.max(0, LIMITE - this.usado(d, this.state.camp))); if (n) { p[d] = n; resta -= n; } } d = dia(d, 1); }
+    return p;
+  }
+  alterna(c, volta) {
+    if (this.q() !== 'verde') { this.avisoQ(); return; }
+    if (c.st === 'ativa') { this.mudaC(c.id, { st: 'pausada', motivo: 'Você pausou' }); this.diz('Disparo pausado'); return; }
+    if (c.id === 'n') { this.abre({ tipo: 'conf', tam: 'sm', tom: 'warning', icone: 'alerta', volta, titulo: 'Retomar mesmo assim?', texto: 'Esta mensagem recebeu bloqueios. Se continuar assim, o disparo pausa de novo.', nomeOk: 'Retomar', varOk: 'primary', ok: () => { this.mudaC('n', { st: 'ativa', motivo: '' }); this.setState({ pop: volta || null }); this.diz('Disparo retomado'); } }); return; }
+    this.mudaC(c.id, { st: 'ativa', motivo: '' }); this.diz('Disparo retomado');
+  }
+  cancela(c, volta) { this.abre({ tipo: 'conf', tam: 'sm', tom: 'danger', icone: 'alerta', volta, titulo: 'Cancelar este disparo?', texto: (c.total - c.env) + ' mensagens não serão enviadas.', nomeOk: 'Cancelar disparo', varOk: 'danger', ok: () => { this.mudaC(c.id, { st: 'cancelada', plano: Object.fromEntries(Object.entries(c.plano).filter((x) => x[0] <= HOJE)) }); this.setState({ pop: null }); this.diz('Disparo cancelado'); } }); }
+  tab(e) {
+    const el = this.elModal;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.fecha(); return; }
+    if (e.key !== 'Tab' || !el) return;
+    const fs = [...el.querySelectorAll('button:not(:disabled),input,select,textarea')], a = document.activeElement; if (!fs.length) return;
+    if (e.shiftKey && (a === fs[0] || a === el)) { e.preventDefault(); fs[fs.length - 1].focus(); } else if (!e.shiftKey && a === fs[fs.length - 1]) { e.preventDefault(); fs[0].focus(); }
+  }
+
+  renderVals() {
+    const s = this.state, q = this.q(), sim = (x) => x ? 'true' : 'false', pc = (a, b) => (b ? Math.round(a / b * 100) : 0) + '%';
+    const setF = (x) => this.setState((e) => ({ f: { ...e.f, ...x } }));
+    const prontas = (l) => l.total - soma(l.r);
+    const vis = s.camp.map((c, i) => {
+      const caiu = q !== 'verde' && c.st === 'ativa', st = caiu ? 'pausada' : c.st, viva = st === 'ativa' || st === 'pausada', dias = Object.keys(c.plano).sort();
+      const alerta = st === 'pausada';
+      return { ...c, st, viva, alerta: alerta ? 'true' : undefined, temAlerta: alerta, porque: caiu ? 'A qualidade do número caiu' : c.motivo || 'Pausado', ini: iniciais(c.nome), tom: String('anpc'.indexOf(c.id) + 1 || 5), pct: c.env / c.total * 100, classe: c.id === s.nova ? 'nova' : '',
+        col: st === 'pausada' ? 'pau' : st === 'ativa' ? (c.env ? 'env' : 'fila') : 'fim', quando: st === 'cancelada' ? 'Cancelado' : dias.length ? (dias.length > 1 ? br(dias[0]) + ' a ' + br(dias[dias.length - 1]) : br(dias[0])) : '', resTxt: c.res + (c.res === 1 ? ' resposta' : ' respostas'),
+        temAcao: viva, acao: st === 'ativa' ? 'Pausar' : 'Retomar', abrir: () => this.abre({ tipo: 'det', id: c.id }), alternar: () => this.alterna(c), retomar: () => this.alterna(c, PEND), cancelar: () => this.cancela(c, PEND) };
+    });
+    const pausados = vis.filter((c) => c.st === 'pausada'), duv = vis.some((c) => c.duvida), envia = vis.some((c) => c.st === 'ativa');
+    const lida = (i) => i > 2 || !!s.lidas[i], novas = R.filter((r, i) => !lida(i)).length;
+    const abreR = (i) => this.setState({ tela: 'respostas', conv: i, painel: 'chat', pop: null, lidas: { ...s.lidas, [i]: true } });
+    const linhaR = R.map((x, i) => ({ i, quem: x[0], texto: x[1], hora: x[2], tom: String(i % 5 + 1), ini: iniciais(x[0]), nova: lida(i) ? undefined : 'true', on: sim(i === s.conv), sai: !!x[5], abrir: () => abreR(i), ver: () => abreR(i) }));
+    const nPend = pausados.length + (duv ? 1 : 0), coisas = nPend + novas, hoje = 54 + s.k, e = 50 + s.k, l = 35 + Math.floor(s.k * .7), rr = 6 + Math.floor(s.k / 8);
+
+    // novo disparo
+    const uteis = s.listas.filter((x) => prontas(x) > 0), fl = uteis.find((x) => x.id === s.f.lista) || uteis[0] || { id: '', nome: 'Nenhuma lista pronta', total: 0, r: [0] }, fm = s.msgs.find((m) => m.id === s.f.msg) || s.msgs[0];
+    const modo = s.f.modo || 'prog', ritmo = Math.max(1, Math.min(LIMITE, Number(s.f.ritmo) || 1)), nDias = Math.max(1, Math.min(30, Number(s.f.dias) || 1)), pedido = Math.max(1, Number(s.f.qtd) || 1);
+    const vazio = !uteis.length, ini = this.livre(s.f.ini), cabe = Math.max(0, LIMITE - this.usado(ini, s.camp)), qtd = modo === 'prog' ? Math.min(prontas(fl), ritmo * nDias) : Math.min(prontas(fl), pedido, cabe), sobra = Math.max(0, prontas(fl) - qtd), plano = modo === 'prog' ? this.agenda(qtd, ritmo, ini) : (qtd ? { [ini]: qtd } : {}), datas = Object.keys(plano).sort(), pri = datas[0] || ini, ult = datas[datas.length - 1] || ini;
+    const fer = datas.find((d) => FERIADO[d.slice(5)]);
+    const estica = modo === 'prog' && datas.length > nDias, corta = modo === 'manual' && Math.min(prontas(fl), pedido) > cabe;
+    const aviso = fm.st === 'baixa' ? 'Esta mensagem recebeu bloqueios e pode pausar.' : corta ? 'Em ' + br(ini) + ' cabem só ' + cabe + ' mensagens no seu número.' : estica ? 'Alguns dias já estão cheios, por isso termina em ' + br(ult) + '.' : fer ? 'Inclui ' + br(fer) + ', feriado.' : '';
+    const inicios = []; for (let d = '2026-12-23'; inicios.length < 12; d = dia(d, 1)) { const w = semana(d); if (w && w < 6 && this.usado(d, s.camp) < LIMITE) inicios.push({ id: d, nome: DS[w] + ', ' + br(d) }); }
+    if (!inicios.some((x) => x.id === ini)) inicios.push({ id: ini, nome: DS[semana(ini)] + ', ' + br(ini) });
+    const custo = reais(qtd * fm.c), empresas = qtd + (qtd === 1 ? ' empresa' : ' empresas');
+    const lanca = () => {
+      const id = 'x' + (++this.seq);
+      this.setState((x) => ({ camp: [{ id, nome: fl.nome, msg: fm.nome, total: qtd, env: 0, ent: 0, lid: 0, res: 0, fal: 0, st: 'ativa', plano }, ...x.camp], listas: x.listas.map((y) => y.id === fl.id ? { ...y, r: y.r.map((n, i) => i === 4 ? n + qtd : n) } : y), nova: id, col: 'fila', pop: { tipo: 'foi', tam: 'sm', tom: 'success', titulo: 'Disparo criado', t1: qtd + (qtd === 1 ? ' mensagem na fila' : ' mensagens na fila'), t2: 'Começa em ' + br(pri) + ', às 9h.' } }));
+    };
+    const abreNovo = (x) => { if (x) setF(x); this.abre(NOVO); };
+
+    // mensagens
+    const mv = s.msgs.find((m) => m.id === s.mSel) || s.msgs[0], mn = s.mNovo, setM = (x) => this.setState((y) => ({ mNovo: { ...y.mNovo, ...x } }));
+    const STM = { ok: ['Aprovada', 'success'], baixa: ['Qualidade baixa', 'warning'], espera: ['Em análise', 'info'] };
+    const promo = !!mn && mn.tipo === 'utilidade' && TERMOS.some((t) => limpo(mn.texto).includes(t));
+    const comFrase = (t) => t.trim();
+
+    const n = {}; TELAS.forEach((x) => { n[x] = { ir: () => this.ir(x), on: s.tela === x ? 'page' : undefined }; });
+    const t = {}; TELAS.forEach((x) => { t[x] = s.tela === x; });
+    const COLS = [['fila', 'Na fila', 'novo'], ['env', 'Enviando', 'atendimento'], ['pau', 'Pausado', 'aguard-orcamento'], ['fim', 'Encerrado', 'comprou']];
+    const PER = [[hoje, e, l, rr], [234 + s.k, 222 + s.k, 151 + l - 35, 26 + rr - 6], [344 + s.k, 328 + s.k, 230 + l - 35, 48 + rr - 6]], pv = PER[s.per];
+    const p = s.pop || {}, dc = vis.find((c) => c.id === p.id), md0 = dc ? { titulo: dc.nome, tam: 'md', tom: dc.st === 'pausada' ? 'warning' : 'brand', icone: dc.st === 'pausada' ? 'alerta' : 'enviar' } : p;
+    const rc = R[s.conv], filtra = [() => true, (x) => x.nova || x.i === s.conv, (x) => x.sai], achaB = limpo(s.busca), lista = linhaR.filter((x) => filtra[s.filtro](x) && limpo(x.quem + ' ' + x.texto).includes(achaB));
+    const fecha = () => this.fecha();
+    const gente = (tipo, titulo, x) => this.abre({ tipo, titulo, tom: 'brand', icone: 'gente', tam: 'sm', ...x });
+    const op = s.op, setOp = (x) => this.setState((y) => ({ op: { ...y.op, ...x } })), opSel = s.listas.filter((x) => op.sel.includes(x.id)), opN = op.modo ? opSel.reduce((a, x) => a + prontas(x), 0) : op.n || 0;
+
+    return {
+      tema: (this.props.cor ?? 'azul') === 'azul' ? 'azul' : '', n, t, hoje, limite: q === 'vermelha' ? 0 : q === 'amarela' ? 60 : LIMITE,
+      temNovas: novas > 0, semNovas: !novas, novas, respNovas: linhaR.filter((x) => x.nova), enviando: envia, parado: !envia, rodCor: envia ? 'var(--ui-success-ink)' : 'var(--ui-warning-ink)', rodape: envia ? 'Enviando' : 'Envios parados',
+      temPend: nPend > 0, semPend: !nPend, nPend, rotPend: nPend === 1 ? 'pendência' : 'pendências', abrePend: () => this.abre(PEND),
+      nTudo: coisas, semTudo: !coisas,
+      frase: coisas ? coisas + (coisas === 1 ? ' coisa espera você.' : ' coisas esperam você.') : 'Está tudo em dia.',
+      novo: () => abreNovo(), temDuv: duv, semDuv: !duv, nDuv: duv ? 1 : 0, pausados, nPau: pausados.length, semPau: !pausados.length,
+      saiu: () => { this.mudaC('a', { duvida: false }); this.diz('Conferido'); }, naoSaiu: () => { this.mudaC('a', { duvida: false, fal: s.camp.find((c) => c.id === 'a').fal + 1 }); this.diz('Marcada como não enviada'); },
+      periodos: ['Hoje', '7 dias', '30 dias'].map((x, i) => ({ nome: x, on: sim(i === s.per), usar: () => this.setState({ per: i }) })),
+      metricas: [{ nome: 'Enviadas', v: pv[0], d: s.per ? 'no período' : 'de ' + LIMITE }, { nome: 'Entregues', v: pv[1], d: pc(pv[1], pv[0]) }, { nome: 'Lidas', v: pv[2], d: pc(pv[2], pv[1]) }, { nome: 'Respostas', v: pv[3], d: pc(pv[3], pv[1]) }, { nome: 'Gasto', v: reais(pv[0] * 32), d: 'R$ 0,32 por envio' }],
+
+      quadro: COLS.map((c) => { const it = vis.filter((x) => x.col === c[0]), tot = it.reduce((a, x) => a + x.total, 0); return { nome: c[1], cor: c[2], n: it.length, itens: it, vazio: !it.length, soma: tot ? tot + ' mensagens' : '\u00a0', sel: sim(s.col === c[0]), ativa: s.col === c[0] ? 'true' : undefined, escolher: () => this.setState({ col: c[0] }) }; }),
+      det: dc ? { ...dc, alternar: () => this.alterna(dc, p), cancelar: () => this.cancela(dc, p), linhas: [['Enviadas', dc.env + ' de ' + dc.total], ['Entregues', dc.ent], ['Lidas', dc.lid], ['Respostas', dc.res], ['Falharam', dc.fal]].map((x) => ({ nome: x[0], v: x[1] })) } : {},
+      disps: vis.map((c) => { const k = c.st === 'ativa' ? (c.env ? ['Enviando', 'info'] : ['Na fila', undefined]) : c.st === 'pausada' ? ['Pausada', 'warning'] : c.st === 'concluida' ? ['Concluída', 'success'] : ['Cancelada', 'danger']; return { ...c, stNome: k[0], stTom: k[1], sub: [c.temAlerta ? c.porque : c.msg, c.quando, c.resTxt].filter(Boolean).join(', ') }; }),
+      verQuadro: () => this.ir('disparos'),
+
+      f: { lista: fl.id, setLista: (x) => setF({ lista: x.target.value }), listas: vazio ? [{ id: '', nome: fl.nome }] : uteis.map((x) => ({ id: x.id, nome: x.nome + ' (' + prontas(x) + ')' })), msg: fm.id, setMsg: (x) => setF({ msg: x.target.value }), msgs: s.msgs.filter((m) => m.st !== 'espera').map((m) => ({ id: m.id, nome: m.nome })), ini, setIni: (x) => setF({ ini: x.target.value }), dias: inicios,
+        modos: [['prog', 'Programar por dias'], ['manual', 'Disparar uma vez']].map((x) => ({ nome: x[1], on: sim(x[0] === modo), usar: () => setF({ modo: x[0] }) })), prog: modo === 'prog', manual: modo === 'manual',
+        dica: modo === 'prog' ? 'O painel envia sozinho a mesma quantidade em cada dia.' : 'Envia só esta leva. O resto da lista fica pronto para você disparar quando quiser.',
+        rotIni: modo === 'prog' ? 'Começa em' : 'Dia do envio', max: LIMITE, cabe, ritmo: s.f.ritmo, setRitmo: (x) => setF({ ritmo: x.target.value }), nDias: s.f.dias, setDias: (x) => setF({ dias: x.target.value }), pedido: s.f.qtd, setQtd: (x) => setF({ qtd: x.target.value }), trava: vazio || !qtd,
+        vazio, resumo: vazio ? 'Nenhuma empresa pronta' : modo === 'prog' ? empresas + ', ' + ritmo + ' por dia, ' + (pri === ult ? br(pri) : br(pri) + ' a ' + br(ult)) : empresas + ' em ' + br(pri) + (sobra ? ', sobram ' + sobra + ' para depois' : ''), custo, temAviso: !!aviso, aviso,
+        enviar: (x) => { x.preventDefault(); if (q !== 'verde') { this.avisoQ(); return; } this.abre({ tipo: 'conf', tam: 'sm', tom: 'brand', icone: 'enviar', volta: NOVO, titulo: 'Disparar para ' + empresas + '?', texto: 'Começa em ' + br(pri) + ', às 9h. Custa até ' + custo + '.', nomeOk: 'Disparar', varOk: 'primary', ok: lanca }); } },
+      balao: fm.t,
+
+      listas: s.listas.map((x, i) => ({ nome: x.nome, total: x.total, prontas: prontas(x), vazia: prontas(x) === 0, ini: iniciais(x.nome), tom: String(i % 5 + 1), classe: x.id === s.nova ? 'nova' : '', rotulo: prontas(x) + ' prontas em ' + x.nome + ', ver quem ficou de fora', usar: () => abreNovo({ lista: x.id }), ver: () => gente('info', prontas(x) + ' de ' + x.total + ' prontas', { linhas: REGRAS.map((y, j) => ({ nome: y, v: x.r[j] })).filter((y) => y.v) }) })),
+      abreBloq: () => gente('info', 'Bloqueados', { linhas: [{ nome: '(11) 9••••-6732', v: 'Sair' }, { nome: '(11) 9••••-4471', v: 'Não tenho interesse' }, { nome: '(11) 9••••-2038', v: 'Parar' }] }),
+      abreOp: () => gente('op', 'Nova operação', { tam: 'md' }),
+      op: { nome: op.nome, setNome: (x) => setOp({ nome: x.target.value }), planilha: !op.modo, salvos: !!op.modo,
+        modos: ['Planilha', 'Contatos salvos'].map((x, i) => ({ nome: x, on: sim(op.modo === i), usar: () => setOp({ modo: i }) })),
+        listas: s.listas.map((x) => ({ nome: x.nome, n: prontas(x) + ' prontas', on: op.sel.includes(x.id), troca: () => this.setState((y) => ({ op: { ...y.op, sel: y.op.sel.includes(x.id) ? y.op.sel.filter((v) => v !== x.id) : [...y.op.sel, x.id] } })) })),
+        temTotal: opN > 0, total: opN + (opN === 1 ? ' empresa' : ' empresas'), obs: op.modo ? opSel.length + (opSel.length === 1 ? ' lista' : ' listas') : op.fora ? op.fora + ' sem celular válido' : 'Todas com celular', trava: !op.nome.trim() || !opN,
+        ler: (x) => { const a = x.target.files && x.target.files[0]; if (!a) return; const nome = a.name.replace(/\.(csv|xlsx?)$/i, ''); if (/\.xlsx?$/i.test(a.name)) { this.setState((y) => ({ op: { ...y.op, nome: y.op.nome || nome, n: 96, fora: 4 } })); return; } a.text().then((tx) => { const ls = tx.split(/\r?\n/).filter((y) => y.trim()); if (ls.length && /cnpj/i.test(ls[0])) ls.shift(); const k = ls.filter((y) => /^(55)?\d{2}9\d{8}$/.test((y.split(/[;,]/)[2] || '').replace(/\D/g, ''))).length; this.setState((y) => ({ op: { ...y.op, nome: y.op.nome || nome, n: k, fora: ls.length - k } })); }); },
+        ir: (x) => { x.preventDefault(); if (!op.nome.trim() || !opN) return; const id = 'y' + (++this.seq); this.setState((y) => ({ listas: [{ id, nome: y.op.nome.trim(), total: opN, r: [0, 0, 0, 0, 0, 0] }, ...y.listas], nova: id, f: { ...y.f, lista: id }, op: { nome: '', modo: 0, n: null, fora: 0, sel: [] }, pop: NOVO, toast: '' })); } },
+      abreBusca: () => gente('busca', 'Buscar empresas'), abreImporta: () => gente('importa', 'Importar planilha'), abreMais: () => this.abre({ tipo: 'mais', titulo: 'Mais', tam: 'sm', tom: 'brand' }), maisOn: s.tela === 'mensagens' || s.tela === 'numero' ? 'page' : undefined,
+      b: { frase: s.b.frase, setFrase: (x) => this.setState({ b: { frase: x.target.value, filtro: '', nada: false, indo: false } }), filtro: s.b.filtro, achou: !!s.b.filtro, nada: s.b.nada, indo: sim(s.b.indo), rot: s.b.filtro ? 'Salvar lista' : 'Buscar',
+        ir: (x) => { x.preventDefault(); if (s.b.indo) return; const tx = limpo(s.b.frase);
+          if (s.b.filtro) { const id = 'y' + (++this.seq), nome = s.b.filtro; this.setState((y) => ({ listas: [{ id, nome, total: 24, r: [0, 0, 2, 0, 0, 0] }, ...y.listas], nova: id })); this.fecha(); this.diz('Lista salva'); return; }
+          const ramo = [['padaria', 'Padarias'], ['doce', 'Docerias'], ['confeitaria', 'Docerias'], ['pizzaria', 'Pizzarias'], ['restaurante', 'Restaurantes'], ['lanchonete', 'Lanchonetes'], ['presente', 'Lojas de presente'], ['cafe', 'Cafés']].find((y) => tx.includes(y[0]));
+          const cid = [['sao paulo', 'São Paulo'], ['campinas', 'Campinas'], ['santos', 'Santos'], ['guarulhos', 'Guarulhos'], ['curitiba', 'Curitiba'], ['belo horizonte', 'Belo Horizonte']].find((y) => tx.includes(y[0]));
+          if (!ramo || !cid) { this.setState({ b: { ...s.b, nada: true } }); return; }
+          this.setState({ b: { ...s.b, indo: true, nada: false } }); this.prazos.push(setTimeout(() => this.setState((y) => ({ b: { ...y.b, indo: false, filtro: y.b.indo ? ramo[1] + ' em ' + cid[1] : '' } })), 900)); } },
+      i: { nome: s.i.nome, setNome: (x) => this.setState({ i: { ...s.i, nome: x.target.value } }), leu: s.i.n !== null, txt: s.i.n + (s.i.n === 1 ? ' empresa' : ' empresas'), fora: s.i.fora ? s.i.fora + ' sem celular válido' : 'Todas com celular', trava: !s.i.n || !s.i.nome.trim(),
+        ler: (x) => { const a = x.target.files && x.target.files[0]; if (!a) return; a.text().then((tx) => { const ls = tx.split(/\r?\n/).filter((y) => y.trim()); if (ls.length && /cnpj/i.test(ls[0])) ls.shift(); const k = ls.filter((y) => /^(55)?\d{2}9\d{8}$/.test((y.split(/[;,]/)[2] || '').replace(/\D/g, ''))).length; this.setState((y) => ({ i: { nome: y.i.nome || a.name.replace(/\.csv$/i, ''), n: k, fora: ls.length - k } })); }); },
+        ir: (x) => { x.preventDefault(); const id = 'y' + (++this.seq); this.setState((y) => ({ listas: [{ id, nome: y.i.nome.trim(), total: y.i.n, r: [0, 0, 0, 0, 0, 0] }, ...y.listas], nova: id })); this.fecha(); this.diz('Planilha importada'); } },
+
+      m: { vendo: !mn, criando: !!mn, criar: () => this.setState({ mNovo: { nome: '', tipo: 'marketing', texto: '' } }), sair: () => this.setState({ mNovo: null }), lista: s.msgs.map((x) => ({ nome: x.nome, st: STM[x.st][0], tom: STM[x.st][1], on: sim(x.id === mv.id), sel: x.id === mv.id ? 'sel' : '', ver: () => this.setState({ mSel: x.id }) })),
+        nome: mn ? mn.nome : '', setNome: (x) => setM({ nome: x.target.value }), tipo: mn ? mn.tipo : 'marketing', setTipo: (x) => setM({ tipo: x.target.value }), texto: mn ? mn.texto : '', setTexto: (x) => setM({ texto: x.target.value }), promo, trava: !mn || !mn.nome.trim() || !mn.texto.trim() || promo,
+        enviar: (x) => { x.preventDefault(); const id = 'z' + (++this.seq); this.setState((y) => ({ msgs: [{ id, nome: mn.nome.trim(), st: 'espera', c: mn.tipo === 'utilidade' ? 3.5 : 32, t: comFrase(mn.texto) }, ...y.msgs], mSel: id, mNovo: null })); this.diz('Enviada para aprovação da Meta'); } },
+      balaoM: mn ? comFrase(mn.texto) : mv.t,
+
+      painel: s.painel, busca: s.busca, setBusca: (x) => this.setState({ busca: x.target.value }), voltaLista: () => this.setState({ painel: 'list' }), resp: lista, semResp: !lista.length,
+      filtros: [['Todas', R.length], ['Novas', novas], ['Saíram', R.filter((x) => x[5]).length]].map((x, i) => ({ nome: x[0], n: x[1], on: sim(s.filtro === i), usar: () => this.setState({ filtro: i }) })),
+      conv: { quem: rc[0], ini: iniciais(rc[0]), tom: String(s.conv % 5 + 1), fone: '(11) 9••••-' + rc[3], dia: rc[2] === 'ontem' ? 'Ontem' : 'Hoje', enviada: s.msgs.find((x) => x.id === 'm1').t, saiu: rc[4], texto: rc[1], h2: rc[6] || rc[2], saida: !!rc[5], st: rc[5] ? 'Bloqueada' : 'Respondeu', stTom: rc[5] ? 'warning' : 'success' },
+
+      qTom: q === 'verde' ? 'success' : q === 'amarela' ? 'warning' : 'danger', qTxt: q === 'verde' ? 'Qualidade boa' : q === 'amarela' ? 'Qualidade em queda' : 'Qualidade ruim',
+      medidas: [{ nome: 'Hoje', v: hoje, de: String(LIMITE), p: hoje / LIMITE * 100 }, { nome: 'Últimas 24 horas', v: 98, de: '250', p: 39.2 }, { nome: 'Plano do mês', v: 392 + s.k, de: '2.000', p: (392 + s.k) / 20 }],
+      degraus: [30, 60, 120, 250].map((x, i) => ({ i: i + 1, n: x, st: i < 2 ? 'done' : i === 2 ? 'current' : 'todo', d: i < 2 ? 'Feito' : i === 2 ? 'Agora' : 'Próximo' })),
+      hj: { e, l, r: rr },
+      perfilN: s.perfil.filter(Boolean).length, perfil: ['Logo', 'Descrição', 'Horário', 'Endereço', 'Site'].map((x, i) => ({ nome: x, on: s.perfil[i], troca: () => this.setState((y) => ({ perfil: y.perfil.map((v, j) => j === i ? !v : v) })) })),
+
+      aberto: !!s.pop && (p.tipo !== 'det' || !!dc), fecha, tecla: (x) => this.tab(x), refModal: this.refModal,
+      md: { titulo: md0.titulo || '', tam: md0.tam || 'md', tom: md0.tom || 'brand', temIcone: !!md0.icone, iEnviar: md0.icone === 'enviar', iAlerta: md0.icone === 'alerta', iGente: md0.icone === 'gente', novo: p.tipo === 'novo', foi: p.tipo === 'foi', pend: p.tipo === 'pend', det: p.tipo === 'det', conf: p.tipo === 'conf', info: p.tipo === 'info', busca: p.tipo === 'busca', importa: p.tipo === 'importa', op: p.tipo === 'op', mais: p.tipo === 'mais', t1: p.t1 || '', t2: p.t2 || '', texto: p.texto || '', linhas: p.linhas || [], ok: p.ok || fecha, nomeOk: p.nomeOk || '', varOk: p.varOk || 'primary' },
+      temToast: !!s.toast, toast: s.toast
+    };
+  }
+}
+</script>
+</body>
+</html>
