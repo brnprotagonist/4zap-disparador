@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Botao, CabecalhoPagina, Etiqueta, Vazio } from '@/components/ui';
 import { hojeEmBrasilia } from '@/lib/painel/datas';
 import { ErroPedido, pedirJson } from '@/lib/painel/pedir-json';
+import { plural } from '@/lib/painel/plural';
 import type { DadosNumero } from '@/lib/numero/tipos';
 import {
   DESCRICAO_NUMERO,
@@ -16,7 +17,7 @@ import {
   ultimosDias,
 } from '@/lib/numero/tela';
 import { ROTULOS_QUALIDADE } from '@/lib/protecoes/qualidade';
-import { SecaoAquecimento, SinaisDoNumero } from './aquecimento';
+import { SecaoAquecimento } from './aquecimento';
 import { Medidor } from './medidor';
 import { PerfilWhatsApp } from './perfil-whatsapp';
 import estilos from './numero.module.css';
@@ -100,6 +101,16 @@ function PainelNumero({ dados, aoMudar }: { dados: DadosNumero; aoMudar: () => v
   const linhas = ultimosDias(dados.relatorio, hojeEmBrasilia());
   const relatorio = relatorioOrdenado(dados.relatorio);
   const qualidade = dados.qualidadeNumero ? ROTULOS_QUALIDADE[dados.qualidadeNumero] : 'não lida';
+  const { sinais } = dados.aquecimento;
+  const limiteHoje =
+    sinais.limiteDiario === 0
+      ? 'Nenhuma empresa hoje'
+      : `${plural(sinais.limiteDiario, 'empresa', 'empresas')} por dia`;
+  const uso = dados.uso;
+  const usoValor = uso ? uso.mensagem.replace(/^Uso da Kapso no mês:\s*/, '') : 'não lido';
+  const campanhas = dados.campanhasComAviso;
+  const campanhasValor =
+    campanhas.length === 0 ? 'Nenhuma' : plural(campanhas.length, 'campanha', 'campanhas');
 
   return (
     <>
@@ -216,43 +227,69 @@ function PainelNumero({ dados, aoMudar }: { dados: DadosNumero; aoMudar: () => v
           </ul>
         ) : null}
 
-        <section className="perfil-block" aria-labelledby="titulo-qualidade">
-          <h2 id="titulo-qualidade">Qualidade</h2>
-          <p>{DESCRICAO_NUMERO}</p>
-          <p>
-            Qualidade do Número: <strong>{qualidade}</strong>
-            {dados.limiteTier ? ` · limite da Meta: ${dados.limiteTier}` : ''}
-          </p>
-          {dados.campanhasComAviso.length > 0 ? (
-            <ul role="alert" aria-label="Campanhas pausadas ou paradas" className={estilos.lista}>
-              {dados.campanhasComAviso.map((campanha) => (
-                <li key={campanha.id}>
-                  {campanha.nome} ({campanha.status}): {campanha.aviso ?? 'pausada à mão.'}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>Nenhuma campanha pausada ou parada.</p>
-          )}
-        </section>
+        <div className="cols">
+          <section className="perfil-block" aria-labelledby="titulo-qualidade">
+            <div className="perfil-block-head">
+              <h2 id="titulo-qualidade">Qualidade e limites</h2>
+            </div>
+            <div className={estilos.linhas}>
+              <div className="linha">
+                <span>Qualidade</span>
+                <strong>
+                  {qualidade}
+                  {dados.limiteTier ? ` · limite da Meta: ${dados.limiteTier}` : ''}
+                </strong>
+              </div>
+              <div className="linha">
+                <span>Limite de hoje</span>
+                <strong>{limiteHoje}</strong>
+              </div>
+              <div className="linha">
+                <span>Últimas 24 horas</span>
+                <strong>
+                  {dados.enviados24h} de {dados.limite24h}
+                </strong>
+              </div>
+              <div className="linha">
+                <span>Uso da Kapso no mês</span>
+                <strong
+                  role={uso && uso.nivel !== 'ok' ? 'alert' : undefined}
+                  className={
+                    uso?.nivel === 'bloqueado'
+                      ? 'ui-field-error'
+                      : uso?.nivel === 'aviso'
+                        ? estilos.alertaAviso
+                        : undefined
+                  }
+                >
+                  {usoValor}
+                </strong>
+              </div>
+              <div className="linha">
+                <span>Dias seguidos de envio</span>
+                <strong>{sinais.diasSeguidosDeEnvio ?? 'não lido'}</strong>
+              </div>
+              <div className="linha">
+                <span>Campanhas pausadas ou paradas</span>
+                <strong>{campanhasValor}</strong>
+              </div>
+            </div>
+            {campanhas.length > 0 ? (
+              <ul role="alert" aria-label="Campanhas pausadas ou paradas" className={estilos.lista}>
+                {campanhas.map((campanha) => (
+                  <li key={campanha.id}>
+                    {campanha.nome} ({campanha.status}): {campanha.aviso ?? 'pausada à mão.'}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <p className="ui-metric-hint">
+              Empresas diferentes nas últimas 24 horas. A fila nunca passa desse limite; o que sobra
+              sai na rodada seguinte.
+            </p>
+            <p className="ui-metric-hint">{DESCRICAO_NUMERO}</p>
+          </section>
 
-        <section className={`perfil-block ${estilos.secao}`} aria-labelledby="titulo-limite">
-          <h2 id="titulo-limite">Limite de 24 horas</h2>
-          <p>
-            Empresas diferentes nas últimas 24 horas: {dados.enviados24h} de {dados.limite24h}. A
-            fila nunca passa desse limite; o que sobra sai na rodada seguinte.
-          </p>
-        </section>
-
-        <section className={`perfil-block ${estilos.secao}`} aria-labelledby="titulo-uso">
-          <h2 id="titulo-uso">Uso da Kapso</h2>
-          <p role={dados.uso && dados.uso.nivel !== 'ok' ? 'alert' : undefined}>
-            {dados.uso ? dados.uso.mensagem : 'Uso da Kapso no mês: não lido.'}
-          </p>
-        </section>
-
-        <div className={`perfil-block ${estilos.secao}`}>
-          <SinaisDoNumero sinais={dados.aquecimento.sinais} />
           <SecaoAquecimento aquecimento={dados.aquecimento} aoMudar={aoMudar} />
         </div>
       </div>
