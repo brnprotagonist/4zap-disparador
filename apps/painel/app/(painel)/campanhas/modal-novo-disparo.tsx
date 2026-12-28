@@ -5,25 +5,30 @@ import { Botao, Campo, Modal, Segmentado } from '@/components/ui';
 import { avisoDoDegrau } from '@/lib/aquecimento/trajetoria';
 import { formatarReais } from '@/lib/campanhas/custo';
 import {
+  AVISO_SO_PRIMEIRO_BALAO,
   DIAS_DE_INICIO,
+  DICA_DIAS_UTEIS,
   EXPLICACAO_BALAO_SEM_MODELO,
   MAX_DIAS_PROGRAMA,
   MODOS_ENVIO,
   calcularPrevisaoDisparo,
   formatarDiaMes,
   listarDiasDeInicio,
+  modeloAdmiteBalaoExtra,
   modelosEnviaveis,
   montarPedidoDisparo,
+  textoDetalheCusto,
   type EntradaPrevisaoDisparo,
   type ModoEnvio,
 } from '@/lib/campanhas/formulario';
 import type { OpcaoModelo, UsoKapsoMes } from '@/lib/campanhas/tipos';
 import { RITMO_PADRAO } from '@/lib/campanhas/validacao';
 import type { ModeloGuardado } from '@/lib/modelos/tipos';
+import { pedirJson } from '@/lib/painel/pedir-json';
+import { plural } from '@/lib/painel/plural';
 import { avaliarUsoKapsoMes } from '@/lib/protecoes/uso-kapso';
 import estilos from './campanhas.module.css';
 import { ModalConfirmacao } from './modal-confirmacao';
-import { pedirJson } from './pedir-json';
 import type { AquecimentoCarregado, ListaComProntas, ResultadoDisparo } from './tipos-ui';
 
 interface ModalNovoDisparoProps {
@@ -45,7 +50,7 @@ function numeroOuNaN(texto: string): number {
 }
 
 function textoEmpresas(quantidade: number): string {
-  return `${quantidade} ${quantidade === 1 ? 'empresa' : 'empresas'}`;
+  return plural(quantidade, 'empresa', 'empresas');
 }
 
 export function ModalNovoDisparo({
@@ -88,13 +93,13 @@ export function ModalNovoDisparo({
 
   useEffect(() => {
     let ativo = true;
-    fetch('/api/modelos')
-      .then((resposta) => (resposta.ok ? resposta.json() : { modelos: [] }))
-      .then((corpo: { modelos?: ModeloGuardado[] }) => {
+    pedirJson('/api/modelos')
+      .then((corpo) => {
         if (!ativo) return;
         const mapa: Record<string, ModeloGuardado> = {};
-        if (Array.isArray(corpo.modelos)) {
-          for (const modelo of corpo.modelos) {
+        const modelos = corpo.modelos as ModeloGuardado[] | undefined;
+        if (Array.isArray(modelos)) {
+          for (const modelo of modelos) {
             if (modelo && typeof modelo.id === 'string') mapa[modelo.id] = modelo;
           }
         }
@@ -154,6 +159,7 @@ export function ModalNovoDisparo({
 
   const aprovados = modeloEscolhido?.baloesAprovados ?? [1];
   const modelosVazios = modelos.length > 0 && modelosDisponiveis.length === 0;
+  const semBalaoExtra = modeloEscolhido !== null && !modeloAdmiteBalaoExtra(aprovados);
 
   function textoDaPrevia(): string {
     if (!modeloId) return 'Escolha a mensagem para ver a prévia.';
@@ -209,16 +215,7 @@ export function ModalNovoDisparo({
       ? 'O painel envia sozinho a mesma quantidade em cada dia.'
       : 'Envia só esta leva. O resto da lista fica pronto para você disparar quando quiser.';
 
-  const custoDetalhado =
-    previsao.ok && previsao.custo
-      ? `Custo previsto: ${
-          previsao.custo.categoria === 'marketing' ? 'Marketing' : 'Utilidade'
-        } — cerca de ${formatarReais(previsao.custo.custoPorBalaoCentavos)} por balão entregue × ${
-          previsao.custo.quantidade
-        } empresa(s) × ${previsao.custo.baloes} balão(ões) = ${formatarReais(
-          previsao.custo.totalCentavos,
-        )} previstos (${previsao.custo.mensagensPrevistas} mensagens).`
-      : null;
+  const custoDetalhado = previsao.ok && previsao.custo ? textoDetalheCusto(previsao.custo) : null;
 
   return (
     <>
@@ -261,7 +258,7 @@ export function ModalNovoDisparo({
               <option value="">Escolha uma lista…</option>
               {listas.map((lista) => (
                 <option key={lista.id} value={lista.id} disabled={lista.prontas === 0}>
-                  {`${lista.nome} (${lista.prontas} prontas)`}
+                  {`${lista.nome} (${plural(lista.prontas, 'pronta', 'prontas')})`}
                 </option>
               ))}
             </select>
@@ -343,11 +340,7 @@ export function ModalNovoDisparo({
                   }}
                 />
               </Campo>
-              <Campo
-                rotulo="Por quantos dias"
-                htmlFor="disparo-dias"
-                dica={`Padrão: 3 dias, cerca de 85 por dia. Só dias úteis, das 9h às 17h (horário de Brasília), espalhado; máx. 250 empresas por rodada.`}
-              >
+              <Campo rotulo="Por quantos dias" htmlFor="disparo-dias" dica={DICA_DIAS_UTEIS}>
                 <input
                   id="disparo-dias"
                   className="ui-input"
@@ -385,40 +378,46 @@ export function ModalNovoDisparo({
             </Campo>
           )}
 
-          <fieldset className={`${estilos.blocoBaloes} ${estilos.campoInteiro}`}>
-            <legend className={estilos.legenda}>Balões</legend>
-            <label className={estilos.checkLinha}>
-              <input type="checkbox" checked disabled readOnly />
-              <span>1º balão (o modelo aprovado — sempre enviado)</span>
-            </label>
-            {([2, 3] as const).map((balao) => {
-              const aprovado = aprovados.includes(balao);
-              return (
-                <label key={balao} className={estilos.checkLinha}>
-                  <input
-                    type="checkbox"
-                    disabled={!aprovado}
-                    checked={baloesExtras.includes(balao)}
-                    onChange={(evento) =>
-                      setBaloesExtras((atuais) =>
-                        evento.target.checked
-                          ? [...atuais, balao]
-                          : atuais.filter((atual) => atual !== balao),
-                      )
-                    }
-                  />
-                  <span>
-                    {balao}º balão {!aprovado ? `— ${EXPLICACAO_BALAO_SEM_MODELO}` : ''}
-                  </span>
-                </label>
-              );
-            })}
-            {!modeloEscolhido ? (
-              <p className={estilos.vazioSecao}>
-                Escolha a mensagem para ver quais balões podem sair.
-              </p>
-            ) : null}
-          </fieldset>
+          {semBalaoExtra ? (
+            <p className={`${estilos.vazioSecao} ${estilos.campoInteiro}`}>
+              {AVISO_SO_PRIMEIRO_BALAO}
+            </p>
+          ) : (
+            <fieldset className={`${estilos.blocoBaloes} ${estilos.campoInteiro}`}>
+              <legend className={estilos.legenda}>Balões</legend>
+              <label className={estilos.checkLinha}>
+                <input type="checkbox" checked disabled readOnly />
+                <span>1º balão (o modelo aprovado — sempre enviado)</span>
+              </label>
+              {([2, 3] as const).map((balao) => {
+                const aprovado = aprovados.includes(balao);
+                return (
+                  <label key={balao} className={estilos.checkLinha}>
+                    <input
+                      type="checkbox"
+                      disabled={!aprovado}
+                      checked={baloesExtras.includes(balao)}
+                      onChange={(evento) =>
+                        setBaloesExtras((atuais) =>
+                          evento.target.checked
+                            ? [...atuais, balao]
+                            : atuais.filter((atual) => atual !== balao),
+                        )
+                      }
+                    />
+                    <span>
+                      {balao}º balão {!aprovado ? `— ${EXPLICACAO_BALAO_SEM_MODELO}` : ''}
+                    </span>
+                  </label>
+                );
+              })}
+              {!modeloEscolhido ? (
+                <p className={estilos.vazioSecao}>
+                  Escolha a mensagem para ver quais balões podem sair.
+                </p>
+              ) : null}
+            </fieldset>
+          )}
 
           <Campo
             rotulo="Nome do disparo (opcional)"

@@ -55,6 +55,21 @@ export function formatarReais(totalCentavos: number): string {
 }
 
 /**
+ * Preço por balão em reais, sem arredondar centavos fracionados da utilidade
+ * (ex.: R$ 0,035). Compartilhado com o formulário de Modelo.
+ */
+export function formatarPrecoPorBalao(centavos: number): string {
+  return (centavos / 100)
+    .toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 3,
+    })
+    .replace(/\u00a0/g, ' ');
+}
+
+/**
  * Categoria que a Meta cobra: a aprovada, quando já existe; senão a
  * declarada no cadastro do modelo.
  */

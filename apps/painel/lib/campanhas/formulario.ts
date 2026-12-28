@@ -5,8 +5,14 @@
  * não divergirem; "Disparar uma vez" vira dias=1 e empresasPorDia=quantidade.
  */
 
-import { calcularCustoPrevisto, LIMITE_REGRAS, type PrevisaoCusto } from './custo';
+import {
+  calcularCustoPrevisto,
+  formatarPrecoPorBalao,
+  LIMITE_REGRAS,
+  type PrevisaoCusto,
+} from './custo';
 import { ehFeriadoNacional } from './feriados';
+import { plural } from '../painel/plural';
 import {
   diaIsoEmBrasilia,
   diaIsoValido,
@@ -28,6 +34,24 @@ export const MAX_DIAS_PROGRAMA = 30;
 
 export const EXPLICACAO_BALAO_SEM_MODELO =
   'sem modelo aprovado próprio — este balão ainda não pode ser enviado';
+
+export const DICA_DIAS_UTEIS = 'Só dias úteis, das 9h às 17h';
+
+export const AVISO_SO_PRIMEIRO_BALAO =
+  'Só o 1º balão pode sair: os outros ainda não têm modelo aprovado próprio.';
+
+export function modeloAdmiteBalaoExtra(baloesAprovados: readonly number[]): boolean {
+  return baloesAprovados.some((balao) => balao >= 2);
+}
+
+/** Linha detalhada do custo no resumo do Novo disparo, sem arredondar o preço por balão. */
+export function textoDetalheCusto(custo: PrevisaoCusto): string {
+  return `${formatarPrecoPorBalao(custo.custoPorBalaoCentavos)} por balão, ${plural(
+    custo.quantidade,
+    'empresa',
+    'empresas',
+  )}, ${plural(custo.baloes, 'balão', 'balões')}`;
+}
 
 const DIAS_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'] as const;
 
@@ -154,7 +178,7 @@ function baloesEscolhidos(
 }
 
 function textoEmpresas(quantidade: number): string {
-  return `${quantidade} ${quantidade === 1 ? 'empresa' : 'empresas'}`;
+  return plural(quantidade, 'empresa', 'empresas');
 }
 
 /**

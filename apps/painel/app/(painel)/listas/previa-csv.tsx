@@ -1,7 +1,7 @@
 'use client';
 
 import { ROTULOS_MOTIVO_RECUSA_CSV, type ResultadoAnaliseCsv } from '@/lib/listas/csv';
-import { mascararTelefonesNoTexto } from '@/lib/listas/operacoes';
+import { mascararTelefonesNoTexto, resumoPreviaCsv } from '@/lib/listas/operacoes';
 import { mascararTelefone } from '@/lib/telefone';
 import estilos from './listas.module.css';
 
@@ -16,9 +16,7 @@ export function PreviaCsv({ analise }: PreviaCsvProps) {
   return (
     <div className={estilos.bloco}>
       <h3 className={estilos.tituloSecao}>Prévia da planilha</h3>
-      <p>
-        {analise.totalLinhas} linha(s): {aceitas.length} aceita(s), {recusadas.length} recusada(s).
-      </p>
+      <p>{resumoPreviaCsv(analise.totalLinhas, aceitas.length, recusadas.length)}</p>
 
       {aceitas.length > 0 ? (
         <div className={estilos.tabelaWrap}>

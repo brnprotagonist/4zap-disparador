@@ -19,12 +19,12 @@ import {
 } from '@/lib/campanhas/tela';
 import type { CampanhaGuardada, OpcaoLista, OpcaoModelo, UsoKapsoMes } from '@/lib/campanhas/tipos';
 import type { ResumoAquecimento } from '@/lib/aquecimento/trajetoria';
+import { pedirJson } from '@/lib/painel/pedir-json';
 import estilos from './campanhas.module.css';
 import { ModalConfirmacao } from './modal-confirmacao';
 import { ModalDetalheDisparo } from './modal-detalhe-disparo';
 import { ModalNovoDisparo } from './modal-novo-disparo';
 import { ModalSucessoDisparo } from './modal-sucesso-disparo';
-import { pedirJson } from './pedir-json';
 import type {
   AquecimentoCarregado,
   DadosCampanhas,
@@ -132,10 +132,11 @@ export default function PainelCampanhas({
 
   useEffect(() => {
     let ativo = true;
-    fetch('/api/numero/aquecimento')
-      .then((resposta) => (resposta.ok ? resposta.json() : null))
-      .then((corpo: { resumo?: ResumoAquecimento | null } | null) => {
-        if (ativo && corpo) setAquecimento({ resumo: corpo.resumo ?? null });
+    pedirJson('/api/numero/aquecimento')
+      .then((corpo) => {
+        if (ativo) {
+          setAquecimento({ resumo: (corpo.resumo as ResumoAquecimento | null) ?? null });
+        }
       })
       .catch(() => {
         if (ativo) setAquecimento(null);

@@ -3,6 +3,13 @@
   padding: 5px 12px;
 }
 
+:global(span.ui-metric-value).ausente {
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+  letter-spacing: normal;
+  color: var(--ui-muted);
+}
+
 .degrauTexto {
   display: grid;
   line-height: 1.25;
@@ -75,6 +82,13 @@
   color: var(--ui-warning-ink);
   font-size: var(--ui-text-sm);
   overflow-wrap: anywhere;
+}
+
+.avisoLista {
+  margin: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
 }
 
 .status {

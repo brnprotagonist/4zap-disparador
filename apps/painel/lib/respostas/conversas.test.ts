@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   contarConversas,
   filtrarConversas,
+  linhaDeAvisoPausa,
   montarConversas,
   montarItensDaConversa,
   normalizarParaBusca,
+  podeMarcarComoLida,
   rotuloClassificacao,
 } from './conversas';
 import type { RespostaGuardada } from './tipos';
@@ -173,6 +175,27 @@ describe('busca e chips', () => {
 });
 
 describe('classificação e itens da conversa', () => {
+  it('só marca como lida a conversa aberta no painel de conversa', () => {
+    expect(podeMarcarComoLida(false, 'list')).toBe(false);
+    expect(podeMarcarComoLida(true, 'list')).toBe(false);
+    expect(podeMarcarComoLida(true, 'details')).toBe(false);
+    expect(podeMarcarComoLida(true, 'chat')).toBe(true);
+  });
+
+  it('monta o aviso de pausa em uma linha por Campanha', () => {
+    expect(
+      linhaDeAvisoPausa({
+        campanhaId: 'c1',
+        nomeCampanha: 'Padarias',
+        aviso: 'Pausada automaticamente: qualidade amarela no Número (exemplo fictício).',
+        codigoErro: 131049,
+        pausaEm: null,
+      }),
+    ).toBe(
+      'Padarias (erro 131049): Pausada automaticamente: qualidade amarela no Número (exemplo fictício).',
+    );
+  });
+
   it('rotula a classificação nula como aguardando', () => {
     expect(rotuloClassificacao(null)).toBe('aguardando classificação');
     expect(rotuloClassificacao('nao_tenho_interesse')).toBe('não tenho interesse');

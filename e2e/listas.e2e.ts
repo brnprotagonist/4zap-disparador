@@ -80,7 +80,7 @@ test('aba Operações importa CSV com prévia/recusadas, mostra prontas e adicio
 
   await dialogoImportar.getByLabel('Nome da lista', { exact: true }).fill(nomeLista);
   await dialogoImportar.getByRole('button', { name: 'Importar', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('importada com 1 empresa(s)', {
+  await expect(page.getByRole('status')).toContainText('importada com 1 empresa', {
     timeout: 30_000,
   });
 
@@ -90,9 +90,9 @@ test('aba Operações importa CSV com prévia/recusadas, mostra prontas e adicio
 
   // Detalhe das prontas: regras da lista limpa e celular mascarado.
   await linhaLista
-    .getByRole('button', { name: `1 prontas em ${nomeLista}, ver quem ficou de fora` })
+    .getByRole('button', { name: `1 pronta em ${nomeLista}, ver quem ficou de fora` })
     .click();
-  const dialogoDetalhe = page.getByRole('dialog', { name: '1 de 1 prontas', exact: true });
+  const dialogoDetalhe = page.getByRole('dialog', { name: '1 de 1 pronta', exact: true });
   await expect(dialogoDetalhe).toBeVisible();
   await expect(
     dialogoDetalhe.getByRole('heading', { name: 'Removidas por regra', exact: true }),

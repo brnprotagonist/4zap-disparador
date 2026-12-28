@@ -1,7 +1,7 @@
 import { mascararTelefone } from '../telefone';
 import { dataHoraEmBrasilia, horaEmBrasilia, rotuloDoDiaEmBrasilia } from '../painel/apresentacao';
 import { ehRotuloOptOut, ROTULOS_RESPOSTA, type RotuloResposta } from './classificador';
-import type { RespostaGuardada } from './tipos';
+import type { AvisoPausaCampanha, RespostaGuardada } from './tipos';
 
 export type FiltroConversas = 'todas' | 'novas' | 'sairam';
 
@@ -135,6 +135,25 @@ export function filtrarConversas(
 
 export function rotuloClassificacao(classificacao: RotuloResposta | null): string {
   return classificacao === null ? 'aguardando classificação' : ROTULOS_RESPOSTA[classificacao];
+}
+
+/**
+ * Só marca como lida a conversa que a pessoa abriu no painel de conversa.
+ * No celular, ver a lista não abre nem marca nenhuma conversa.
+ */
+export function podeMarcarComoLida(aberta: boolean, painel: 'list' | 'chat' | 'details'): boolean {
+  return aberta && painel === 'chat';
+}
+
+const FUSO_BRASILIA = { timeZone: 'America/Sao_Paulo' } as const;
+
+/** Uma linha compacta por Campanha para o aviso de pausa da aba Respostas. */
+export function linhaDeAvisoPausa(aviso: AvisoPausaCampanha): string {
+  const codigo = aviso.codigoErro !== null ? ` (erro ${aviso.codigoErro})` : '';
+  const quando = aviso.pausaEm
+    ? ` — pausou em ${new Date(aviso.pausaEm).toLocaleString('pt-BR', FUSO_BRASILIA)}`
+    : '';
+  return `${aviso.nomeCampanha}${codigo}: ${aviso.aviso}${quando}`;
 }
 
 export type ItemConversa =

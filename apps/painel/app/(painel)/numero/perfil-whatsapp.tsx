@@ -10,6 +10,7 @@ import {
   type ChaveItemPerfil,
 } from '@/lib/protecoes/perfil';
 import { alternarItemPerfil, contarItensMarcados, reverterItemSeAinda } from '@/lib/numero/tela';
+import { ErroPedido, pedirJson } from '@/lib/painel/pedir-json';
 import estilos from './numero.module.css';
 
 interface PerfilWhatsAppProps {
@@ -39,23 +40,18 @@ export function PerfilWhatsApp({ perfilInicial }: PerfilWhatsAppProps) {
     const salvar = async () => {
       let salvou = false;
       try {
-        const resposta = await fetch('/api/numero/perfil', {
+        await pedirJson('/api/numero/perfil', perfilRef.current, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(perfilRef.current),
+          erroPadrao: 'Não foi possível salvar.',
         });
-        const corpo = (await resposta.json().catch(() => ({}))) as { erros?: string[] };
-        if (!resposta.ok) {
-          throw new Error(corpo.erros?.[0] ?? 'Não foi possível salvar.');
-        }
         salvou = true;
       } catch (falha) {
         const texto =
-          falha instanceof TypeError
-            ? 'Não foi possível falar com o servidor.'
-            : falha instanceof Error
-              ? falha.message
-              : 'Não foi possível salvar.';
+          falha instanceof ErroPedido
+            ? falha.message
+            : falha instanceof Error && falha.name === 'AbortError'
+              ? 'Não foi possível salvar.'
+              : 'Não foi possível falar com o servidor.';
         ultimoErroRef.current = texto;
         setErro(texto);
         const revertido = reverterItemSeAinda(

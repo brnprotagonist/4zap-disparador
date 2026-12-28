@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { calcularCustoPrevisto, formatarPrecoPorBalao } from './custo';
 import {
+  AVISO_SO_PRIMEIRO_BALAO,
+  DICA_DIAS_UTEIS,
   calcularPrevisaoDisparo,
   formatarDiaMes,
   listarDiasDeInicio,
+  modeloAdmiteBalaoExtra,
   modelosEnviaveis,
   montarPedidoDisparo,
+  textoDetalheCusto,
   type EntradaPrevisaoDisparo,
 } from './formulario';
 import type { OpcaoModelo } from './tipos';
@@ -94,6 +99,33 @@ describe('modelosEnviaveis', () => {
       { ...base, id: 'm3', nome: 'C', status: 'rejeitado' },
     ];
     expect(modelosEnviaveis(modelos).map((m) => m.id)).toEqual(['m1']);
+  });
+});
+
+describe('textos do Novo disparo', () => {
+  it('preço por balão mantém os 3 decimais da utilidade', () => {
+    expect(formatarPrecoPorBalao(3.5)).toBe('R$ 0,035');
+    expect(formatarPrecoPorBalao(32)).toBe('R$ 0,32');
+  });
+
+  it('detalha o custo por balão, empresas e balões com singular e plural', () => {
+    const utilidade = calcularCustoPrevisto({ categoria: 'utilidade', quantidade: 1, baloes: 1 });
+    expect(textoDetalheCusto(utilidade)).toBe('R$ 0,035 por balão, 1 empresa, 1 balão');
+    const marketing = calcularCustoPrevisto({ categoria: 'marketing', quantidade: 3, baloes: 2 });
+    expect(textoDetalheCusto(marketing)).toBe('R$ 0,32 por balão, 3 empresas, 2 balões');
+  });
+
+  it('fixa a dica dos dias úteis e o aviso de só o 1º balão', () => {
+    expect(DICA_DIAS_UTEIS).toBe('Só dias úteis, das 9h às 17h');
+    expect(AVISO_SO_PRIMEIRO_BALAO).toBe(
+      'Só o 1º balão pode sair: os outros ainda não têm modelo aprovado próprio.',
+    );
+  });
+
+  it('só admite balão extra quando o Modelo tem 2º ou 3º aprovado', () => {
+    expect(modeloAdmiteBalaoExtra([1])).toBe(false);
+    expect(modeloAdmiteBalaoExtra([1, 2])).toBe(true);
+    expect(modeloAdmiteBalaoExtra([1, 3])).toBe(true);
   });
 });
 

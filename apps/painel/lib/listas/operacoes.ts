@@ -1,4 +1,5 @@
 import { normalizarTelefoneBrasil } from '@4zap/empresas';
+import { plural } from '../painel/plural';
 import { mascararTelefone } from '../telefone.js';
 
 /** Caminho do disparo novo a partir de uma Lista (Operação). */
@@ -7,11 +8,15 @@ export function caminhoDisparo(listaId: string): string {
 }
 
 export function rotuloEmpresas(quantidade: number): string {
-  return `${quantidade} ${quantidade === 1 ? 'empresa' : 'empresas'}`;
+  return plural(quantidade, 'empresa', 'empresas');
 }
 
 export function rotuloBloqueados(quantidade: number): string {
-  return `${quantidade} ${quantidade === 1 ? 'bloqueado' : 'bloqueados'}`;
+  return plural(quantidade, 'bloqueado', 'bloqueados');
+}
+
+export function rotuloProntas(quantidade: number): string {
+  return plural(quantidade, 'pronta', 'prontas');
 }
 
 export interface ListaComEmpresas {
@@ -38,7 +43,7 @@ export function resumoUniao(
   return {
     quantidadeListas,
     totalEmpresas,
-    observacao: `${quantidadeListas} ${quantidadeListas === 1 ? 'lista' : 'listas'}`,
+    observacao: plural(quantidadeListas, 'lista', 'listas'),
     rotuloTotal: rotuloEmpresas(totalEmpresas),
   };
 }
@@ -50,12 +55,18 @@ export interface ResumoPlanilha {
 
 export function resumoPlanilha(aceitas: number, recusadas: number): ResumoPlanilha {
   return {
-    observacao:
-      recusadas > 0
-        ? `${recusadas} ${recusadas === 1 ? 'recusada' : 'recusadas'}`
-        : 'Todas aceitas',
+    observacao: recusadas > 0 ? plural(recusadas, 'recusada', 'recusadas') : 'Todas aceitas',
     rotuloTotal: rotuloEmpresas(aceitas),
   };
+}
+
+/** Frase da prévia do CSV com singular e plural corretos. */
+export function resumoPreviaCsv(totalLinhas: number, aceitas: number, recusadas: number): string {
+  return `${plural(totalLinhas, 'linha', 'linhas')}: ${plural(
+    aceitas,
+    'aceita',
+    'aceitas',
+  )}, ${plural(recusadas, 'recusada', 'recusadas')}.`;
 }
 
 export function podeCriarOperacao(nome: string, quantidadeEmpresas: number): boolean {

@@ -75,6 +75,19 @@ describe('descricaoDoDisparo', () => {
       'Tabela de dezembro, 0 respostas',
     );
   });
+
+  it('tira o ponto final do motivo da pausa antes da vírgula', () => {
+    const texto = descricaoDoDisparo(
+      campanha({
+        status: 'pausada',
+        avisoPausa: 'A mensagem recebeu bloqueios (fictício).',
+        primeiroDia: null,
+        ultimoDia: null,
+        respostas: 0,
+      }),
+    );
+    expect(texto).toBe('A mensagem recebeu bloqueios (fictício), Tabela de dezembro, 0 respostas');
+  });
 });
 
 describe('faixaDeDias', () => {

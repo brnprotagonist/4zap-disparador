@@ -8,11 +8,14 @@ import {
   resumoPlanilha,
   resumoUniao,
   rotuloEmpresas,
+  rotuloProntas,
 } from '@/lib/listas/operacoes';
+import { pedirJson } from '@/lib/painel/pedir-json';
 import { EntradaCsv } from './entrada-csv';
-import { pedirJson } from './pedir-json';
 import estilos from './listas.module.css';
 import type { ListaResumoUi } from './tipos';
+
+const ERRO_HTTP = (status: number) => `HTTP ${status}`;
 
 type ModoContatos = 'planilha' | 'salvos';
 
@@ -66,19 +69,27 @@ export function ModalNovaOperacao({ listas, aoFechar, aoCriar }: ModalNovaOperac
     setErro('');
     try {
       if (modo === 'planilha') {
-        const dados = await pedirJson('/api/listas/importar', {
-          nomeLista: nome.trim(),
-          textoCsv: texto,
-        });
+        const dados = await pedirJson(
+          '/api/listas/importar',
+          {
+            nomeLista: nome.trim(),
+            textoCsv: texto,
+          },
+          { erroPadrao: ERRO_HTTP },
+        );
         const listaId = typeof dados.listaId === 'string' ? dados.listaId : '';
         if (listaId.length === 0) throw new Error('Não foi possível criar a operação.');
         setCriando(false);
         aoCriar(listaId);
       } else {
-        const dados = await pedirJson('/api/listas/uniao', {
-          nome: nome.trim(),
-          listaIds: selecionadas,
-        });
+        const dados = await pedirJson(
+          '/api/listas/uniao',
+          {
+            nome: nome.trim(),
+            listaIds: selecionadas,
+          },
+          { erroPadrao: ERRO_HTTP },
+        );
         const lista = dados.lista as { id?: unknown } | undefined;
         const listaId = typeof lista?.id === 'string' ? lista.id : '';
         if (listaId.length === 0) throw new Error('Não foi possível criar a operação.');
@@ -178,7 +189,7 @@ export function ModalNovaOperacao({ listas, aoFechar, aoCriar }: ModalNovaOperac
                     />
                     <span className={estilos.checkNome}>{lista.nome}</span>
                     <span className={estilos.checkContagem}>
-                      {rotuloEmpresas(lista.quantidadeEmpresas)} · {lista.prontas} prontas
+                      {rotuloEmpresas(lista.quantidadeEmpresas)} · {rotuloProntas(lista.prontas)}
                     </span>
                   </label>
                 ))}
