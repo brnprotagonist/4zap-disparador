@@ -16,6 +16,8 @@ import {
   type OrigemNumero,
   type ResumoAquecimento,
 } from '../aquecimento/trajetoria';
+import { STATUS_ENVIADOS } from '../painel/envio-status';
+import { janelaDoDiaEmBrasilia } from './tela';
 import { LIMITE_META_24H } from '../protecoes/limite-24h';
 import { checklistVazio, type ChecklistPerfil } from '../protecoes/perfil';
 import { agruparRelatorioDiario, diaEmBrasilia } from '../protecoes/relatorio-diario';
@@ -78,6 +80,23 @@ async function lerRelatorio(supabase: ClienteAdmin, contaId: string, agora: Date
     saidasCriadasEm: (saidas.data ?? []).map((linha) => linha.criado_em as string),
     qualidadePorDia,
   });
+}
+
+async function contarEnviadosHoje(
+  supabase: ClienteAdmin,
+  contaId: string,
+  agora: Date,
+): Promise<number> {
+  const { inicio, fim } = janelaDoDiaEmBrasilia(agora);
+  const { count, error } = await supabase
+    .from('envios')
+    .select('id', { count: 'exact', head: true })
+    .eq('conta_id', contaId)
+    .in('status', [...STATUS_ENVIADOS])
+    .gte('enviado_em', inicio)
+    .lt('enviado_em', fim);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
 }
 
 async function lerCampanhasComAviso(
@@ -186,7 +205,8 @@ export async function carregarNumero(
   }
 
   const aquecimento = await lerAquecimento(supabase, contaId, qualidadeNumero, agora, avisos);
-  const [enviados24h, perfil, relatorio, campanhasComAviso] = await Promise.all([
+  const [enviadosHoje, enviados24h, perfil, relatorio, campanhasComAviso] = await Promise.all([
+    contarEnviadosHoje(supabase, contaId, agora),
     contarTelefones24h(supabase),
     lerPerfil(supabase, contaId),
     lerRelatorio(supabase, contaId, agora),
@@ -198,6 +218,7 @@ export async function carregarNumero(
     avisos,
     qualidadeNumero,
     limiteTier,
+    enviadosHoje,
     enviados24h,
     limite24h: LIMITE_META_24H,
     uso,
