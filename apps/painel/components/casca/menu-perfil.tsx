@@ -1,10 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Avatar, Icone } from '@/components/ui';
 
 interface MenuPerfilProps {
   email: string;
+  ehAdmin: boolean;
   sair: () => Promise<void>;
 }
 
@@ -13,7 +15,7 @@ function nomeDoAvatar(email: string): string {
   return local.replace(/[._-]+/g, ' ').trim() || 'Perfil';
 }
 
-export function MenuPerfil({ email, sair }: MenuPerfilProps) {
+export function MenuPerfil({ email, ehAdmin, sair }: MenuPerfilProps) {
   const [aberto, setAberto] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const gatilho = useRef<HTMLButtonElement>(null);
@@ -58,6 +60,19 @@ export function MenuPerfil({ email, sair }: MenuPerfilProps) {
             <span>{email}</span>
           </div>
           <div className="popover-sep" />
+          {ehAdmin ? (
+            <>
+              <Link
+                href="/admin"
+                className="popover-item"
+                role="menuitem"
+                onClick={() => setAberto(false)}
+              >
+                <Icone nome="grade" /> Admin da plataforma
+              </Link>
+              <div className="popover-sep" />
+            </>
+          ) : null}
           <form action={sair}>
             <button type="submit" className="popover-item" role="menuitem">
               <Icone nome="fechar" /> Sair
