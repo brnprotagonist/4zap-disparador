@@ -20,6 +20,12 @@ test('/admin responde 404 para quem não é admin da plataforma e não aparece n
 
   await expect(page.getByRole('link', { name: /admin/i })).toHaveCount(0);
 
+  await page.getByRole('button', { name: 'Perfil', exact: true }).click();
+  const menuPerfil = page.getByRole('menu', { name: 'Perfil', exact: true });
+  await expect(menuPerfil).toBeVisible();
+  await expect(menuPerfil.getByRole('menuitem', { name: /admin/i })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
   const resposta = await page.goto('/admin');
   expect(resposta?.status()).toBe(404);
 
@@ -32,4 +38,11 @@ test('/admin responde 404 para quem não é admin da plataforma e não aparece n
     expect(api.status(), metodo).toBe(inexistente.status());
     expect(await api.text(), metodo).toBe(corpoInexistente);
   }
+
+  const naoEncontrada = await page.goto('/endereco-que-nao-existe');
+  expect(naoEncontrada?.status()).toBe(404);
+  await expect(
+    page.getByRole('heading', { name: 'Página não encontrada', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ir para Hoje', exact: true })).toBeVisible();
 });
