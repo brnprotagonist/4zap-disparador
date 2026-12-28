@@ -248,7 +248,7 @@ export const CNAES_OFICIAIS: readonly (readonly [string, string])[] = [
   ['1091101', 'Fabricação de produtos de panificação industrial'],
   [
     '1091102',
-    'Fabricação de produtos de padaria e confeitaria com predominância  de produção própria',
+    'Fabricação de produtos de padaria e confeitaria com predominância de produção própria',
   ],
   ['1092900', 'Fabricação de biscoitos e bolachas'],
   ['1093701', 'Fabricação de produtos derivados do cacau e de chocolates'],
@@ -523,7 +523,7 @@ export const CNAES_OFICIAIS: readonly (readonly [string, string])[] = [
   ['2542000', 'Fabricação de artigos de serralheria, exceto esquadrias'],
   ['2543800', 'Fabricação de ferramentas'],
   ['2550101', 'Fabricação de equipamento bélico pesado, exceto veículos militares de combate'],
-  ['2550102', 'Fabricação de armas de fogo, outras armas  e munições'],
+  ['2550102', 'Fabricação de armas de fogo, outras armas e munições'],
   ['2591800', 'Fabricação de embalagens metálicas'],
   ['2592601', 'Fabricação de produtos de trefilados de metal padronizados'],
   ['2592602', 'Fabricação de produtos de trefilados de metal, exceto padronizados'],
@@ -1224,7 +1224,7 @@ export const CNAES_OFICIAIS: readonly (readonly [string, string])[] = [
   ],
   [
     '4711301',
-    'Comércio varejista de mercadorias em geral, com predominância de produtos alimentícios   hipermercados',
+    'Comércio varejista de mercadorias em geral, com predominância de produtos alimentícios hipermercados',
   ],
   [
     '4711302',

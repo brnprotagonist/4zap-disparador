@@ -79,22 +79,34 @@ describe('corrigirCnaeSugerido', () => {
     });
   });
 
+  it('mantém o código que existe quando a IA usa um nome solto', () => {
+    for (const [codigo, descricao] of [
+      ['4781400', 'Lojas de roupas'],
+      ['8630503', 'Clínicas médicas'],
+      ['8599604', 'Cursos profissionalizantes'],
+      ['4789004', 'Pet shop'],
+      ['8630504', 'Clínica odontológica'],
+    ] as const) {
+      expect(corrigirCnaeSugerido({ codigo, descricao })?.codigo).toBe(codigo);
+    }
+  });
+
   it('descarta item sem correspondência e remove código repetido', () => {
     expect(
-      corrigirCnaeSugerido({ codigo: '4789005', descricao: 'xyzzy nada disso' }),
+      corrigirCnaeSugerido({ codigo: '0000000', descricao: 'xyzzy nada disso' }),
     ).toBeUndefined();
     expect(
       corrigirCnaesSugeridos([
         { codigo: '8630402', descricao: 'Clínica odontológica' },
         { codigo: '8630504', descricao: 'Atividade odontológica' },
-        { codigo: '4789005', descricao: 'xyzzy nada disso' },
+        { codigo: '0000000', descricao: 'xyzzy nada disso' },
       ]),
     ).toEqual([{ codigo: '8630504', descricao: 'Atividade odontológica' }]);
   });
 
   it('quando tudo é descartado, validarFiltrosDaFrase usa o erro existente', () => {
     expect(() =>
-      validarFiltrosDaFrase({ cnaes: [{ codigo: '4789005', descricao: 'xyzzy nada disso' }] }),
+      validarFiltrosDaFrase({ cnaes: [{ codigo: '0000000', descricao: 'xyzzy nada disso' }] }),
     ).toThrow(new ErroIaFiltros('A IA não sugeriu nenhuma atividade (CNAE) válida para a frase.'));
   });
 });
