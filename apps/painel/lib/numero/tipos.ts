@@ -20,6 +20,8 @@ export interface DadosNumero {
   avisos: string[];
   qualidadeNumero: Qualidade | null;
   limiteTier: string | null;
+  /** Envios que saíram no dia corrente de Brasília. */
+  enviadosHoje: number;
   enviados24h: number;
   limite24h: number;
   uso: AvaliacaoUsoKapso | null;
