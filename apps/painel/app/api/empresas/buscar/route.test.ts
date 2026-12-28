@@ -56,3 +56,69 @@ describe('POST /api/empresas/buscar com CNAE fora da tabela oficial', () => {
     expect(obterClienteCnpja).toHaveBeenCalledOnce();
   });
 });
+
+describe('POST /api/empresas/buscar com cursor', () => {
+  it('recusa cursor inválido com 400 e não chama o CNPJá', async () => {
+    for (const cursor of ['http://outro.host/x', '../x', '', 123, 'a'.repeat(257)]) {
+      const resposta = await buscar.POST(pedido({ cnaes: ['4711302'], cursor }));
+      expect(resposta.status).toBe(400);
+    }
+    expect(obterClienteCnpja).not.toHaveBeenCalled();
+  });
+
+  it('continua exigindo login, Conta e permissão busca ao mandar cursor', async () => {
+    getUsuarioAtual.mockResolvedValue(null);
+    expect((await buscar.POST(pedido({ cnaes: ['4711302'], cursor: 'abc123' }))).status).toBe(401);
+
+    getUsuarioAtual.mockResolvedValue({ id: 'u1' });
+    obterContaIdDoUsuario.mockResolvedValue({ situacao: 'bloqueada' });
+    expect((await buscar.POST(pedido({ cnaes: ['4711302'], cursor: 'abc123' }))).status).toBe(403);
+
+    obterContaIdDoUsuario.mockResolvedValue({ situacao: 'ok', contaId: 'conta-1' });
+    contaTemRecursoOuNao.mockResolvedValue(false);
+    expect((await buscar.POST(pedido({ cnaes: ['4711302'], cursor: 'abc123' }))).status).toBe(404);
+    expect(obterClienteCnpja).not.toHaveBeenCalled();
+  });
+
+  it('repassa o cursor ao CNPJá e devolve o nextCursor', async () => {
+    const pesquisar = vi.fn().mockResolvedValue({
+      empresas: [],
+      total: 610,
+      nextCursor: 'proximo-cursor',
+      consultasCacheEstimadas: 50,
+    });
+    obterClienteCnpja.mockReturnValue({
+      pesquisar,
+      lerUso: vi.fn().mockReturnValue({ requisicoes: 2 }),
+    });
+
+    const resposta = await buscar.POST(
+      pedido({ cnaes: ['4711302'], limite: 50, cursor: 'cursor-atual' }),
+    );
+
+    expect(resposta.status).toBe(200);
+    expect(pesquisar).toHaveBeenCalledWith(expect.objectContaining({ cursor: 'cursor-atual' }));
+    const corpo = (await resposta.json()) as { nextCursor?: string; total: number };
+    expect(corpo.nextCursor).toBe('proximo-cursor');
+    expect(corpo.total).toBe(610);
+  });
+
+  it('primeira busca não manda cursor e omite nextCursor quando não há mais páginas', async () => {
+    const pesquisar = vi
+      .fn()
+      .mockResolvedValue({ empresas: [], total: 1, consultasCacheEstimadas: 1 });
+    obterClienteCnpja.mockReturnValue({
+      pesquisar,
+      lerUso: vi.fn().mockReturnValue({}),
+    });
+
+    const resposta = await buscar.POST(pedido({ cnaes: ['4711302'], limite: 50 }));
+
+    expect(resposta.status).toBe(200);
+    const filtros = pesquisar.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(filtros.cursor).toBeUndefined();
+    expect(filtros.limite).toBe(50);
+    const corpo = (await resposta.json()) as Record<string, unknown>;
+    expect('nextCursor' in corpo).toBe(false);
+  });
+});
