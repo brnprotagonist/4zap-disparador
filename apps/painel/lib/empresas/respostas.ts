@@ -31,6 +31,7 @@ export interface ListaSalva {
 export interface ResultadoBuscaUi {
   empresas: EmpresaResultado[];
   total: number;
+  nextCursor?: string;
   uso?: UsoCnpjaUi;
 }
 
@@ -91,8 +92,32 @@ export function lerResultadoBusca(dados: unknown): ResultadoBuscaUi {
     ? (bruto.empresas.filter(ehRegistro) as unknown as EmpresaResultado[])
     : [];
   const total = typeof bruto.total === 'number' ? bruto.total : empresas.length;
+  const nextCursor =
+    typeof bruto.nextCursor === 'string' && bruto.nextCursor.length > 0
+      ? bruto.nextCursor
+      : undefined;
   const uso = lerUsoCnpja(bruto.uso);
-  return uso === undefined ? { empresas, total } : { empresas, total, uso };
+  return {
+    empresas,
+    total,
+    ...(nextCursor !== undefined ? { nextCursor } : {}),
+    ...(uso !== undefined ? { uso } : {}),
+  };
+}
+
+/** Junta a página nova ao fim da lista, sem repetir CNPJ. */
+export function acumularEmpresas(
+  atuais: ReadonlyArray<EmpresaResultado>,
+  novas: ReadonlyArray<EmpresaResultado>,
+): EmpresaResultado[] {
+  const vistas = new Set(atuais.map((empresa) => empresa.cnpj));
+  const resultado = [...atuais];
+  for (const empresa of novas) {
+    if (vistas.has(empresa.cnpj)) continue;
+    vistas.add(empresa.cnpj);
+    resultado.push(empresa);
+  }
+  return resultado;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  acumularEmpresas,
   formatarCustoIa,
   formatarQuantidadeEmpresas,
   formatarUsoCnpja,
@@ -10,6 +11,7 @@ import {
   resumoDoFiltro,
   ROTULOS_SITUACAO,
   SITUACOES_DISPONIVEIS,
+  type EmpresaResultado,
 } from './respostas.js';
 
 const USO = {
@@ -97,6 +99,46 @@ describe('lerResultadoBusca', () => {
       total: 1,
     });
     expect(lerResultadoBusca(undefined)).toEqual({ empresas: [], total: 0 });
+  });
+
+  it('lê o nextCursor só quando vem como texto e o omite quando vazio', () => {
+    expect(lerResultadoBusca({ empresas: [], total: 610, nextCursor: 'abc123' }).nextCursor).toBe(
+      'abc123',
+    );
+    expect(lerResultadoBusca({ empresas: [], total: 610, nextCursor: '' })).toEqual({
+      empresas: [],
+      total: 610,
+    });
+    expect(lerResultadoBusca({ empresas: [], total: 610, nextCursor: null })).toEqual({
+      empresas: [],
+      total: 610,
+    });
+  });
+});
+
+describe('acumularEmpresas', () => {
+  const empresa = (cnpj: string): EmpresaResultado => ({
+    cnpj,
+    razaoSocial: `Empresa ${cnpj}`,
+    atividadeCodigo: '1091102',
+    atividadeDescricao: 'Panificação',
+    cidade: 'Campinas',
+    uf: 'SP',
+    situacaoCodigo: 'ACTIVE',
+    situacao: 'ativa',
+    ehMei: false,
+  });
+
+  it('acrescenta as novas ao fim sem repetir CNPJ', () => {
+    const atuais = [empresa('1'), empresa('2')];
+    const novas = [empresa('2'), empresa('3'), empresa('3'), empresa('4')];
+    expect(acumularEmpresas(atuais, novas).map((e) => e.cnpj)).toEqual(['1', '2', '3', '4']);
+  });
+
+  it('mantém a lista atual quando a página nova só repete CNPJs', () => {
+    const atuais = [empresa('1')];
+    expect(acumularEmpresas(atuais, [empresa('1')]).map((e) => e.cnpj)).toEqual(['1']);
+    expect(acumularEmpresas(atuais, [])).toEqual(atuais);
   });
 });
 

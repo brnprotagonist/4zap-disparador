@@ -15,7 +15,9 @@ do CNPJá sai daqui. Só o painel consome este pacote.
   API de localidades do IBGE, em `src/ibge.ts`) e telefones móveis
   (`phones.type.code.some=MOBILE`). Pagina por cursor, deduplica pelo
   CNPJ e devolve razão social, atividade, cidade/UF, situação e
-  celular em E.164 do Brasil (só celular; fixo é descartado).
+  celular em E.164 do Brasil (só celular; fixo é descartado). Com
+  `cursor` (validado por `ehCursorCnpjaValido`), pede só o cursor ao
+  CNPJá e devolve `nextCursor` quando há próxima página.
 - MEI (`ehMei` de cada empresa, em `src/mei.ts`): `true` para optante
   do SIMEI (`company.simei.optant`); sem o SIMEI, a natureza jurídica
   (`company.nature.id`) 213-5, Empresário Individual, conta como MEI e

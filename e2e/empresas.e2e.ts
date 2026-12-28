@@ -22,6 +22,13 @@ const EMPRESA_BUSCA = {
   ehMei: false,
 };
 
+const EMPRESA_BUSCA_2 = {
+  ...EMPRESA_BUSCA,
+  cnpj: '22333444000192',
+  razaoSocial: 'Padaria Segunda Página E2E',
+  celular: '+5519987654322',
+};
+
 test('modal Buscar empresas converte a frase, confere filtros e busca empresas', async ({
   page,
 }) => {
@@ -54,13 +61,36 @@ test('modal Buscar empresas converte a frase, confere filtros e busca empresas',
     });
   });
   await page.route('**/api/empresas/buscar', async (route) => {
+    const corpo = route.request().postDataJSON() as { cursor?: string };
+    if (corpo.cursor === undefined) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          empresas: [EMPRESA_BUSCA],
+          total: 2,
+          nextCursor: 'cursor-e2e-pagina-2',
+          consultasCacheEstimadas: 1,
+          uso: USO_CNPJA,
+        }),
+      });
+      return;
+    }
+    if (corpo.cursor !== 'cursor-e2e-pagina-2') {
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ erro: 'Cursor inesperado no E2E.' }),
+      });
+      return;
+    }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        empresas: [EMPRESA_BUSCA],
-        total: 1,
-        consultasCacheEstimadas: 1,
+        empresas: [EMPRESA_BUSCA, EMPRESA_BUSCA_2],
+        total: 2,
+        consultasCacheEstimadas: 2,
         uso: USO_CNPJA,
       }),
     });
@@ -103,9 +133,21 @@ test('modal Buscar empresas converte a frase, confere filtros e busca empresas',
   await expect(atividades).toHaveValue(/1091102/);
 
   await modal.getByRole('button', { name: 'Buscar empresas' }).click();
-  await expect(modal.getByText('1 empresa', { exact: true })).toBeVisible();
+  await expect(modal.getByRole('heading', { name: 'Resultados (1 de 2)' })).toBeVisible();
   await expect(modal.getByText('Padaria Exemplo E2E', { exact: true })).toBeVisible();
   await expect(modal.getByText(/Campinas\/SP/)).toBeVisible();
   await expect(modal.getByLabel('Nome da lista')).toBeVisible();
   await expect(modal.getByRole('button', { name: 'Salvar na operação' })).toBeVisible();
+
+  const carregarMais = modal.getByRole('button', { name: 'Carregar mais 50' });
+  await expect(carregarMais).toBeVisible();
+  await expect(
+    modal.getByText('Cada empresa carregada conta no plano grátis de 1.000 por mês.'),
+  ).toBeVisible();
+
+  await carregarMais.click();
+  await expect(modal.getByRole('heading', { name: 'Resultados (2 de 2)' })).toBeVisible();
+  await expect(modal.getByText('Padaria Segunda Página E2E', { exact: true })).toBeVisible();
+  await expect(modal.getByText('Padaria Exemplo E2E', { exact: true })).toBeVisible();
+  await expect(carregarMais).toHaveCount(0);
 });

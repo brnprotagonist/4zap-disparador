@@ -16,6 +16,7 @@ export {
   SITUACAO_DO_CODIGO_CNPJA,
   configuracaoCnpjaDeAmbiente,
   criarClienteCnpja,
+  ehCursorCnpjaValido,
   type ConfiguracaoCnpja,
   type EmpresaEncontrada,
   type FiltrosBuscaEmpresas,

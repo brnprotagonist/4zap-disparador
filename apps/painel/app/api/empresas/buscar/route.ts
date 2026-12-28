@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { contaTemRecursoOuNao, MENSAGEM_CONTA_BLOQUEADA } from '@/lib/conta/acesso';
-import { cnaesForaDaTabela, type FiltrosBuscaEmpresas, type SituacaoEmpresa } from '@4zap/empresas';
+import {
+  cnaesForaDaTabela,
+  ehCursorCnpjaValido,
+  type FiltrosBuscaEmpresas,
+  type SituacaoEmpresa,
+} from '@4zap/empresas';
 import { getUsuarioAtual } from '@/lib/supabase/server';
 import { obterClienteCnpja, obterContaIdDoUsuario } from '@/lib/empresas/servidor';
 
@@ -49,6 +54,10 @@ export async function POST(request: Request) {
     string,
     unknown
   >;
+  if (bruto.cursor !== undefined && !ehCursorCnpjaValido(bruto.cursor)) {
+    return NextResponse.json({ erro: 'Cursor de busca inválido.' }, { status: 400 });
+  }
+  const cursor = typeof bruto.cursor === 'string' ? bruto.cursor : undefined;
   const situacoes = listaDeTextos(bruto.situacoes).filter((item): item is SituacaoEmpresa =>
     SITUACOES.includes(item as SituacaoEmpresa),
   );
@@ -61,6 +70,7 @@ export async function POST(request: Request) {
     situacoes: situacoes.length > 0 ? situacoes : ['ativa'],
     limite: Math.min(Math.max(Math.trunc(limiteBruto), 1), 250),
     somenteCelular: bruto.somenteCelular === true,
+    ...(cursor !== undefined ? { cursor } : {}),
   };
   const cnaes = filtros.cnaes ?? [];
   const cidades = filtros.cidades ?? [];
@@ -87,6 +97,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       empresas: resultado.empresas,
       total: resultado.total,
+      ...(resultado.nextCursor !== undefined ? { nextCursor: resultado.nextCursor } : {}),
       consultasCacheEstimadas: resultado.consultasCacheEstimadas,
       uso: cliente.lerUso(),
     });
