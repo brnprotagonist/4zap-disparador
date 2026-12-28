@@ -1224,7 +1224,7 @@ export const CNAES_OFICIAIS: readonly (readonly [string, string])[] = [
   ],
   [
     '4711301',
-    'Comércio varejista de mercadorias em geral, com predominância de produtos alimentícios hipermercados',
+    'Comércio varejista de mercadorias em geral, com predominância de produtos alimentícios - hipermercados',
   ],
   [
     '4711302',
@@ -1726,7 +1726,7 @@ export const CNAES_OFICIAIS: readonly (readonly [string, string])[] = [
   ['8425600', 'Defesa civil'],
   ['8430200', 'Seguridade social obrigatória'],
   ['8511200', 'Educação infantil - creche'],
-  ['8512100', 'Educação infantil - préescola'],
+  ['8512100', 'Educação infantil - pré-escola'],
   ['8513900', 'Ensino fundamental'],
   ['8520100', 'Ensino médio'],
   ['8531700', 'Educação superior - graduação'],

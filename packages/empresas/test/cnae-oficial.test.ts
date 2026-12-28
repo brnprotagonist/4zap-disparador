@@ -91,6 +91,44 @@ describe('corrigirCnaeSugerido', () => {
     }
   });
 
+  // Respostas reais da IA em 2026-12-28: nome certo, código de outra atividade.
+  it.each([
+    ['4721102', 'Açougue', '4722901'],
+    ['4646001', 'Comércio atacadista de embalagens', '4686902'],
+    ['4761002', 'Comércio varejista de artigos de embalagens', '4789099'],
+    ['4723700', 'Comércio varejista de pescados e frutos do mar', '4722902'],
+    ['4781400', 'Comércio varejista de artigos de joalheria', '4783101'],
+    ['4781400', 'Comércio varejista de artigos de telefonia e comunicação', '4752100'],
+    ['4721102', 'Geladarias e sorveterias', '5611203'],
+    ['2221800', 'Fabricação de embalagens plásticas', '2222600'],
+    ['8513900', 'Educação infantil - pré-escola', '8512100'],
+    ['8531700', 'Ensino médio', '8520100'],
+    ['1811301', 'Impressão de material de segurança', '1812100'],
+    [
+      '4711302',
+      'Comércio varejista de mercadorias em geral, com predominância de produtos alimentícios - minimercados, mercearias e armazéns',
+      '4712100',
+    ],
+  ])('troca o %s de "%s" pelo %s', (codigo, descricao, esperado) => {
+    expect(corrigirCnaeSugerido({ codigo, descricao })?.codigo).toBe(esperado);
+  });
+
+  it('não troca varejo por atacado: sem atividade parecida, descarta', () => {
+    expect(
+      corrigirCnaeSugerido({
+        codigo: '4622300',
+        descricao: 'Comércio atacadista de papel e papelão em bruto',
+      })?.descricao ?? 'atacadista',
+    ).toContain('atacadista');
+    expect(
+      corrigirCnaeSugerido({ codigo: '4511101', descricao: 'Comércio a varejo de caminhões' }),
+    ).toBeUndefined();
+  });
+
+  it('sem descrição, mantém o código que existe', () => {
+    expect(corrigirCnaeSugerido({ codigo: '5611201', descricao: '' })?.codigo).toBe('5611201');
+  });
+
   it('descarta item sem correspondência e remove código repetido', () => {
     expect(
       corrigirCnaeSugerido({ codigo: '0000000', descricao: 'xyzzy nada disso' }),

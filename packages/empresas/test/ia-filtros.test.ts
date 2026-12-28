@@ -84,7 +84,7 @@ describe('validarFiltrosDaFrase', () => {
   it('descarta CNAE inválido, UF inválida e situação desconhecida', () => {
     const filtros = validarFiltrosDaFrase({
       cnaes: [
-        { codigo: '1091102', descricao: 'Panificação' },
+        { codigo: '1091102', descricao: 'Fabricação de produtos de padaria e confeitaria' },
         { codigo: '123', descricao: 'Curto demais' },
         { codigo: '1091102', descricao: 'Duplicado' },
       ],
