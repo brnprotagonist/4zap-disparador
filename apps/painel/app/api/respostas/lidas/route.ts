@@ -10,7 +10,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAXIMO_IDS = 100;
 
 /** Lê `{ respostaIds }` do corpo; null quando não é uma lista de 1 a 100 UUIDs. */
-export function lerRespostaIds(corpo: unknown): string[] | null {
+function lerRespostaIds(corpo: unknown): string[] | null {
   if (typeof corpo !== 'object' || corpo === null || Array.isArray(corpo)) return null;
   const { respostaIds } = corpo as Record<string, unknown>;
   if (!Array.isArray(respostaIds)) return null;
