@@ -1,21 +1,32 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { ABAS } from '../../apps/painel/lib/abas';
 
 // Spec da skill verify-painel. O nome não casa **/*.e2e.ts, então o
 // `pnpm test:e2e` normal (playwright.config.ts da raiz) a ignora; ela só roda
 // pela config própria desta pasta, chamada por scripts/verify-painel.mjs,
-// que cria o usuário fictício (VERIFY_EMAIL/VERIFY_PASSWORD, só em memória).
+// que cria o usuário fictício e semeia a Conta descartável (VERIFY_EMAIL/
+// VERIFY_PASSWORD, só em memória).
 function slug(rotulo: string): string {
   return rotulo
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-');
 }
 
-test('login, visita as abas visíveis pelos links e faz logout', async ({ page }, testInfo) => {
+const TITULO_HOJE = /^(Bom dia|Boa tarde|Boa noite)/;
+
+// O link de Respostas pode trazer um badge numérico no nome acessível.
+function nomeDoLink(rotulo: string): RegExp {
+  const escapado = rotulo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^${escapado}(?:\\s+\\d+)?$`);
+}
+
+test('login, navega pelo painel novo (desktop e mobile), fotografa telas e pop-ups e sai', async ({
+  page,
+}, testInfo) => {
   const email = process.env.VERIFY_EMAIL;
   const senha = process.env.VERIFY_PASSWORD;
   const dirEvidencia = process.env.VERIFY_EVIDENCE_DIR;
@@ -39,42 +50,10 @@ test('login, visita as abas visíveis pelos links e faz logout', async ({ page }
     });
   };
 
-  // Sem login: a aba volta para /login (proxy.ts); o print é esse estado.
-  await page.goto('/empresas');
-  await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
-  await expect(page.getByRole('heading', { name: 'Entrar no 4zap' })).toBeVisible();
-  await foto('00-login');
-
-  await page.getByLabel('E-mail').fill(email ?? '');
-  await page.getByLabel('Senha').fill(senha ?? '');
-  await page.getByRole('button', { name: 'Entrar' }).click();
-
-  // Empresas só existe com o recurso busca_cnpj: as abas visíveis são as do nav,
-  // e a aba inicial é a primeira delas.
-  const nav = page.getByRole('navigation', { name: 'Abas do painel' });
-  await expect(nav).toBeVisible();
-  const abasVisiveis = [];
-  for (const aba of ABAS) {
-    if ((await nav.getByRole('link', { name: aba.rotulo, exact: true }).count()) > 0) {
-      abasVisiveis.push(aba);
-    }
-  }
-  const inicial = abasVisiveis[0];
-  expect(inicial, 'nenhuma aba visível no nav depois do login').toBeDefined();
-  if (!abasVisiveis.some((aba) => aba.href === '/empresas')) {
-    const aviso = 'Conta sem busca_cnpj: aba Empresas fora do nav (esperado).';
-    testInfo.annotations.push({ type: 'aviso', description: aviso });
-    console.log(aviso);
-  }
-  await expect(page).toHaveURL(new RegExp(`${inicial?.href ?? ''}$`));
-  await expect(
-    page.getByRole('heading', { level: 1, name: inicial?.rotulo ?? '', exact: true }),
-  ).toBeVisible();
-
-  // A 390px um item da barra pode sobrepor o vizinho (ver gotcha em
-  // features/abas-do-painel.md): se o clique for interceptado, foco + Enter
-  // é o caminho de teclado — nunca clique forçado por coordenada.
-  const clicar = async (alvo: ReturnType<typeof page.getByRole>) => {
+  // A 390px um item da barra pode sobrepor o vizinho: se o clique for
+  // interceptado, foco + Enter é o caminho de teclado — nunca clique forçado
+  // por coordenada.
+  const clicar = async (alvo: Locator) => {
     try {
       await alvo.click({ timeout: 5_000 });
     } catch {
@@ -83,22 +62,141 @@ test('login, visita as abas visíveis pelos links e faz logout', async ({ page }
     }
   };
 
-  for (const aba of abasVisiveis) {
-    const link = page.getByRole('link', { name: aba.rotulo, exact: true });
-    await clicar(link);
-    await expect(page).toHaveURL(new RegExp(`${aba.href}$`));
-    await expect(
-      page.getByRole('heading', { level: 1, name: aba.rotulo, exact: true }),
-    ).toBeVisible();
-    await foto(slug(aba.rotulo));
+  const semRolagemHorizontal = async (tela: string) => {
+    const medidas = await page.evaluate(() => {
+      const elemento = document.scrollingElement ?? document.documentElement;
+      return { scrollWidth: elemento.scrollWidth, innerWidth: window.innerWidth };
+    });
+    expect(
+      medidas.scrollWidth,
+      `rolagem horizontal em ${tela} (${testInfo.project.name}): ${medidas.scrollWidth} > ${medidas.innerWidth}`,
+    ).toBeLessThanOrEqual(medidas.innerWidth);
+  };
+
+  const ehMobile = (page.viewportSize()?.width ?? 1440) <= 900;
+
+  const abrirMais = async () => {
+    await clicar(page.getByRole('button', { name: 'Mais', exact: true }));
+    const painel = page.getByRole('dialog', { name: 'Mais', exact: true });
+    await expect(painel).toBeVisible();
+    return painel;
+  };
+
+  const fecharDialogo = async (dialogo: Locator) => {
+    const fechar = dialogo.getByRole('button', { name: 'Fechar', exact: true });
+    if ((await fechar.count()) > 0) {
+      await clicar(fechar);
+    } else {
+      await page.keyboard.press('Escape');
+    }
+    await expect(dialogo).toBeHidden();
+  };
+
+  try {
+    // Sem login: a rota protegida volta para /login; o print é esse estado.
+    await page.goto('/empresas');
+    await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
+    await expect(page.getByRole('heading', { name: 'Entrar no 4zap', exact: true })).toBeVisible();
+    await semRolagemHorizontal('login');
+    await foto('00-login');
+
+    await page.getByLabel('E-mail').fill(email ?? '');
+    await page.getByLabel('Senha').fill(senha ?? '');
+    await clicar(page.getByRole('button', { name: 'Entrar', exact: true }));
+
+    await expect(page).toHaveURL(/\/hoje$/);
+    await expect(page.getByRole('heading', { level: 1, name: TITULO_HOJE })).toBeVisible();
+
+    if (ehMobile) {
+      await expect(page.getByRole('navigation', { name: 'Navegação' })).toBeVisible();
+    } else {
+      const menu = page.getByRole('complementary', { name: 'Menu principal' });
+      await expect(menu).toBeVisible();
+      await expect(menu.getByRole('navigation', { name: 'Páginas' })).toBeVisible();
+    }
+
+    for (const aba of ABAS) {
+      if (ehMobile) {
+        const navMobile = page.getByRole('navigation', { name: 'Navegação' });
+        await expect(navMobile).toBeVisible();
+        const linkDireto = navMobile.getByRole('link', { name: nomeDoLink(aba.rotulo) });
+        if ((await linkDireto.count()) > 0) {
+          await clicar(linkDireto);
+        } else {
+          const painel = await abrirMais();
+          await clicar(painel.getByRole('link', { name: nomeDoLink(aba.rotulo) }));
+          await expect(painel).toBeHidden();
+        }
+      } else {
+        const menu = page.getByRole('complementary', { name: 'Menu principal' });
+        const navPaginas = menu.getByRole('navigation', { name: 'Páginas' });
+        await expect(navPaginas).toBeVisible();
+        await clicar(navPaginas.getByRole('link', { name: nomeDoLink(aba.rotulo) }));
+      }
+
+      await expect(page).toHaveURL(new RegExp(`${aba.href}$`));
+      if (aba.href === '/hoje') {
+        await expect(page.getByRole('heading', { level: 1, name: TITULO_HOJE })).toBeVisible();
+      } else {
+        await expect(
+          page.getByRole('heading', { level: 1, name: aba.rotulo, exact: true }),
+        ).toBeVisible();
+      }
+      await semRolagemHorizontal(aba.rotulo);
+      await foto(slug(aba.rotulo));
+
+      if (aba.href === '/hoje') {
+        await page.goto('/hoje?pendencias=1');
+        await expect(page).toHaveURL(/\/hoje\?pendencias=1$/);
+        const dialogo = page.getByRole('dialog', { name: 'Esperando você', exact: true });
+        await expect(dialogo).toBeVisible();
+        await semRolagemHorizontal('hoje-pendencias');
+        await foto('hoje-pendencias');
+        await fecharDialogo(dialogo);
+      }
+
+      if (aba.href === '/campanhas') {
+        await page.goto('/campanhas?novo=1');
+        await expect(page).toHaveURL(/\/campanhas\?novo=1$/);
+        const dialogo = page.getByRole('dialog', { name: 'Novo disparo', exact: true });
+        await expect(dialogo).toBeVisible();
+        await semRolagemHorizontal('disparos-novo');
+        await foto('disparos-novo');
+        await fecharDialogo(dialogo);
+      }
+
+      if (aba.href === '/listas') {
+        await clicar(page.getByRole('button', { name: 'Nova operação', exact: true }));
+        const dialogo = page.getByRole('dialog', { name: 'Nova operação', exact: true });
+        await expect(dialogo).toBeVisible();
+        await semRolagemHorizontal('operacoes-nova');
+        await foto('operacoes-nova');
+        await fecharDialogo(dialogo);
+      }
+
+      if (aba.href === '/modelos') {
+        await clicar(page.getByRole('button', { name: 'Nova mensagem', exact: true }));
+        await expect(page.getByLabel('Nome', { exact: true })).toBeVisible();
+        await semRolagemHorizontal('mensagens-nova');
+        await foto('mensagens-nova');
+      }
+    }
+
+    if (ehMobile) {
+      const painel = await abrirMais();
+      await clicar(painel.getByRole('button', { name: 'Sair', exact: true }));
+    } else {
+      await clicar(page.getByRole('button', { name: 'Perfil', exact: true }));
+      const menuPerfil = page.getByRole('menu', { name: 'Perfil', exact: true });
+      await expect(menuPerfil).toBeVisible();
+      await clicar(menuPerfil.getByRole('menuitem', { name: 'Sair', exact: true }));
+    }
+    await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
+    await expect(page.getByRole('heading', { name: 'Entrar no 4zap', exact: true })).toBeVisible();
+  } finally {
+    writeFileSync(
+      join(dirEvidencia ?? '', `console-erros-${testInfo.project.name}.txt`),
+      errosConsole.length ? `${errosConsole.join('\n')}\n` : 'nenhum erro de console\n',
+    );
   }
-
-  await clicar(page.getByRole('button', { name: 'Sair' }));
-  await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
-  await expect(page.getByRole('heading', { name: 'Entrar no 4zap' })).toBeVisible();
-
-  writeFileSync(
-    join(dirEvidencia ?? '', `console-erros-${testInfo.project.name}.txt`),
-    errosConsole.length ? `${errosConsole.join('\n')}\n` : 'nenhum erro de console\n',
-  );
 });

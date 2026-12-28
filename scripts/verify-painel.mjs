@@ -2,8 +2,10 @@
 //
 // Fluxo: lê ~/.4zap/.env (sem imprimir valores) -> aplica migrations pendentes
 // no projeto 4zap -> cria usuário+Conta fictícios via API admin (service_role)
-// -> roda o Playwright (e2e/verify-painel/) que sobe o painel, faz login,
-// visita as abas e tira screenshots em desktop e mobile -> apaga o que criou.
+// -> semeia dados fictícios da própria Conta pela REST (service_role) -> roda
+// o Playwright (e2e/verify-painel/) que sobe o painel, faz login, caminha pela
+// navegação nova em desktop e mobile e tira screenshots -> apaga tudo pelo id
+// da Conta criada e confere contagem 0 em cada tabela semeada.
 //
 // Rodar a partir da raiz do repo: node scripts/verify-painel.mjs
 import { Buffer } from 'node:buffer';
@@ -17,6 +19,12 @@ import process from 'node:process';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { URL, fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
+import {
+  linhasParaInserir,
+  montarSeed,
+  ORDEM_EXCLUSAO,
+  TABELAS_SEED,
+} from './verify-painel-dados.mjs';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REF_PROJETO_4ZAP = 'bdixxbivccwhshdevtnk'; // AGENTS.md: projeto Supabase `4zap`, sa-east-1.
@@ -283,29 +291,100 @@ async function criarUsuarioEConta(email, senha, registrar) {
   return { userId, contaId };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function validarUuid(valor) {
+  if (!UUID.test(valor ?? '')) throw new Error('id de Conta inválido para operação no banco.');
+}
+
+// Semeia só linhas da Conta criada por esta execução, pela REST com a
+// service_role (migration 0006 dá os grants). A ordem e o status final das
+// Campanhas são conferidos antes de qualquer INSERT: nunca pode existir
+// Campanha 'ativa' que o pg_cron da produção reivindique.
+async function semear(contaId) {
+  validarUuid(contaId);
+  const seed = montarSeed(contaId, new Date());
+  for (const campanha of seed.campanhas) {
+    if (campanha.status === 'ativa') {
+      throw new Error('seed recusado: Campanha ativa poderia ser enviada pela fila de produção.');
+    }
+  }
+  const campanhaPorId = new Map(seed.campanhas.map((campanha) => [campanha.id, campanha]));
+  for (const envio of seed.envios) {
+    if (envio.status === 'na_fila' && campanhaPorId.get(envio.campanha_id)?.status !== 'pausada') {
+      throw new Error('seed recusado: Envio na_fila só pode existir em Campanha pausada.');
+    }
+  }
+  for (const [tabela, linhas] of linhasParaInserir(seed)) {
+    if (linhas.length === 0) continue;
+    const resposta = await rest(`/rest/v1/${tabela}`, {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify(linhas),
+    });
+    if (resposta.status !== 201) {
+      const detalhe =
+        typeof resposta.corpo === 'string'
+          ? resposta.corpo.slice(0, 300)
+          : JSON.stringify(resposta.corpo).slice(0, 300);
+      throw new Error(`falha ao semear ${tabela} (HTTP ${resposta.status}): ${detalhe}`);
+    }
+  }
+  return seed;
+}
+
+// Apaga estritamente pelo id da Conta criada, filhas antes das mães (Fks de
+// 0002/0003/0004/0005/0007). Nunca toca em outra Conta ou outro usuário.
 async function apagar({ userId, contaId }) {
   const pendencias = [];
   if (contaId) {
-    const apagou = await rest(`/rest/v1/contas?id=eq.${contaId}`, { method: 'DELETE' });
-    if (apagou.status !== 204) {
-      pendencias.push(
-        await psql(`delete from public.contas where id = '${contaId}';`).then((r) => r.code),
-      );
+    validarUuid(contaId);
+    for (const tabela of ORDEM_EXCLUSAO) {
+      const apagou = await rest(`/rest/v1/${tabela}?conta_id=eq.${contaId}`, {
+        method: 'DELETE',
+        headers: { Prefer: 'return=minimal' },
+      });
+      if (apagou.status !== 204 && apagou.status !== 200) {
+        const viaSql = await psql(`delete from public.${tabela} where conta_id = '${contaId}';`);
+        if (viaSql.code !== 0) pendencias.push(`${tabela}:${apagou.status}/${viaSql.code}`);
+      }
+    }
+    const apagouConta = await rest(`/rest/v1/contas?id=eq.${contaId}`, {
+      method: 'DELETE',
+      headers: { Prefer: 'return=minimal' },
+    });
+    if (apagouConta.status !== 204 && apagouConta.status !== 200) {
+      const viaSql = await psql(`delete from public.contas where id = '${contaId}';`);
+      if (viaSql.code !== 0) pendencias.push(`contas:${apagouConta.status}/${viaSql.code}`);
     }
   }
   if (userId) {
     const apagou = await rest(`/auth/v1/admin/users/${userId}`, { method: 'DELETE' });
-    if (apagou.status !== 200 && apagou.status !== 204) pendencias.push(apagou.status);
+    if (apagou.status !== 200 && apagou.status !== 204) pendencias.push(`auth:${apagou.status}`);
   }
   return pendencias;
 }
 
+async function contarRestantes(tabela, contaId) {
+  const { status, corpo } = await rest(`/rest/v1/${tabela}?conta_id=eq.${contaId}&select=conta_id`);
+  if (status === 200 && Array.isArray(corpo)) return corpo.length;
+  // service_role sem grant na tabela (403): confere a contagem via psql.
+  const viaSql = await psql(`select count(*) from public.${tabela} where conta_id = '${contaId}';`);
+  const n = Number.parseInt(viaSql.saida.trim().split(/\r?\n/).filter(Boolean).pop() ?? '', 10);
+  return Number.isNaN(n) ? -1 : n;
+}
+
 async function verificarLimpeza({ userId, contaId }) {
+  const tabelas = {};
   let contasRestantes = 0;
   let usuarioResta = 0;
   if (contaId) {
-    const { corpo } = await rest(`/rest/v1/contas?id=eq.${contaId}&select=id`);
-    if (Array.isArray(corpo)) {
+    validarUuid(contaId);
+    for (const tabela of TABELAS_SEED) {
+      tabelas[tabela] = await contarRestantes(tabela, contaId);
+    }
+    const { status, corpo } = await rest(`/rest/v1/contas?id=eq.${contaId}&select=id`);
+    if (status === 200 && Array.isArray(corpo)) {
       contasRestantes = corpo.length;
     } else {
       // service_role sem grant na tabela (403): confere a contagem via psql.
@@ -318,7 +397,7 @@ async function verificarLimpeza({ userId, contaId }) {
     const { status } = await rest(`/auth/v1/admin/users/${userId}`);
     usuarioResta = status === 404 ? 0 : 1;
   }
-  return { contasRestantes, usuarioResta };
+  return { tabelas, contasRestantes, usuarioResta };
 }
 
 mkdirSync(DIR_EVIDENCIA, { recursive: true });
@@ -326,14 +405,23 @@ const criados = { userId: null, contaId: null };
 let codigoPlaywright = 1;
 let codigoSinal = null;
 let limpeza = null;
+let restosLimpeza = null;
 
 function limparEResumir() {
   limpeza ??= (async () => {
     if (criados.userId || criados.contaId) {
-      await apagar(criados);
+      const pendencias = await apagar(criados);
+      if (pendencias.length > 0) {
+        console.error(`cleanup: falhas ao apagar (${pendencias.join(', ')}).`);
+      }
     }
     const restos = await verificarLimpeza(criados);
+    restosLimpeza = restos;
     const fotos = readdirSync(DIR_EVIDENCIA).filter((nome) => nome.endsWith('.png'));
+    const linhasTabelas = TABELAS_SEED.map(
+      (tabela) => `cleanup ${tabela} restantes: ${restos.tabelas[tabela] ?? 0}`,
+    );
+    const portaFinalLivre = await portaLivre(PORTA);
     writeFileSync(
       join(DIR_EVIDENCIA, 'resumo.txt'),
       [
@@ -344,16 +432,20 @@ function limparEResumir() {
         ...(codigoSinal === null ? [] : [`interrompido por sinal: código ${codigoSinal}`]),
         `screenshots: ${fotos.length}`,
         ...fotos.map((nome) => `screenshot: ${nome}`),
+        ...linhasTabelas,
         `cleanup contas restantes: ${restos.contasRestantes}`,
         `cleanup usuário restante: ${restos.usuarioResta}`,
-        `porta livre ao final: ${await portaLivre(PORTA)}`,
+        `porta livre ao final: ${portaFinalLivre}`,
         '',
       ].join('\n'),
     );
     console.log(
+      `cleanup: ${TABELAS_SEED.map((tabela) => `${tabela}=${restos.tabelas[tabela] ?? 0}`).join(' ')}`,
+    );
+    console.log(
       `cleanup: contas restantes=${restos.contasRestantes} usuário restante=${restos.usuarioResta}`,
     );
-    console.log(`cleanup: porta ${PORTA} livre=${await portaLivre(PORTA)}`);
+    console.log(`cleanup: porta ${PORTA} livre=${portaFinalLivre}`);
     console.log(`evidência: ${DIR_EVIDENCIA}`);
     console.log(`screenshots: ${fotos.length} em ${DIR_EVIDENCIA}`);
   })();
@@ -392,6 +484,15 @@ try {
   await criarUsuarioEConta(email, senha, (parcial) => Object.assign(criados, parcial));
   console.log(`teste: usuário fictício criado (${email}) e vinculado à Conta de teste.`);
 
+  const seed = await semear(criados.contaId);
+  console.log(
+    `seed: ${seed.empresas.length} empresas, ${seed.listas.length} listas, ` +
+      `${seed.lista_empresas.length} vínculos, ${seed.modelos.length} modelos, ` +
+      `${seed.campanhas.length} campanhas (${seed.campanhas.map((c) => c.status).join(', ')}), ` +
+      `${seed.envios.length} envios, ${seed.respostas.length} respostas, ` +
+      `${seed.nao_aceitou_contato.length} em Não aceitou contato.`,
+  );
+
   const playwright = await rodar(
     'pnpm',
     ['exec', 'playwright', 'test', '--config', 'e2e/verify-painel/playwright.verify.config.ts'],
@@ -413,5 +514,15 @@ try {
   codigoPlaywright = codigoPlaywright === 1 && criados.userId ? 1 : codigoPlaywright || 1;
 } finally {
   await limparEResumir();
+}
+if (restosLimpeza) {
+  const algumResto =
+    restosLimpeza.contasRestantes !== 0 ||
+    restosLimpeza.usuarioResta !== 0 ||
+    TABELAS_SEED.some((tabela) => (restosLimpeza.tabelas[tabela] ?? 0) !== 0);
+  if (algumResto) {
+    console.error('cleanup: sobraram linhas; código de saída diferente de 0.');
+    if (codigoPlaywright === 0) codigoPlaywright = 1;
+  }
 }
 process.exit(codigoSinal ?? codigoPlaywright);
