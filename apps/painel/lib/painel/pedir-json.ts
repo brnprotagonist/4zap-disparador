@@ -82,9 +82,11 @@ export async function pedirJson(
     throw new Error('Não foi possível falar com o servidor. Tente de novo.', { cause: falha });
   }
 
-  if (foiParaLogin(resposta) || !ehJson(resposta)) {
+  // Um 504 da hospedagem também vem em HTML, e nele a sessão continua válida.
+  if (foiParaLogin(resposta) || (resposta.ok && !ehJson(resposta))) {
     throw sessaoExpirada();
   }
+  if (!ehJson(resposta)) throw new ErroPedido(mensagemPadrao(opcoes, resposta.status), []);
 
   let dados: Record<string, unknown>;
   try {

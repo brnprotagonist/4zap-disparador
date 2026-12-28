@@ -18,6 +18,7 @@ import {
   ROTULOS_SITUACAO,
   SITUACOES_DISPONIVEIS,
 } from '@/lib/empresas/respostas';
+import { mascararTelefone } from '@/lib/telefone';
 import estilos from './empresas.module.css';
 import { useBuscaEmpresas } from './use-busca-empresas';
 
@@ -259,7 +260,7 @@ export function ModalBuscaEmpresas({ aberto, aoFechar, aoSalvar }: ModalBuscaEmp
                 {busca.resultados.map((empresa) => {
                   const descricao = [
                     `${empresa.cidade}/${empresa.uf}`,
-                    `Celular: ${empresa.celular ?? '—'}`,
+                    `Celular: ${empresa.celular ? mascararTelefone(empresa.celular) : '—'}`,
                     ROTULOS_SITUACAO[empresa.situacao] ?? empresa.situacao,
                     `MEI: ${empresa.ehMei === null ? 'não checado' : empresa.ehMei ? 'sim' : 'não'}`,
                     `${empresa.atividadeCodigo} — ${empresa.atividadeDescricao}`,

@@ -104,6 +104,14 @@ describe('pedirJson', () => {
     expect(assign).toHaveBeenCalledWith('/login?next=%2Fcampanhas');
   });
 
+  it('trata um 504 em HTML como erro do pedido, sem mandar para o login', async () => {
+    const assign = instalarJanela('/campanhas');
+    const html = { status: 504, headers: { 'Content-Type': 'text/html' } };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html></html>', html)));
+    await expect(pedirJson('/api/campanhas', {})).rejects.toBeInstanceOf(ErroPedido);
+    expect(assign).not.toHaveBeenCalled();
+  });
+
   it('lança SessaoExpirada quando o corpo se diz JSON mas não é', async () => {
     const assign = instalarJanela('/listas');
     vi.stubGlobal(
