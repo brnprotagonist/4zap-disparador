@@ -50,15 +50,20 @@ describe('lerFiltrosDaFrase', () => {
 });
 
 describe('lerUsoCnpja e formatarUsoCnpja', () => {
-  it('lê o uso do CNPJá e formata numa linha com cache e limites', () => {
+  it('lê o uso do CNPJá e mostra uma frase simples com buscas e plano', () => {
     const uso = lerUsoCnpja(USO);
     expect(uso).toEqual(USO);
     const linha = formatarUsoCnpja(uso);
-    expect(linha).toContain('Uso do CNPJá');
-    expect(linha).toContain('2 consultas em cache estimadas');
-    expect(linha).toContain('plano grátis');
-    expect(linha).toContain('Saldo oficial: 5 consultas.');
+    expect(linha).toBe('Buscas nesta sessão: 3. O plano grátis traz até 1.000 empresas por mês.');
+    expect(linha).not.toContain('requisição(ões)');
+    expect(linha).not.toContain('consultas em cache');
     expect(linha).not.toContain('\n');
+  });
+
+  it('usa o singular quando houve uma busca só', () => {
+    expect(formatarUsoCnpja({ ...USO, requisicoes: 1 })).toBe(
+      'Busca nesta sessão: 1. O plano grátis traz até 1.000 empresas por mês.',
+    );
   });
 
   it('mostra carregando quando o uso ainda não chegou', () => {

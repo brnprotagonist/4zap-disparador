@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { contaTemRecursoOuNao, MENSAGEM_CONTA_BLOQUEADA } from '@/lib/conta/acesso';
-import type { FiltrosBuscaEmpresas, SituacaoEmpresa } from '@4zap/empresas';
+import { cnaesForaDaTabela, type FiltrosBuscaEmpresas, type SituacaoEmpresa } from '@4zap/empresas';
 import { getUsuarioAtual } from '@/lib/supabase/server';
 import { obterClienteCnpja, obterContaIdDoUsuario } from '@/lib/empresas/servidor';
 
@@ -65,6 +65,15 @@ export async function POST(request: Request) {
   const cnaes = filtros.cnaes ?? [];
   const cidades = filtros.cidades ?? [];
   const codigosIbge = filtros.codigosMunicipioIbge ?? [];
+  const foraDaTabela = cnaesForaDaTabela(cnaes);
+  if (foraDaTabela.length > 0) {
+    return NextResponse.json(
+      {
+        erro: `Código CNAE não encontrado na tabela oficial do IBGE: ${foraDaTabela.join(', ')}. Confira o número digitado.`,
+      },
+      { status: 400 },
+    );
+  }
   if (cnaes.length === 0 && cidades.length === 0 && codigosIbge.length === 0) {
     return NextResponse.json(
       { erro: 'Informe ao menos um CNAE ou uma cidade para buscar.' },

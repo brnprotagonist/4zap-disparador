@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Busca de empresas do 4zap: cliente do CNPJá (CNAE, cidade, situação) e conversão de frase em filtros pela IA. Nenhum outro código chama o CNPJá ou a IA de filtros direto.",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },

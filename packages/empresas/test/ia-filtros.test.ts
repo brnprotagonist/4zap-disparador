@@ -24,7 +24,10 @@ describe('ClienteIaFiltros.converter', () => {
 
     const resultado = await cliente.converter('padarias em São Paulo');
 
-    expect(resultado.filtros.cnaes[0]?.codigo).toBe('1091102');
+    expect(resultado.filtros.cnaes[0]).toEqual({
+      codigo: '1091101',
+      descricao: 'Fabricação de produtos de panificação industrial',
+    });
     expect(resultado.filtros.cidades).toEqual([{ nome: 'São Paulo', uf: 'SP' }]);
     expect(resultado.filtros.situacoes).toEqual(['ativa']);
     expect(resultado.tokensEntrada).toBe(165);
@@ -94,13 +97,17 @@ describe('validarFiltrosDaFrase', () => {
       ],
       situacoes: ['ativa', 'bogus'],
     });
-    expect(filtros.cnaes).toEqual([{ codigo: '1091102', descricao: 'Panificação' }]);
+    expect(filtros.cnaes).toEqual([
+      { codigo: '1091101', descricao: 'Fabricação de produtos de panificação industrial' },
+    ]);
     expect(filtros.cidades).toEqual([{ nome: 'Campinas', uf: 'SP' }]);
     expect(filtros.situacoes).toEqual(['ativa']);
   });
 
   it('sem situação declarada, usa só ativa', () => {
-    const filtros = validarFiltrosDaFrase({ cnaes: [{ codigo: '5611201', descricao: '' }] });
+    const filtros = validarFiltrosDaFrase({
+      cnaes: [{ codigo: '5611201', descricao: 'Restaurantes e similares' }],
+    });
     expect(filtros.situacoes).toEqual(['ativa']);
     expect(filtros.cidades).toEqual([]);
   });
