@@ -124,18 +124,22 @@ function clienteFalso() {
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/supabase/server-admin', () => ({ createAdminClient: clienteFalso }));
-vi.mock('@/lib/listas/lista-limpa', () => ({
-  aplicarListaLimpa: (empresas: Linha[]) => ({ limpas: empresas }),
-  celularValido: () => '+5511999999999',
-}));
+vi.mock('@/lib/listas/lista-limpa', async () => await import('../listas/lista-limpa'));
 const { obterCanalEModo } = vi.hoisted(() => ({
   obterCanalEModo: vi.fn(() => ({ canal: null, modo: 'sandbox' as const })),
 }));
 vi.mock('@/lib/modelos/canal-servidor', () => ({ obterCanalEModo }));
+const contextoListaLimpaFalso = vi.hoisted(() => ({
+  atual: {
+    telefonesRecentes90Dias: new Set<string>(),
+    empresasRecentes90Dias: new Set<string>(),
+    naoAceitouContato: new Set<string>(),
+    empresasNaoAceitouContato: new Set<string>(),
+  },
+}));
 vi.mock('@/lib/listas/servidor', () => ({
   listarListasDaConta: vi.fn(),
-  obterTelefonesNaoAceitouContato: vi.fn(async () => new Set<string>()),
-  obterTelefonesRecentes90Dias: vi.fn(async () => new Set<string>()),
+  obterContextoListaLimpa: vi.fn(async () => contextoListaLimpaFalso.atual),
 }));
 
 const { criarCampanha, lerLimitePorDiaDaConta, listarCampanhasDaConta } =
@@ -148,6 +152,12 @@ function limparEstado() {
   for (const chave of Object.keys(inseridos)) delete inseridos[chave];
   chamadas.length = 0;
   contadorCampanhas = 0;
+  contextoListaLimpaFalso.atual = {
+    telefonesRecentes90Dias: new Set<string>(),
+    empresasRecentes90Dias: new Set<string>(),
+    naoAceitouContato: new Set<string>(),
+    empresasNaoAceitouContato: new Set<string>(),
+  };
 }
 
 function campanhaLinha(indice: number, extra: Linha = {}): Linha {
@@ -540,7 +550,7 @@ describe('criarCampanha: início agendado', () => {
       conta_id: 'conta-1',
       campanha_id: 'campanha-1',
       empresa_id: 'emp-1',
-      telefone_e164: '+5511999999999',
+      telefone_e164: '+5511999999991',
       razao_social: 'Padaria Um',
       status: 'na_fila',
       chave_idempotencia: 'campanha-1:emp-1',
@@ -572,5 +582,29 @@ describe('criarCampanha: início agendado', () => {
     expect((inseridos.envios ?? []).map((envio) => envio.agendado_para)).toEqual([
       '2026-12-14T15:00:00.000Z',
     ]);
+  });
+
+  it('exclui pela Empresa (id) mesmo com celular novo, nos 90 dias e em "não aceitou contato"', async () => {
+    contextoListaLimpaFalso.atual = {
+      telefonesRecentes90Dias: new Set(),
+      empresasRecentes90Dias: new Set(['emp-1']),
+      naoAceitouContato: new Set(),
+      empresasNaoAceitouContato: new Set(),
+    };
+    const porEnvioRecente = await criarCampanha('conta-1', ENTRADA, AGORA);
+    expect(porEnvioRecente.quantidade).toBe(1);
+    expect((inseridos.envios ?? []).map((envio) => envio.empresa_id)).toEqual(['emp-2']);
+
+    contextoListaLimpaFalso.atual = {
+      telefonesRecentes90Dias: new Set(),
+      empresasRecentes90Dias: new Set(),
+      naoAceitouContato: new Set(),
+      empresasNaoAceitouContato: new Set(['emp-2']),
+    };
+    const porNaoAceitou = await criarCampanha('conta-1', ENTRADA, AGORA);
+    expect(porNaoAceitou.quantidade).toBe(1);
+    expect(
+      (inseridos.envios ?? []).filter((envio) => envio.campanha_id === porNaoAceitou.id),
+    ).toEqual([expect.objectContaining({ empresa_id: 'emp-1' })]);
   });
 });

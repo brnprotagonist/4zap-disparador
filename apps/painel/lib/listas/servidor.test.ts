@@ -423,3 +423,228 @@ describe('respostas de gravação carregam o id da Lista nova', () => {
     expect(resultado.totalLinhas).toBe(1);
   });
 });
+
+const AGORA_LISTA = new Date('2026-12-28T12:00:00.000Z');
+
+function diasAntes(agora: Date, dias: number): string {
+  return new Date(agora.getTime() - dias * 24 * 60 * 60 * 1000).toISOString();
+}
+
+describe('importarCsv preserva o que o painel já sabe da Empresa', () => {
+  it('reimportar CSV de 3 colunas mantém os campos da Busca e a Empresa inativa fora da Lista limpa', async () => {
+    const banco = criarBanco({
+      empresas: [
+        {
+          id: 'e-00001',
+          conta_id: 'conta-1',
+          cnpj: '11222333000181',
+          razao_social: 'Empresa Antiga',
+          nome_fantasia: 'Fantasia',
+          atividade_codigo: '9602501',
+          atividade_descricao: 'Cabeleireiros',
+          cidade: 'São Paulo',
+          uf: 'SP',
+          situacao_codigo: 'CLOSED',
+          situacao: 'baixada',
+          celular: '+5511987654321',
+          eh_mei: false,
+        },
+      ],
+      listas: [],
+      lista_empresas: [],
+      envios: [],
+      nao_aceitou_contato: [],
+    });
+    estado.banco = banco;
+
+    const resultado = await importarCsv(
+      'conta-1',
+      'Reimportada',
+      'cnpj,razao_social,celular\n11222333000181,Empresa Nova,(11) 99999-8888\n',
+    );
+
+    expect(banco.tabelas.empresas).toHaveLength(1);
+    expect(banco.tabelas.empresas?.[0]).toMatchObject({
+      cnpj: '11222333000181',
+      razao_social: 'Empresa Nova',
+      celular: '+5511999998888',
+      nome_fantasia: 'Fantasia',
+      atividade_codigo: '9602501',
+      atividade_descricao: 'Cabeleireiros',
+      cidade: 'São Paulo',
+      uf: 'SP',
+      situacao_codigo: 'CLOSED',
+      situacao: 'baixada',
+      eh_mei: false,
+    });
+
+    const listas = await listarListasDaConta('conta-1', AGORA_LISTA);
+    const resumo = listas.find((item) => item.id === resultado.listaId);
+    expect(resumo).toMatchObject({
+      quantidadeEmpresas: 1,
+      prontas: 0,
+      removidas: [{ regra: 'inativa', quantidade: 1 }],
+    });
+    const previa = await previaListaLimpa('conta-1', resultado.listaId, AGORA_LISTA);
+    expect(previa.limpas).toHaveLength(0);
+    expect(previa.removidasPorRegra.find((item) => item.regra === 'inativa')?.quantidade).toBe(1);
+  });
+
+  it('CSV que informa a situação atualiza uma Empresa inativa para ativa', async () => {
+    const banco = criarBanco({
+      empresas: [
+        empresa(1, {
+          cnpj: '11222333000181',
+          situacao_codigo: 'CLOSED',
+          situacao: 'baixada',
+        }),
+      ],
+      listas: [],
+      lista_empresas: [],
+      envios: [],
+      nao_aceitou_contato: [],
+    });
+    estado.banco = banco;
+
+    await importarCsv(
+      'conta-1',
+      'ComSituacao',
+      'cnpj,razao_social,celular,situacao\n11222333000181,Empresa Nova,(11) 98765-4321,ativa\n',
+    );
+
+    expect(banco.tabelas.empresas?.find((linha) => linha.cnpj === '11222333000181')).toMatchObject({
+      situacao_codigo: 'ATIVA',
+      situacao: 'ativa',
+    });
+    expect(banco.tabelas.empresas).toHaveLength(1);
+  });
+});
+
+describe('Lista limpa exclui pela Empresa (id) mesmo com celular novo', () => {
+  it('mesma Empresa com novo celular fica fora por 90 dias após Envio e volta depois', async () => {
+    const banco = criarBanco({
+      empresas: [empresa(1), empresa(2)],
+      listas: [lista('L1', 'Origem')],
+      lista_empresas: [vinculo('L1', 'e-00001'), vinculo('L1', 'e-00002')],
+      envios: [
+        {
+          id: 'envio-1',
+          conta_id: 'conta-1',
+          empresa_id: 'e-00001',
+          telefone_e164: telefone(99),
+          status: 'enviada',
+          criado_em: diasAntes(AGORA_LISTA, 10),
+          enviado_em: diasAntes(AGORA_LISTA, 10),
+        },
+      ],
+      nao_aceitou_contato: [],
+    });
+    estado.banco = banco;
+
+    const [resumo] = await listarListasDaConta('conta-1', AGORA_LISTA);
+    expect(resumo).toMatchObject({
+      quantidadeEmpresas: 2,
+      prontas: 1,
+      removidas: [{ regra: 'recebeuNosUltimos90Dias', quantidade: 1 }],
+    });
+
+    const previa = await previaListaLimpa('conta-1', 'L1', AGORA_LISTA);
+    expect(previa.limpas.map((item) => item.cnpj)).toEqual([empresa(2).cnpj]);
+
+    const salva = await salvarListaLimpa('conta-1', 'L1', 'Limpa', AGORA_LISTA);
+    expect(salva.limpas).toHaveLength(1);
+    const vinculosNova = (banco.tabelas.lista_empresas ?? [])
+      .filter((linha) => linha.lista_id === salva.listaId)
+      .map((linha) => linha.empresa_id);
+    expect(vinculosNova).toEqual(['e-00002']);
+
+    const uniao = await criarListaUniao('conta-1', 'União', ['L1']);
+    expect(uniao.quantidadeEmpresas).toBe(2);
+    const resumoUniao = (await listarListasDaConta('conta-1', AGORA_LISTA)).find(
+      (item) => item.id === uniao.id,
+    );
+    expect(resumoUniao).toMatchObject({ quantidadeEmpresas: 2, prontas: 1 });
+
+    const envio = banco.tabelas.envios?.find((linha) => linha.id === 'envio-1');
+    if (envio) {
+      envio.criado_em = diasAntes(AGORA_LISTA, 91);
+      envio.enviado_em = diasAntes(AGORA_LISTA, 91);
+    }
+    const [depois] = await listarListasDaConta('conta-1', AGORA_LISTA);
+    expect(depois).toMatchObject({ prontas: 2, removidas: [] });
+    expect((await previaListaLimpa('conta-1', 'L1', AGORA_LISTA)).limpas).toHaveLength(2);
+  });
+
+  it('Empresa cujo telefone antigo está em "não aceitou contato" fica fora sem limite de tempo', async () => {
+    const banco = criarBanco({
+      empresas: [empresa(1), empresa(2)],
+      listas: [lista('L1', 'Origem')],
+      lista_empresas: [vinculo('L1', 'e-00001'), vinculo('L1', 'e-00002')],
+      envios: [
+        {
+          id: 'envio-antigo',
+          conta_id: 'conta-1',
+          empresa_id: 'e-00001',
+          telefone_e164: telefone(99),
+          status: 'cancelada',
+          criado_em: '2024-01-01T12:00:00.000Z',
+          enviado_em: null,
+        },
+      ],
+      nao_aceitou_contato: [{ id: 'nac-1', conta_id: 'conta-1', telefone_e164: telefone(99) }],
+    });
+    estado.banco = banco;
+
+    const [resumo] = await listarListasDaConta('conta-1', AGORA_LISTA);
+    expect(resumo).toMatchObject({
+      quantidadeEmpresas: 2,
+      prontas: 1,
+      removidas: [{ regra: 'naoAceitouContato', quantidade: 1 }],
+    });
+    const previa = await previaListaLimpa('conta-1', 'L1', AGORA_LISTA);
+    expect(previa.limpas.map((item) => item.cnpj)).toEqual([empresa(2).cnpj]);
+    expect(
+      previa.removidasPorRegra.find((item) => item.regra === 'naoAceitouContato')?.quantidade,
+    ).toBe(1);
+    const salva = await salvarListaLimpa('conta-1', 'L1', 'Limpa', AGORA_LISTA);
+    const vinculosNova = (banco.tabelas.lista_empresas ?? [])
+      .filter((linha) => linha.lista_id === salva.listaId)
+      .map((linha) => linha.empresa_id);
+    expect(vinculosNova).toEqual(['e-00002']);
+  });
+
+  it('Envio de outra Conta não muda nada na Lista limpa da Conta', async () => {
+    const banco = criarBanco({
+      empresas: [empresa(1)],
+      listas: [lista('L1', 'Origem')],
+      lista_empresas: [vinculo('L1', 'e-00001')],
+      envios: [
+        {
+          id: 'envio-outra',
+          conta_id: 'conta-2',
+          empresa_id: 'e-00001',
+          telefone_e164: telefone(1),
+          status: 'enviada',
+          criado_em: diasAntes(AGORA_LISTA, 10),
+          enviado_em: diasAntes(AGORA_LISTA, 10),
+        },
+        {
+          id: 'envio-outra-antigo',
+          conta_id: 'conta-2',
+          empresa_id: 'e-00001',
+          telefone_e164: telefone(99),
+          status: 'cancelada',
+          criado_em: '2024-01-01T12:00:00.000Z',
+          enviado_em: null,
+        },
+      ],
+      nao_aceitou_contato: [{ id: 'nac-outra', conta_id: 'conta-2', telefone_e164: telefone(99) }],
+    });
+    estado.banco = banco;
+
+    const [resumo] = await listarListasDaConta('conta-1', AGORA_LISTA);
+    expect(resumo).toMatchObject({ quantidadeEmpresas: 1, prontas: 1, removidas: [] });
+    const previa = await previaListaLimpa('conta-1', 'L1', AGORA_LISTA);
+    expect(previa.limpas).toHaveLength(1);
+  });
+});
