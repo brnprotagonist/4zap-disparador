@@ -18,6 +18,18 @@ export interface RespostaGuardada {
   classificacao: RotuloResposta | null;
   custoIaUsd: number | null;
   recebidaEm: string;
+  /** Quando a resposta foi marcada como lida; nulo enquanto nova. */
+  lidaEm: string | null;
+  /** Nome da Campanha ligada à resposta, quando houver. */
+  campanha: string | null;
+  /** Nome do Modelo enviado, quando o Envio casado ainda existe. */
+  mensagem: string | null;
+  /** Texto do 1º Balão (legenda) do Modelo enviado. */
+  mensagemEnviada: string | null;
+  /** Horário em que o Envio saiu; nulo se ainda não saiu ou sem Envio. */
+  enviadaEm: string | null;
+  /** Telefone está em "não aceitou contato" da Conta. */
+  bloqueada: boolean;
 }
 
 /** Aviso visível de uma pausa automática da Campanha (erros 131048/131049). */

@@ -1,198 +1,261 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Botao, CabecalhoPagina, Etiqueta, Vazio } from '@/components/ui';
+import { hojeEmBrasilia } from '@/lib/painel/datas';
+import { ErroPedido, pedirJson } from '@/lib/painel/pedir-json';
 import type { DadosNumero } from '@/lib/numero/tipos';
 import {
-  ITENS_CHECKLIST_PERFIL,
-  itensFaltando,
-  perfilCompleto,
-  type ChecklistPerfil,
-} from '@/lib/protecoes/perfil';
+  DESCRICAO_NUMERO,
+  faixasDegrau,
+  medidor24h,
+  medidorHoje,
+  medidorMes,
+  relatorioOrdenado,
+  seloQualidade,
+  ultimosDias,
+} from '@/lib/numero/tela';
 import { ROTULOS_QUALIDADE } from '@/lib/protecoes/qualidade';
 import { SecaoAquecimento, SinaisDoNumero } from './aquecimento';
+import { Medidor } from './medidor';
+import { PerfilWhatsApp } from './perfil-whatsapp';
+import estilos from './numero.module.css';
+
+function formatarDiaCompleto(data: string): string {
+  return data.split('-').reverse().join('/');
+}
 
 export default function PaginaNumero() {
   const [dados, setDados] = useState<DadosNumero | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [perfil, setPerfil] = useState<ChecklistPerfil | null>(null);
-  const [mensagemPerfil, setMensagemPerfil] = useState<string | null>(null);
-  const [salvando, setSalvando] = useState(false);
+  const [carregando, setCarregando] = useState(true);
 
-  async function carregar() {
+  const carregar = useCallback(async () => {
     try {
-      const resposta = await fetch('/api/numero');
-      const corpo = (await resposta.json()) as DadosNumero & { erros?: string[] };
-      if (!resposta.ok) {
-        setErro(corpo.erros?.[0] ?? 'Não foi possível carregar o Número.');
-        return;
-      }
-      setDados(corpo);
-      setPerfil(corpo.perfil);
+      const corpo = await pedirJson('/api/numero', undefined, {
+        erroPadrao: 'Não foi possível carregar o Número.',
+      });
+      setDados(corpo as unknown as DadosNumero);
       setErro(null);
-    } catch {
-      setErro('Não foi possível falar com o servidor.');
+    } catch (falha) {
+      setErro(
+        falha instanceof ErroPedido ? falha.message : 'Não foi possível falar com o servidor.',
+      );
+    } finally {
+      setCarregando(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     void carregar();
-  }, []);
+  }, [carregar]);
 
-  async function salvarPerfil() {
-    if (!perfil) return;
-    setSalvando(true);
-    try {
-      const resposta = await fetch('/api/numero/perfil', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(perfil),
-      });
-      const corpo = (await resposta.json()) as { erros?: string[] };
-      setMensagemPerfil(
-        resposta.ok ? 'Checklist salvo.' : (corpo.erros?.[0] ?? 'Não foi possível salvar.'),
-      );
-    } catch {
-      setMensagemPerfil('Não foi possível falar com o servidor.');
-    } finally {
-      setSalvando(false);
-    }
+  function tentarCarregar() {
+    setCarregando(true);
+    setErro(null);
+    void carregar();
   }
 
-  if (erro) {
-    return (
-      <>
-        <h1>Número</h1>
-        <p role="alert">{erro}</p>
-      </>
-    );
-  }
-  if (!dados || !perfil) {
-    return (
-      <>
-        <h1>Número</h1>
-        <p>Carregando…</p>
-      </>
-    );
-  }
+  const selo = dados ? seloQualidade(dados.qualidadeNumero) : null;
 
-  const faltando = itensFaltando(perfil);
+  return (
+    <div className="ui-page" data-page="numero">
+      <CabecalhoPagina
+        titulo="Número"
+        acoes={
+          selo ? (
+            <Etiqueta tom={selo.tom} className={estilos.seloQualidade ?? ''}>
+              {selo.texto}
+            </Etiqueta>
+          ) : null
+        }
+      />
+
+      {carregando ? (
+        <div className={estilos.carregando} aria-busy="true" aria-label="Carregando o Número">
+          <p>Carregando…</p>
+        </div>
+      ) : erro ? (
+        <Vazio
+          tom="erro"
+          icone="alerta"
+          titulo="Não foi possível carregar o Número"
+          descricao={
+            <span role="alert" className="ui-field-error">
+              {erro}
+            </span>
+          }
+          acoes={<Botao onClick={tentarCarregar}>Tentar de novo</Botao>}
+        />
+      ) : dados ? (
+        <PainelNumero dados={dados} aoMudar={() => void carregar()} />
+      ) : null}
+    </div>
+  );
+}
+
+function PainelNumero({ dados, aoMudar }: { dados: DadosNumero; aoMudar: () => void }) {
+  const degrau = dados.aquecimento.resumo?.degrau ?? null;
+  const faixas = faixasDegrau(degrau);
+  const linhas = ultimosDias(dados.relatorio, hojeEmBrasilia());
+  const relatorio = relatorioOrdenado(dados.relatorio);
+  const qualidade = dados.qualidadeNumero ? ROTULOS_QUALIDADE[dados.qualidadeNumero] : 'não lida';
 
   return (
     <>
-      <h1>Número</h1>
-      <p>
-        Qualidade amarela pausa as campanhas sozinha; vermelha para tudo até você agir. O painel
-        confere a qualidade ao abrir esta aba e antes de cada envio.
-      </p>
+      <div className="metrics" style={{ marginBottom: 18 }}>
+        <Medidor rotulo="Hoje" medida={medidorHoje(dados.enviadosHoje, degrau)} />
+        <Medidor
+          rotulo="Últimas 24 horas"
+          medida={medidor24h(dados.enviados24h, dados.limite24h)}
+        />
+        <Medidor rotulo="Plano do mês" medida={medidorMes(dados.uso)} />
+      </div>
 
-      {dados.avisos.length > 0 ? (
-        <ul role="alert" aria-label="Avisos do Número">
-          {dados.avisos.map((aviso) => (
-            <li key={aviso}>{aviso}</li>
-          ))}
-        </ul>
-      ) : null}
+      <ol className="asst-stepper" aria-label="Limite por dia">
+        {faixas.map((faixa) => (
+          <li
+            key={faixa.valor}
+            data-state={faixa.dataState}
+            aria-current={faixa.estado === 'agora' ? 'step' : undefined}
+          >
+            <span className="n">{faixa.indice}</span>
+            <span className={estilos.degrauTexto}>
+              <strong>{faixa.valor} por dia</strong>
+              <span className="meta">{faixa.rotulo}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
 
-      <SinaisDoNumero sinais={dados.aquecimento.sinais} />
+      <div className="cols">
+        <section className="perfil-block" aria-labelledby="titulo-ultimos-dias">
+          <div className="perfil-block-head">
+            <h2 id="titulo-ultimos-dias">Últimos dias</h2>
+          </div>
+          <div className={estilos.tabelaWrap}>
+            <table className="tb">
+              <thead>
+                <tr>
+                  <th scope="col" style={{ width: '31%' }}>
+                    Dia
+                  </th>
+                  <th scope="col" style={{ width: '23%' }}>
+                    Entregues
+                  </th>
+                  <th scope="col" style={{ width: '23%' }}>
+                    Lidas
+                  </th>
+                  <th scope="col" style={{ width: '23%' }}>
+                    Respostas
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {linhas.map((linha, indice) => (
+                  <tr key={linha.rotulo}>
+                    <th scope="row" style={{ fontWeight: indice === 0 ? 700 : undefined }}>
+                      {linha.rotulo}
+                    </th>
+                    <td>{linha.entregues ?? '—'}</td>
+                    <td>{linha.lidas ?? '—'}</td>
+                    <td>{linha.respostas ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <details className={estilos.maisDias}>
+            <summary>Ver mais dias</summary>
+            {relatorio.length === 0 ? (
+              <p>Nenhum envio nos últimos 14 dias.</p>
+            ) : (
+              <div className={estilos.tabelaWrap}>
+                <table className="tb" aria-label="Relatório diário dos últimos 14 dias">
+                  <thead>
+                    <tr>
+                      <th scope="col">Dia</th>
+                      <th scope="col">Entregues</th>
+                      <th scope="col">Lidas</th>
+                      <th scope="col">Respostas</th>
+                      <th scope="col">Saídas</th>
+                      <th scope="col">Qualidade</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {relatorio.map((linha) => (
+                      <tr key={linha.data}>
+                        <th scope="row">{formatarDiaCompleto(linha.data)}</th>
+                        <td>{linha.entregues}</td>
+                        <td>{linha.lidas}</td>
+                        <td>{linha.respostas}</td>
+                        <td>{linha.saidas}</td>
+                        <td>{ROTULOS_QUALIDADE[linha.qualidade]}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </details>
+        </section>
 
-      <SecaoAquecimento aquecimento={dados.aquecimento} aoMudar={() => void carregar()} />
+        <PerfilWhatsApp perfilInicial={dados.perfil} />
+      </div>
 
-      <section aria-labelledby="titulo-qualidade">
-        <h2 id="titulo-qualidade">Qualidade</h2>
-        <p>
-          Qualidade do Número:{' '}
-          <strong>
-            {dados.qualidadeNumero ? ROTULOS_QUALIDADE[dados.qualidadeNumero] : 'não lida'}
-          </strong>
-          {dados.limiteTier ? ` · limite da Meta: ${dados.limiteTier}` : ''}
-        </p>
-        {dados.campanhasComAviso.length > 0 ? (
-          <ul role="alert" aria-label="Campanhas pausadas ou paradas">
-            {dados.campanhasComAviso.map((campanha) => (
-              <li key={campanha.id}>
-                {campanha.nome} ({campanha.status}): {campanha.aviso ?? 'pausada à mão.'}
-              </li>
+      <div className={estilos.extras}>
+        {dados.avisos.length > 0 ? (
+          <ul
+            role="alert"
+            aria-label="Avisos do Número"
+            className={`${estilos.aviso} ${estilos.avisoLista}`}
+          >
+            {dados.avisos.map((aviso) => (
+              <li key={aviso}>{aviso}</li>
             ))}
           </ul>
-        ) : (
-          <p>Nenhuma campanha pausada ou parada.</p>
-        )}
-      </section>
+        ) : null}
 
-      <section aria-labelledby="titulo-limite">
-        <h2 id="titulo-limite">Limite de 24 horas</h2>
-        <p>
-          Empresas diferentes nas últimas 24 horas: {dados.enviados24h} de {dados.limite24h}. A fila
-          nunca passa desse limite; o que sobra sai na rodada seguinte.
-        </p>
-      </section>
-
-      <section aria-labelledby="titulo-uso">
-        <h2 id="titulo-uso">Uso da Kapso</h2>
-        <p role={dados.uso && dados.uso.nivel !== 'ok' ? 'alert' : undefined}>
-          {dados.uso ? dados.uso.mensagem : 'Uso da Kapso no mês: não lido.'}
-        </p>
-      </section>
-
-      <section aria-labelledby="titulo-perfil">
-        <h2 id="titulo-perfil">Perfil completo</h2>
-        <p>
-          Confira no app WhatsApp Business e marque o que já está preenchido.{' '}
-          {perfilCompleto(perfil) ? 'Perfil completo.' : `Falta: ${faltando.join(', ')}.`}
-        </p>
-        <fieldset>
-          <legend>Checklist do perfil</legend>
-          {ITENS_CHECKLIST_PERFIL.map((item) => (
-            <label key={item.chave}>
-              <input
-                type="checkbox"
-                checked={perfil[item.chave]}
-                onChange={(evento) => {
-                  setPerfil({ ...perfil, [item.chave]: evento.target.checked });
-                  setMensagemPerfil(null);
-                }}
-              />{' '}
-              {item.rotulo}
-            </label>
-          ))}
-        </fieldset>
-        <button type="button" disabled={salvando} onClick={() => void salvarPerfil()}>
-          {salvando ? 'Salvando…' : 'Salvar checklist'}
-        </button>
-        {mensagemPerfil ? <p role="status">{mensagemPerfil}</p> : null}
-      </section>
-
-      <section aria-labelledby="titulo-relatorio">
-        <h2 id="titulo-relatorio">Relatório diário</h2>
-        {dados.relatorio.length === 0 ? (
-          <p>Nenhum envio nos últimos 14 dias.</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Dia</th>
-                <th>Entregues</th>
-                <th>Lidas</th>
-                <th>Respostas</th>
-                <th>Saídas</th>
-                <th>Qualidade</th>
-              </tr>
-            </thead>
-            <tbody>
-              {dados.relatorio.map((linha) => (
-                <tr key={linha.data}>
-                  <td>{linha.data.split('-').reverse().join('/')}</td>
-                  <td>{linha.entregues}</td>
-                  <td>{linha.lidas}</td>
-                  <td>{linha.respostas}</td>
-                  <td>{linha.saidas}</td>
-                  <td>{ROTULOS_QUALIDADE[linha.qualidade]}</td>
-                </tr>
+        <section className="perfil-block" aria-labelledby="titulo-qualidade">
+          <h2 id="titulo-qualidade">Qualidade</h2>
+          <p>{DESCRICAO_NUMERO}</p>
+          <p>
+            Qualidade do Número: <strong>{qualidade}</strong>
+            {dados.limiteTier ? ` · limite da Meta: ${dados.limiteTier}` : ''}
+          </p>
+          {dados.campanhasComAviso.length > 0 ? (
+            <ul role="alert" aria-label="Campanhas pausadas ou paradas" className={estilos.lista}>
+              {dados.campanhasComAviso.map((campanha) => (
+                <li key={campanha.id}>
+                  {campanha.nome} ({campanha.status}): {campanha.aviso ?? 'pausada à mão.'}
+                </li>
               ))}
-            </tbody>
-          </table>
-        )}
-      </section>
+            </ul>
+          ) : (
+            <p>Nenhuma campanha pausada ou parada.</p>
+          )}
+        </section>
+
+        <section className={`perfil-block ${estilos.secao}`} aria-labelledby="titulo-limite">
+          <h2 id="titulo-limite">Limite de 24 horas</h2>
+          <p>
+            Empresas diferentes nas últimas 24 horas: {dados.enviados24h} de {dados.limite24h}. A
+            fila nunca passa desse limite; o que sobra sai na rodada seguinte.
+          </p>
+        </section>
+
+        <section className={`perfil-block ${estilos.secao}`} aria-labelledby="titulo-uso">
+          <h2 id="titulo-uso">Uso da Kapso</h2>
+          <p role={dados.uso && dados.uso.nivel !== 'ok' ? 'alert' : undefined}>
+            {dados.uso ? dados.uso.mensagem : 'Uso da Kapso no mês: não lido.'}
+          </p>
+        </section>
+
+        <div className={`perfil-block ${estilos.secao}`}>
+          <SinaisDoNumero sinais={dados.aquecimento.sinais} />
+          <SecaoAquecimento aquecimento={dados.aquecimento} aoMudar={aoMudar} />
+        </div>
+      </div>
     </>
   );
 }

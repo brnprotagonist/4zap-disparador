@@ -13,12 +13,21 @@ import {
   obterTelefonesRecentes90Dias,
 } from '@/lib/listas/servidor';
 import { obterCanalEModo } from '@/lib/modelos/canal-servidor';
-import { lerEstadoAquecimento } from '../aquecimento/servidor';
-import { exigirTrajetoria } from '../aquecimento/trajetoria';
+import { hojeEmBrasilia, lerEstadoAquecimento } from '../aquecimento/servidor';
+import { exigirTrajetoria, resumirAquecimento } from '../aquecimento/trajetoria';
+import { LIMITE_META_24H } from '../protecoes/limite-24h';
 import { avaliarUsoKapsoMes, janelaMesAtual } from '../protecoes/uso-kapso';
+import {
+  lerTodasAsPaginas,
+  montarCampanhasDaConta,
+  type EnvioParaAgregar,
+  type LinhaCampanhaDaConta,
+  type LinhaListaDaConta,
+  type RespostaParaAgregar,
+} from './agregacao';
 import { LIMITE_KAPSO_MES, categoriaDoCusto } from './custo';
 import { reagendarPendentesDaCampanha } from './retomada';
-import { agendarEnvios } from './ritmo';
+import { agendarEnvios, inicioDaCampanha } from './ritmo';
 import {
   baloesAprovadosDoModelo,
   baloesSemModeloAprovado,
@@ -100,15 +109,15 @@ export async function listarOpcoesDaCampanha(contaId: string): Promise<{
 
 async function listarModelosDaConta(contaId: string): Promise<LinhaModeloCampanha[]> {
   const supabase = createAdminClient();
-  const { data, error } = await supabase
-    .from('modelos')
-    .select('id,nome,categoria,categoria_aprovada,status,simulado,balao_2,balao_3')
-    .eq('conta_id', contaId)
-    .order('criado_em', { ascending: false });
-  if (error || !data) {
-    throw new Error(error?.message ?? 'Não foi possível listar os modelos.');
-  }
-  return data as unknown as LinhaModeloCampanha[];
+  return lerTodasAsPaginas<LinhaModeloCampanha>('os modelos', (de, ate) =>
+    supabase
+      .from('modelos')
+      .select('id,nome,categoria,categoria_aprovada,status,simulado,balao_2,balao_3')
+      .eq('conta_id', contaId)
+      .order('criado_em', { ascending: false })
+      .order('id')
+      .range(de, ate),
+  );
 }
 
 async function obterModeloDaConta(contaId: string, modeloId: string): Promise<LinhaModeloCampanha> {
@@ -256,7 +265,7 @@ export async function criarCampanha(
   const agendados = agendarEnvios({
     quantidade: selecionadas.length,
     empresasPorDia: entrada.empresasPorDia,
-    inicio: agora,
+    inicio: inicioDaCampanha(entrada.inicioEm, agora),
   });
 
   const { data: campanha, error: erroCampanha } = await supabase
@@ -309,65 +318,59 @@ export async function criarCampanha(
   };
 }
 
-interface LinhaCampanha {
-  id: string;
-  nome: string;
-  lista_id: string;
-  modelo_id: string;
-  quantidade: number;
-  dias: number;
-  empresas_por_dia: number;
-  baloes: number[] | null;
-  status: string;
-  aviso_pausa: string | null;
-  criado_em: string;
-}
-
-/** Campanhas da Conta com contagem de envios por status. */
+/** Campanhas da Conta com os números agregados de envios e respostas. */
 export async function listarCampanhasDaConta(contaId: string): Promise<CampanhaGuardada[]> {
   const supabase = createAdminClient();
-  const [{ data: campanhas, error }, { data: envios }, modelos] = await Promise.all([
-    supabase
-      .from('campanhas')
-      .select(
-        'id,nome,lista_id,modelo_id,quantidade,dias,empresas_por_dia,baloes,status,aviso_pausa,criado_em',
-      )
-      .eq('conta_id', contaId)
-      .order('criado_em', { ascending: false }),
-    supabase.from('envios').select('campanha_id,status').eq('conta_id', contaId),
+  const [campanhas, envios, respostas, modelos, listas] = await Promise.all([
+    lerTodasAsPaginas<LinhaCampanhaDaConta>('as campanhas', (de, ate) =>
+      supabase
+        .from('campanhas')
+        .select(
+          'id,nome,lista_id,modelo_id,quantidade,dias,empresas_por_dia,baloes,status,aviso_pausa,criado_em',
+        )
+        .eq('conta_id', contaId)
+        .order('criado_em', { ascending: false })
+        .order('id')
+        .range(de, ate),
+    ),
+    lerTodasAsPaginas<EnvioParaAgregar>('os envios', (de, ate) =>
+      supabase
+        .from('envios')
+        .select('id,campanha_id,status,agendado_para')
+        .eq('conta_id', contaId)
+        .order('id')
+        .range(de, ate),
+    ),
+    lerTodasAsPaginas<RespostaParaAgregar>('as respostas', (de, ate) =>
+      supabase
+        .from('respostas')
+        .select('envio_id')
+        .eq('conta_id', contaId)
+        .order('id')
+        .range(de, ate),
+    ),
     listarModelosDaConta(contaId),
+    lerTodasAsPaginas<LinhaListaDaConta>('as listas', (de, ate) =>
+      supabase.from('listas').select('id,nome').eq('conta_id', contaId).order('id').range(de, ate),
+    ),
   ]);
-  if (error || !campanhas) {
-    throw new Error(error?.message ?? 'Não foi possível listar as campanhas.');
-  }
-  const modeloPorId = new Map(modelos.map((m) => [m.id, m]));
-  const contagem = new Map<string, Partial<Record<StatusEnvio, number>>>();
-  for (const envio of envios ?? []) {
-    const campanhaId = envio.campanha_id as string;
-    const status = envio.status as StatusEnvio;
-    const atual = contagem.get(campanhaId) ?? {};
-    atual[status] = (atual[status] ?? 0) + 1;
-    contagem.set(campanhaId, atual);
-  }
-  return (campanhas as unknown as LinhaCampanha[]).map((linha) => {
-    const modelo = modeloPorId.get(linha.modelo_id);
-    return {
-      id: linha.id,
-      nome: linha.nome,
-      listaId: linha.lista_id,
-      modeloId: linha.modelo_id,
-      nomeModelo: modelo?.nome ?? '(modelo removido)',
-      categoria: modelo ? categoriaEfetiva(modelo) : 'marketing',
-      quantidade: linha.quantidade,
-      dias: linha.dias,
-      empresasPorDia: linha.empresas_por_dia,
-      baloes: linha.baloes ?? [1],
-      status: linha.status as StatusCampanha,
-      avisoPausa: linha.aviso_pausa ?? null,
-      criadoEm: linha.criado_em,
-      enviosPorStatus: contagem.get(linha.id) ?? {},
-    };
-  });
+  return montarCampanhasDaConta({ campanhas, modelos, listas, envios, respostas });
+}
+
+/**
+ * Teto de empresas por dia em vigor para a Conta agora: o limite do
+ * aquecimento quando há trajetória (inclusive 0 nas etapas iniciais e
+ * quando parado) e o limite da Meta (250) quando ainda não há.
+ */
+export async function lerLimitePorDiaDaConta(
+  contaId: string,
+  agora: Date = new Date(),
+): Promise<number> {
+  const supabase = createAdminClient();
+  const estado = await lerEstadoAquecimento(supabase, contaId);
+  if (!estado) return LIMITE_META_24H;
+  const resumo = resumirAquecimento(estado, hojeEmBrasilia(agora));
+  return Math.min(LIMITE_META_24H, resumo.limiteDiario);
 }
 
 /** Envios de uma campanha da Conta, em ordem de agendamento. */

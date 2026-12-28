@@ -16,7 +16,7 @@ test('/admin responde 404 para quem não é admin da plataforma e não aparece n
   await page.getByLabel('E-mail').fill(email ?? '');
   await page.getByLabel('Senha').fill(senha ?? '');
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL(/\/empresas$|\/listas$|\/campanhas$|\/respostas$/);
+  await expect(page).toHaveURL(/\/hoje$/);
 
   await expect(page.getByRole('link', { name: /admin/i })).toHaveCount(0);
 

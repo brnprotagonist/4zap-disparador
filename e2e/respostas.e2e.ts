@@ -12,18 +12,19 @@ test('aba Respostas é só de leitura e avisa que a resposta é pelo app', async
   await page.getByLabel('E-mail').fill(email ?? '');
   await page.getByLabel('Senha').fill(senha ?? '');
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL(/\/empresas$|\/listas$|\/campanhas$|\/respostas$/);
+  await expect(page).toHaveURL(/\/hoje$/);
 
   await page.goto('/respostas');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Respostas', exact: true }),
   ).toBeVisible();
 
-  // Só leitura: nenhum campo de texto livre para responder no painel.
-  await expect(page.getByText(/app WhatsApp Business no celular/)).toBeVisible();
+  // Só leitura: a resposta é pelo celular e não há campo de texto livre no painel.
+  await expect(page.getByText('Responda pelo WhatsApp do celular.', { exact: true })).toBeVisible();
   await expect(page.getByRole('textbox')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /enviar|responder/i })).toHaveCount(0);
 
-  // A caixa de entrada (vazia ou com mensagens) e a coluna de classificação.
-  await expect(page.getByRole('heading', { name: 'Mensagens recebidas' })).toBeVisible();
+  // A busca fica na lista e a caixa de entrada (vazia ou com conversas) aparece.
+  await expect(page.getByRole('searchbox', { name: 'Buscar resposta' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Lista de respostas' })).toBeVisible();
 });

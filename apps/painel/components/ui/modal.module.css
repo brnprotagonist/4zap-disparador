@@ -1,0 +1,17 @@
+/* O <dialog> nativo limitava a altura só no celular; no desktop o conteúdo
+   crescia além da viewport e o topo ficava fora da tela. Cabeçalho e rodapé
+   ficam fixos e só o corpo rola. */
+:global(dialog.modal).dialogo {
+  max-height: min(800px, calc(100dvh - 40px));
+}
+
+:global(dialog.modal).dialogo :global(.modal-head),
+:global(dialog.modal).dialogo :global(.modal-foot) {
+  flex: none;
+}
+
+@media (max-width: 640px) {
+  :global(dialog.modal).dialogo {
+    max-height: 94dvh;
+  }
+}

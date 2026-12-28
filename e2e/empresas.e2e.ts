@@ -1,6 +1,30 @@
 import { expect, test } from '@playwright/test';
 
-test('aba Empresas abre com frase, filtros, busca e uso do CNPJá', async ({ page }) => {
+const USO_CNPJA = {
+  requisicoes: 2,
+  consultasCacheEstimadas: 1,
+  limiteRequisicoesPorSegundo: 1,
+  cotaCacheMensalPlanoFree: 100,
+  cotaTempoRealMensalPlanoFree: 10,
+  saldoOficial: 'Saldo oficial de teste.',
+};
+
+const EMPRESA_BUSCA = {
+  cnpj: '11222333000181',
+  razaoSocial: 'Padaria Exemplo E2E',
+  atividadeCodigo: '1091102',
+  atividadeDescricao: 'Fabricação de produtos de panificação',
+  cidade: 'Campinas',
+  uf: 'SP',
+  situacaoCodigo: '2',
+  situacao: 'ativa',
+  celular: '+5519987654321',
+  ehMei: false,
+};
+
+test('modal Buscar empresas converte a frase, confere filtros e busca empresas', async ({
+  page,
+}) => {
   const email = process.env.E2E_EMAIL;
   const senha = process.env.E2E_PASSWORD;
   test.skip(
@@ -8,34 +32,76 @@ test('aba Empresas abre com frase, filtros, busca e uso do CNPJá', async ({ pag
     'E2E_EMAIL e E2E_PASSWORD não definidos: defina o usuário único do cliente para rodar o fluxo completo.',
   );
 
+  await page.route('**/api/empresas/uso', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ uso: USO_CNPJA }),
+    });
+  });
+  await page.route('**/api/empresas/frase', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        filtros: {
+          cnaes: [{ codigo: '1091102', descricao: 'Fabricação de produtos de panificação' }],
+          cidades: [{ nome: 'Campinas', uf: 'SP' }],
+          situacoes: ['ativa'],
+        },
+        custoEstimadoUsd: 0.000123,
+      }),
+    });
+  });
+  await page.route('**/api/empresas/buscar', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        empresas: [EMPRESA_BUSCA],
+        total: 1,
+        consultasCacheEstimadas: 1,
+        uso: USO_CNPJA,
+      }),
+    });
+  });
+
   await page.goto('/login');
   await page.getByLabel('E-mail').fill(email ?? '');
   await page.getByLabel('Senha').fill(senha ?? '');
   await page.getByRole('button', { name: 'Entrar' }).click();
-  const nav = page.getByRole('navigation', { name: 'Abas do painel' });
-  await expect(nav).toBeVisible();
+  await expect(page).toHaveURL(/\/hoje$/);
+
+  const respostaEmpresas = await page.request.get('/empresas', { maxRedirects: 0 });
   test.skip(
-    (await nav.getByRole('link', { name: 'Empresas', exact: true }).count()) === 0,
+    respostaEmpresas.status() === 404,
     "A Conta do E2E_EMAIL não tem o recurso busca_cnpj: conceda com insert into public.conta_recursos (conta_id, recurso) values ('<conta>', 'busca_cnpj') (README, seção Admin da plataforma).",
   );
-  await page.goto('/empresas');
-  await expect(page).toHaveURL(/\/empresas$/);
 
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Empresas', exact: true }),
-  ).toBeVisible();
-  await expect(page.getByLabel('Descreva o público numa frase')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Converter frase em filtros' })).toBeVisible();
-  await expect(page.getByLabel(/Atividades \(CNAE/)).toBeVisible();
-  await expect(page.getByLabel(/Cidades \(uma por linha/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Buscar empresas' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Uso do CNPJá', exact: true })).toBeVisible();
-  await expect(page.getByText(/consultas em cache/)).toBeVisible();
+  await page.goto('/listas?buscar=1');
+  const modal = page.getByRole('dialog', { name: 'Buscar empresas' });
+  await expect(modal).toBeVisible();
+  await expect(modal.getByText(/Uso do CNPJá/)).toBeVisible();
+  await expect(modal.getByText(/consultas em cache/)).toBeVisible();
 
-  // Editar os filtros antes de buscar é parte do fluxo: os campos aceitam texto.
-  await page
-    .getByLabel(/Atividades \(CNAE/)
-    .fill('1091102 - Fabricação de produtos de panificação');
-  await page.getByLabel(/Cidades \(uma por linha/).fill('São Paulo;SP');
-  await expect(page.getByLabel(/Atividades \(CNAE/)).toHaveValue(/1091102/);
+  await modal.getByLabel('Ramo e cidade').fill('Padarias em Campinas');
+  await modal.getByRole('button', { name: 'Converter frase em filtros' }).click();
+
+  await expect(modal.getByRole('heading', { name: 'Confira antes de buscar' })).toBeVisible();
+  const atividades = modal.getByLabel(/Atividades \(CNAE/);
+  const cidades = modal.getByLabel(/Cidades \(uma por linha/);
+  await expect(atividades).toHaveValue(/1091102/);
+  await expect(cidades).toHaveValue(/Campinas;SP/);
+
+  // Conferir e editar atividades e cidades antes de buscar faz parte do fluxo.
+  await atividades.fill('1091102 - Fabricação de produtos de panificação');
+  await cidades.fill('Campinas;SP');
+  await expect(atividades).toHaveValue(/1091102/);
+
+  await modal.getByRole('button', { name: 'Buscar empresas' }).click();
+  await expect(modal.getByText('1 empresa', { exact: true })).toBeVisible();
+  await expect(modal.getByText('Padaria Exemplo E2E', { exact: true })).toBeVisible();
+  await expect(modal.getByText(/Campinas\/SP/)).toBeVisible();
+  await expect(modal.getByLabel('Nome da lista')).toBeVisible();
+  await expect(modal.getByRole('button', { name: 'Salvar na operação' })).toBeVisible();
 });

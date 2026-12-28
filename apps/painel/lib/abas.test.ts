@@ -1,52 +1,70 @@
 import { describe, expect, it } from 'vitest';
-import { ABAS, abaInicial, abasVisiveis } from './abas';
+import { ABAS, abaAtivaParaRota, abaInicial, abasVisiveis } from './abas';
 
 describe('ABAS', () => {
-  it('tem as seis abas vazias do painel, na ordem do layout', () => {
+  it('tem as seis abas do painel novo, na ordem do desenho', () => {
     expect(ABAS.map((aba) => aba.rotulo)).toEqual([
-      'Empresas',
-      'Listas',
-      'Modelos',
-      'Campanhas',
+      'Hoje',
+      'Disparos',
+      'Operações',
+      'Mensagens',
       'Respostas',
       'Número',
     ]);
     expect(ABAS.map((aba) => aba.href)).toEqual([
-      '/empresas',
+      '/hoje',
+      '/campanhas',
       '/listas',
       '/modelos',
-      '/campanhas',
       '/respostas',
       '/numero',
     ]);
   });
 
-  it('marca só a aba Empresas como dependente do recurso busca_cnpj', () => {
-    expect(ABAS.filter((aba) => aba.recurso).map((aba) => [aba.rotulo, aba.recurso])).toEqual([
-      ['Empresas', 'busca_cnpj'],
-    ]);
+  it('não tem /empresas na navegação', () => {
+    expect(ABAS.map((aba) => aba.href)).not.toContain('/empresas');
   });
 });
 
 describe('abasVisiveis', () => {
-  it('sem o recurso busca_cnpj não tem a aba Empresas', () => {
+  it('sem recursos mostra as seis abas, sem Empresas', () => {
     const rotulos = abasVisiveis([]).map((aba) => aba.rotulo);
-    expect(rotulos).not.toContain('Empresas');
-    expect(rotulos).toEqual(['Listas', 'Modelos', 'Campanhas', 'Respostas', 'Número']);
+    expect(rotulos).toEqual(['Hoje', 'Disparos', 'Operações', 'Mensagens', 'Respostas', 'Número']);
   });
 
-  it('com o recurso busca_cnpj tem a aba Empresas, na primeira posição', () => {
-    const rotulos = abasVisiveis(['busca_cnpj']).map((aba) => aba.rotulo);
-    expect(rotulos).toEqual(['Empresas', 'Listas', 'Modelos', 'Campanhas', 'Respostas', 'Número']);
+  it('com busca_cnpj continua sem a aba Empresas', () => {
+    const abas = abasVisiveis(['busca_cnpj']);
+    expect(abas.map((aba) => aba.rotulo)).toEqual([
+      'Hoje',
+      'Disparos',
+      'Operações',
+      'Mensagens',
+      'Respostas',
+      'Número',
+    ]);
+    expect(abas.map((aba) => aba.href)).not.toContain('/empresas');
   });
 });
 
 describe('abaInicial', () => {
-  it('com busca_cnpj a primeira aba é /empresas', () => {
-    expect(abaInicial(['busca_cnpj'])).toBe('/empresas');
+  it('é /hoje com ou sem recursos', () => {
+    expect(abaInicial([])).toBe('/hoje');
+    expect(abaInicial(['busca_cnpj'])).toBe('/hoje');
+  });
+});
+
+describe('abaAtivaParaRota', () => {
+  it('destaca a aba da rota atual', () => {
+    expect(abaAtivaParaRota('/hoje')).toBe('/hoje');
+    expect(abaAtivaParaRota('/campanhas/abc')).toBe('/campanhas');
+    expect(abaAtivaParaRota('/modelos')).toBe('/modelos');
   });
 
-  it('sem o recurso a primeira aba visível é /listas, nunca /empresas', () => {
-    expect(abaInicial([])).toBe('/listas');
+  it('destaca Operações em /empresas', () => {
+    expect(abaAtivaParaRota('/empresas')).toBe('/listas');
+  });
+
+  it('não destaca nada em rota desconhecida', () => {
+    expect(abaAtivaParaRota('/desconhecida')).toBeNull();
   });
 });

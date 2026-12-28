@@ -1,14 +1,28 @@
-import FormularioListas from './formulario-listas';
+import { redirect } from 'next/navigation';
+import { contaTemRecursoOuNao } from '@/lib/conta/acesso';
+import { obterContaIdDoUsuario } from '@/lib/empresas/servidor';
+import { deveAbrirBuscaInicial } from '@/lib/listas/operacoes';
+import { getUsuarioAtual } from '@/lib/supabase/server';
+import PainelOperacoes from './painel-operacoes';
 
-export default function PaginaListas() {
-  return (
-    <>
-      <h1>Listas</h1>
-      <p>
-        Importe uma planilha CSV, confira a prévia e as linhas recusadas, e veja a lista limpa com
-        quantos saíram por cada regra.
-      </p>
-      <FormularioListas />
-    </>
-  );
+export const dynamic = 'force-dynamic';
+
+export default async function PaginaListas({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const usuario = await getUsuarioAtual();
+  if (!usuario) {
+    redirect('/login');
+  }
+
+  const conta = await obterContaIdDoUsuario(usuario.id);
+  const podeBuscar =
+    conta.situacao === 'ok' && (await contaTemRecursoOuNao(conta.contaId, 'busca_cnpj'));
+
+  const parametros = await searchParams;
+  const abrirBuscaInicial = deveAbrirBuscaInicial(podeBuscar, parametros.buscar);
+
+  return <PainelOperacoes podeBuscar={podeBuscar} abrirBuscaInicial={abrirBuscaInicial} />;
 }

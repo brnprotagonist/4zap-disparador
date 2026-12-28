@@ -1,94 +1,59 @@
 import { redirect } from 'next/navigation';
-import { ehRotuloOptOut, ROTULOS_RESPOSTA } from '@/lib/respostas/classificador';
+import { CabecalhoPagina, Vazio } from '@/components/ui';
+import { obterContaIdDoUsuario } from '@/lib/empresas/servidor';
+import { hojeEmBrasilia } from '@/lib/painel/datas';
+import { linhaDeAvisoPausa } from '@/lib/respostas/conversas';
 import { carregarCaixaDeRespostas } from '@/lib/respostas/servidor';
-import { obterContaIdDoUsuario } from '@/lib/listas/servidor';
 import { getUsuarioAtual } from '@/lib/supabase/server';
-import type { RespostaGuardada } from '@/lib/respostas/tipos';
-
-// A página renderiza no servidor, e a Vercel roda em UTC.
-const FUSO_BRASILIA = { timeZone: 'America/Sao_Paulo' } as const;
+import { CaixaRespostas } from './caixa-respostas';
+import estilos from './respostas.module.css';
 
 export const dynamic = 'force-dynamic';
 
-function rotuloDaResposta(resposta: RespostaGuardada): string {
-  if (resposta.classificacao === null) return 'aguardando classificação';
-  return ROTULOS_RESPOSTA[resposta.classificacao];
-}
-
-export default async function PaginaRespostas() {
+export default async function PaginaRespostas({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   const usuario = await getUsuarioAtual();
   if (!usuario) {
     redirect('/login');
   }
   const conta = await obterContaIdDoUsuario(usuario.id);
+  const parametros = await searchParams;
+  const idBruto = Array.isArray(parametros.id) ? parametros.id[0] : parametros.id;
+  const idInicial = typeof idBruto === 'string' && idBruto.length > 0 ? idBruto : null;
 
   const { respostas, avisos, erroCarregar } = await carregarCaixaDeRespostas(conta);
+  const hoje = hojeEmBrasilia(new Date());
 
   return (
-    <>
-      <h1>Respostas</h1>
-      <p>
-        Caixa de entrada só de leitura: aqui aparecem as mensagens que as empresas mandaram de
-        volta. Não há envio de texto livre nesta aba — quem responde é você, pelo app WhatsApp
-        Business no celular, no número da conversa. Respostas como “sair”, “parar” ou “não tenho
-        interesse” entram sozinhas em “não aceitou contato”, sem nenhuma mensagem de volta.
-      </p>
+    <div className={`ui-page ${estilos.pagina}`} data-page="conversas">
+      <CabecalhoPagina titulo="Respostas" />
 
-      {erroCarregar ? <p role="alert">{erroCarregar}</p> : null}
-
-      {avisos.length > 0 ? (
-        <section aria-label="Avisos de pausa">
-          <h2>Avisos de pausa</h2>
-          <ul role="alert">
-            {avisos.map((aviso) => (
-              <li key={aviso.campanhaId}>
-                <strong>{aviso.nomeCampanha}</strong>
-                {aviso.codigoErro !== null ? ` (erro ${aviso.codigoErro})` : ''}: {aviso.aviso}
-                {aviso.pausaEm
-                  ? ` — pausou em ${new Date(aviso.pausaEm).toLocaleString('pt-BR', FUSO_BRASILIA)}`
-                  : ''}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <section aria-label="Mensagens recebidas">
-        <h2>Mensagens recebidas</h2>
-        {respostas.length === 0 && !erroCarregar ? (
-          <p>Nenhuma resposta recebida ainda.</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Quem</th>
-                <th>Empresa</th>
-                <th>Mensagem</th>
-                <th>Hora</th>
-                <th>Campanha</th>
-                <th>Classificação</th>
-              </tr>
-            </thead>
-            <tbody>
-              {respostas.map((resposta) => (
-                <tr key={resposta.id}>
-                  <td>{resposta.telefoneE164}</td>
-                  <td>{resposta.razaoSocial || '—'}</td>
-                  <td>{resposta.texto || '(sem texto)'}</td>
-                  <td>{new Date(resposta.recebidaEm).toLocaleString('pt-BR', FUSO_BRASILIA)}</td>
-                  <td>{resposta.nomeCampanha ?? '—'}</td>
-                  <td>
-                    {rotuloDaResposta(resposta)}
-                    {resposta.classificacao !== null && ehRotuloOptOut(resposta.classificacao)
-                      ? ' — entrou em “não aceitou contato”'
-                      : ''}
-                  </td>
-                </tr>
+      {erroCarregar ? (
+        <Vazio
+          tom="erro"
+          icone="alerta"
+          titulo="Não foi possível carregar as respostas"
+          descricao={
+            <span role="alert" className="ui-field-error">
+              {erroCarregar}
+            </span>
+          }
+        />
+      ) : (
+        <>
+          {avisos.length > 0 ? (
+            <section className={estilos.avisoPausa} role="alert" aria-label="Avisos de pausa">
+              {avisos.map((aviso) => (
+                <p key={aviso.campanhaId}>{linhaDeAvisoPausa(aviso)}</p>
               ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </>
+            </section>
+          ) : null}
+          <CaixaRespostas respostas={respostas} idInicial={idInicial} hoje={hoje} />
+        </>
+      )}
+    </div>
   );
 }

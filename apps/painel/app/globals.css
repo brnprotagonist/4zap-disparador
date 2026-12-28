@@ -1,30 +1,16 @@
-body {
-  font-family: system-ui, sans-serif;
-  margin: 0;
-}
+/* Regras mínimas que o design system (pulso.css) não cobre: /admin e páginas
+   antigas que ainda não usam as classes .ui-* continuam legíveis. */
 
 main {
   padding: 1rem;
 }
 
-nav.abas {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-  border-bottom: 1px solid #ddd;
-  padding: 0.75rem 1rem;
+.app-main-inner > main {
+  padding: 0;
 }
 
-nav.abas a {
-  color: inherit;
-  text-decoration: none;
-}
-
-nav.abas a[aria-current='page'] {
-  font-weight: bold;
-  text-decoration: underline;
-}
-
-nav.abas form {
-  margin-left: auto;
+/* Páginas antigas (sem .ui-page) dentro da casca nova mantêm um respiro entre
+   os blocos enquanto o corpo de cada tela não é refeito. */
+.app-main-inner > main > :not(.ui-page) {
+  margin-bottom: 0.75rem;
 }

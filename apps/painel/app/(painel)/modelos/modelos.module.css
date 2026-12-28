@@ -1,0 +1,112 @@
+/* Regras locais da tela de Mensagens que o design system não cobre. */
+
+.colunaLista {
+  min-width: 0;
+}
+
+.colunaPrevia {
+  min-width: 0;
+  display: grid;
+}
+
+.imagem {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  margin-bottom: 4px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.msg .texto::after {
+  width: 0;
+}
+
+.maisCampos {
+  padding: 10px 12px;
+  border-radius: var(--ui-radius-sm);
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+}
+
+.maisCampos summary {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+  font-size: var(--ui-text-sm);
+  font-weight: 650;
+  color: var(--ui-text);
+}
+
+.maisCampos[open] summary {
+  margin-bottom: 12px;
+}
+
+.maisCamposConteudo {
+  display: grid;
+  gap: 12px;
+}
+
+.checkLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: var(--ui-text-sm);
+  font-weight: 650;
+  color: var(--ui-text);
+}
+
+.campoInterno {
+  margin-top: 8px;
+}
+
+.explicacao,
+.hint,
+.aviso {
+  margin: 0;
+  font-size: var(--ui-text-xs);
+  line-height: 1.5;
+  color: var(--ui-muted);
+}
+
+.aviso {
+  color: var(--ui-warning-ink);
+}
+
+.listaErros {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--ui-text-xs);
+  font-weight: 650;
+  color: var(--ui-danger-ink);
+}
+
+.botoesForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.detalhes {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow-card);
+  overflow-wrap: anywhere;
+  font-size: var(--ui-text-sm);
+  color: var(--ui-muted-strong);
+}
+
+.detalhes h2 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ui-text);
+}
+
+.detalhes p {
+  margin: 0;
+}

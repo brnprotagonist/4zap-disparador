@@ -11,3 +11,4 @@ landing/**
 .vercel/
 next-env.d.ts
 supabase/
+apps/painel/app/pulso.css

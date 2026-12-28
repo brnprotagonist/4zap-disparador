@@ -1,6 +1,27 @@
 import { expect, test } from '@playwright/test';
+import { FRASE_SAIDA } from '../apps/painel/lib/modelos/validacao.ts';
+import { limparCriadosPeloE2E } from './limpeza.ts';
 
-test('aba Campanhas mostra custo previsto e uso da Kapso antes de confirmar', async ({ page }) => {
+const carimbo = Date.now();
+const nomeLista = `E2E Disparos ${carimbo}`;
+const razaoSocial = `Empresa E2E Disparo ${carimbo}`;
+const nomeModelo = `disparo_e2e_${carimbo}`;
+const sufixoTelefone = String(carimbo).slice(-8);
+
+test.afterAll(async () => {
+  const email = process.env.E2E_EMAIL;
+  const senha = process.env.E2E_PASSWORD;
+  if (!email || !senha) return;
+  await limparCriadosPeloE2E(email, senha, [
+    { tabela: 'listas', filtros: { nome: nomeLista } },
+    { tabela: 'empresas', filtros: { cnpj: '37335118000180', razao_social: razaoSocial } },
+    { tabela: 'modelos', filtros: { nome: nomeModelo } },
+  ]);
+});
+
+test('tela Disparos mostra custo previsto, uso da Kapso e aviso do 2º balão antes de disparar', async ({
+  page,
+}) => {
   const email = process.env.E2E_EMAIL;
   const senha = process.env.E2E_PASSWORD;
   test.skip(
@@ -12,22 +33,67 @@ test('aba Campanhas mostra custo previsto e uso da Kapso antes de confirmar', as
   await page.getByLabel('E-mail').fill(email ?? '');
   await page.getByLabel('Senha').fill(senha ?? '');
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL(/\/empresas$|\/listas$|\/campanhas$/);
+  await expect(page).toHaveURL(/\/hoje$/);
+
+  // A Conta do e2e começa vazia: o cenário cria a própria Lista e o próprio Modelo.
+  await page.goto('/listas');
+  await page.getByRole('button', { name: 'Importar planilha', exact: true }).first().click();
+  const importar = page.getByRole('dialog', { name: 'Importar planilha', exact: true });
+  await importar.locator('#importar-arquivo-csv').setInputFiles({
+    name: 'disparo-teste.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      `cnpj,razao_social,celular
+37335118000180,${razaoSocial},119${sufixoTelefone}`,
+    ),
+  });
+  await importar.getByLabel('Nome da lista', { exact: true }).fill(nomeLista);
+  await importar.getByRole('button', { name: 'Importar', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('importada com 1 empresa', {
+    timeout: 30_000,
+  });
+
+  await page.goto('/modelos');
+  await page.getByRole('button', { name: 'Nova mensagem' }).first().click();
+  await page.getByLabel('Nome', { exact: true }).fill(nomeModelo);
+  await page.getByLabel('URL da foto do cabeçalho').fill('https://exemplo.com/foto.jpg');
+  await page
+    .getByLabel('Texto', { exact: true })
+    .fill(`Embalagens para a sua empresa. ${FRASE_SAIDA}`);
+  await page.locator('summary', { hasText: 'Foto e mais balões' }).click();
+  await page.getByLabel('Adicionar 2º balão (opcional)').check();
+  await page.getByLabel('Texto do 2º balão').fill('Segundo balão de teste.');
+  await page.getByRole('button', { name: 'Enviar para aprovação' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Enviada para aprovação da Meta' }),
+  ).toBeVisible();
 
   await page.goto('/campanhas');
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Campanhas', exact: true }),
+    page.getByRole('heading', { level: 1, name: 'Disparos', exact: true }),
   ).toBeVisible();
 
-  // O formulário pede lista, modelo, balões e quantidade (máx. 250) e o ritmo.
-  await expect(page.getByLabel('Lista', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Modelo', { exact: true })).toBeVisible();
-  await expect(page.getByLabel(/Quantidade de empresas/)).toBeVisible();
-  await expect(page.getByLabel(/Ritmo — em quantos dias/)).toBeVisible();
-  await expect(page.getByText(/2º balão — sem modelo aprovado próprio/)).toBeVisible();
+  await page.getByRole('button', { name: 'Novo disparo' }).click();
+  const popup = page.getByRole('dialog', { name: 'Novo disparo' });
+  await expect(popup).toBeVisible();
+
+  // O formulário pede lista (Para), mensagem, modo, início e ritmo.
+  await popup.getByLabel('Para').selectOption({ label: `${nomeLista} (1 pronta)` });
+  await popup
+    .getByLabel('Mensagem', { exact: true })
+    .selectOption({ label: `${nomeModelo} — Marketing` });
+  await expect(popup.getByLabel('Mensagens por dia')).toBeVisible();
+  await expect(popup.getByLabel('Por quantos dias')).toBeVisible();
+  await expect(popup.getByText(/Até \d+ por dia no seu número/)).toBeVisible();
+  await expect(
+    popup.getByText('Só o 1º balão pode sair: os outros ainda não têm modelo aprovado próprio.'),
+  ).toBeVisible();
 
   // Antes de confirmar: custo previsto e uso da Kapso no mês aparecem.
-  await expect(page.getByRole('heading', { name: 'Custo previsto', exact: true })).toBeVisible();
-  await expect(page.getByText(/Uso da Kapso no mês:/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Criar campanha', exact: true })).toBeVisible();
+  await expect(
+    popup.getByText(/R\$ 0,\d+ por balão, \d+ (empresa|empresas), \d+ (balão|balões)/),
+  ).toBeVisible();
+  await expect(popup.getByText(/Uso da Kapso no mês:/)).toBeVisible();
+  // Para aqui: uma Campanha criada entraria na fila de envio.
+  await expect(popup.getByRole('button', { name: 'Disparar', exact: true })).toBeEnabled();
 });

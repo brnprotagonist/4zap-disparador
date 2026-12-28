@@ -1,0 +1,62 @@
+.quebra {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.erroLidas {
+  margin-bottom: 10px;
+}
+
+.pagina {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+@container painel (min-width: 861px) {
+  .pagina {
+    height: calc(100dvh - 122px);
+  }
+
+  .pagina .caixa {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+}
+
+.avisoPausa {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-warning-soft);
+  color: var(--ui-warning-ink);
+  font-size: var(--ui-text-xs);
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.avisoPausa p {
+  margin: 0;
+}
+
+.botaoDetalhes {
+  display: inline-grid;
+}
+
+@container painel (min-width: 1181px) {
+  .botaoDetalhes {
+    display: none;
+  }
+}
+
+.fecharOverlay {
+  display: none;
+}
+
+@container painel (min-width: 861px) and (max-width: 1180px) {
+  .fecharOverlay {
+    display: inline-grid;
+  }
+}

@@ -1,9 +1,15 @@
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { abasVisiveis } from '@/lib/abas';
+import { Cabecalho } from '@/components/casca/cabecalho';
+import { NavegacaoLateral } from '@/components/casca/navegacao-lateral';
+import { NavegacaoMobile } from '@/components/casca/navegacao-mobile';
+import { Botao, Vazio } from '@/components/ui';
 import { contaTemRecursoOuNao, MENSAGEM_CONTA_BLOQUEADA } from '@/lib/conta/acesso';
 import type { Recurso } from '@/lib/conta/recursos';
 import { obterContaIdDoUsuario } from '@/lib/empresas/servidor';
+import { obterNomeDaConta } from '@/lib/painel/conta';
+import { obterResumoPainel } from '@/lib/painel/resumo';
+import type { ResumoPainel } from '@/lib/painel/tipos';
 import { createSupabaseServerClient, getUsuarioAtual } from '@/lib/supabase/server';
 
 async function sair() {
@@ -22,16 +28,20 @@ export default async function LayoutPainel({ children }: { children: ReactNode }
   const conta = await obterContaIdDoUsuario(usuario.id);
   if (conta.situacao === 'bloqueada') {
     return (
-      <>
-        <nav className="abas" aria-label="Conta bloqueada">
-          <form action={sair}>
-            <button type="submit">Sair</button>
-          </form>
-        </nav>
-        <main>
-          <p>{MENSAGEM_CONTA_BLOQUEADA}</p>
-        </main>
-      </>
+      <main className="casca-centro">
+        <Vazio
+          tom="bloqueio"
+          icone="cadeado"
+          titulo={MENSAGEM_CONTA_BLOQUEADA}
+          acoes={
+            <form action={sair}>
+              <Botao type="submit" variante="fantasma">
+                Sair
+              </Botao>
+            </form>
+          }
+        />
+      </main>
     );
   }
 
@@ -39,20 +49,33 @@ export default async function LayoutPainel({ children }: { children: ReactNode }
   if (conta.situacao === 'ok' && (await contaTemRecursoOuNao(conta.contaId, 'busca_cnpj'))) {
     recursos.push('busca_cnpj');
   }
+  void recursos;
+
+  const contaNome = conta.situacao === 'ok' ? await obterNomeDaConta(conta.contaId) : 'Conta';
+  let resumo: ResumoPainel | null = null;
+  if (conta.situacao === 'ok') {
+    try {
+      resumo = await obterResumoPainel(conta.contaId);
+    } catch (causa) {
+      console.error(
+        `[painel] Falha ao carregar o resumo da Conta: ${causa instanceof Error ? causa.message : 'erro desconhecido'}`,
+      );
+    }
+  }
+  const email = usuario.email ?? '';
 
   return (
     <>
-      <nav className="abas" aria-label="Abas do painel">
-        {abasVisiveis(recursos).map((aba) => (
-          <a key={aba.href} href={aba.href}>
-            {aba.rotulo}
-          </a>
-        ))}
-        <form action={sair}>
-          <button type="submit">Sair</button>
-        </form>
-      </nav>
-      <main>{children}</main>
+      <div className="app-shell" data-menu="open">
+        <NavegacaoLateral contaNome={contaNome} resumo={resumo} />
+        <div className="app-main">
+          <div className="app-main-inner">
+            <Cabecalho contaNome={contaNome} resumo={resumo} email={email} sair={sair} />
+            <main id="main">{children}</main>
+          </div>
+        </div>
+      </div>
+      <NavegacaoMobile resumo={resumo} sair={sair} />
     </>
   );
 }

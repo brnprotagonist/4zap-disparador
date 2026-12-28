@@ -1,7 +1,8 @@
 /**
  * Ritmo da Campanha (CONTEXT.md): a Rodada se divide em dias, com um
- * teto de empresas por dia, e o envio sai só de segunda a sexta, das 9h
- * às 17h (horário de Brasília), espalhado ao longo do dia.
+ * teto de empresas por dia, e o envio sai só de segunda a sexta, exceto
+ * feriados nacionais, das 9h às 17h (horário de Brasília), espalhado ao
+ * longo do dia.
  *
  * Função pura: dado o instante inicial, devolve um `agendado_para` por
  * mensagem, em ordem. O fuso é resolvido pelo Intl (America/Sao_Paulo);
@@ -9,6 +10,8 @@
  * abaixo são estáveis, mas dia da semana e dia do mês vêm sempre do
  * horário de Brasília.
  */
+
+import { ehFeriadoNacional } from './feriados';
 
 export const FUSO_BRASILIA = 'America/Sao_Paulo';
 
@@ -64,10 +67,47 @@ function diaEmBrasilia(instante: Date): DiaBrasilia {
   return { ano, mes, dia, diaDaSemana };
 }
 
+/** Dia `AAAA-MM-DD` em Brasília. */
+export function diaIsoEmBrasilia(instante: Date): string {
+  const { ano, mes, dia } = diaEmBrasilia(instante);
+  return `${String(ano).padStart(4, '0')}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+}
+
+/** Verdadeiro para uma data de calendário real no formato `AAAA-MM-DD`. */
+export function diaIsoValido(dia: string): boolean {
+  const casamento = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dia);
+  if (!casamento) return false;
+  const ano = Number(casamento[1]);
+  const mes = Number(casamento[2]);
+  const diaDoMes = Number(casamento[3]);
+  if (mes < 1 || mes > 12 || diaDoMes < 1 || diaDoMes > 31) return false;
+  const data = new Date(Date.UTC(ano, mes - 1, diaDoMes));
+  return (
+    data.getUTCFullYear() === ano &&
+    data.getUTCMonth() === mes - 1 &&
+    data.getUTCDate() === diaDoMes
+  );
+}
+
 /** Instante UTC de `minutos` depois das 9h de Brasília do dia dado. */
-function instanteDoDia(dia: DiaBrasilia, minutosDesdeAs9: number): Date {
+function instanteDoDia(
+  dia: Pick<DiaBrasilia, 'ano' | 'mes' | 'dia'>,
+  minutosDesdeAs9: number,
+): Date {
   // Brasília é UTC-3 sem horário de verão: 9h em Brasília = 12h UTC.
   return new Date(Date.UTC(dia.ano, dia.mes - 1, dia.dia, 12, 0, 0) + minutosDesdeAs9 * 60_000);
+}
+
+/**
+ * Instante de início do Ritmo: 9h de Brasília do dia `inicioEm` quando
+ * ele está no futuro; `agora` quando o campo está ausente, o dia é hoje
+ * ou a data não é válida (a validação recusa datas passadas e malformadas).
+ */
+export function inicioDaCampanha(inicioEm: string | undefined, agora: Date): Date {
+  if (inicioEm === undefined || !diaIsoValido(inicioEm)) return agora;
+  if (inicioEm <= diaIsoEmBrasilia(agora)) return agora;
+  const [ano, mes, dia] = inicioEm.split('-').map(Number) as [number, number, number];
+  return instanteDoDia({ ano, mes, dia }, 0);
 }
 
 /** Próximo dia de calendário (em Brasília) depois do dia dado. */
@@ -78,7 +118,9 @@ function diaSeguinte(dia: DiaBrasilia): DiaBrasilia {
 }
 
 function ehDiaUtil(dia: DiaBrasilia): boolean {
-  return dia.diaDaSemana >= 1 && dia.diaDaSemana <= 5;
+  return (
+    dia.diaDaSemana >= 1 && dia.diaDaSemana <= 5 && !ehFeriadoNacional(dia.ano, dia.mes, dia.dia)
+  );
 }
 
 /**
@@ -119,9 +161,33 @@ export function agendarEnvios(entrada: EntradaRitmo): Date[] {
   return agendados;
 }
 
+export interface ResumoDoRitmo {
+  primeiroDia: string;
+  ultimoDia: string;
+  dias: number;
+}
+
 /**
- * O próprio instante, se ele cai de segunda a sexta entre 9h e 17h de
- * Brasília; senão, as 9h do próximo dia útil.
+ * Primeiro e último dia (ISO de Brasília) e quantos dias distintos têm
+ * envio no Ritmo. Sem envios (quantidade menor que 1), `dias` é 0 e as
+ * datas ficam vazias.
+ */
+export function resumoDoRitmo(entrada: EntradaRitmo): ResumoDoRitmo {
+  const agendados = agendarEnvios(entrada);
+  if (agendados.length === 0) return { primeiroDia: '', ultimoDia: '', dias: 0 };
+  const dias = new Set<string>();
+  for (const instante of agendados) dias.add(diaIsoEmBrasilia(instante));
+  const ordenados = [...dias].sort();
+  return {
+    primeiroDia: ordenados[0] as string,
+    ultimoDia: ordenados[ordenados.length - 1] as string,
+    dias: ordenados.length,
+  };
+}
+
+/**
+ * O próprio instante, se ele cai de segunda a sexta (sem feriado
+ * nacional) entre 9h e 17h de Brasília; senão, as 9h do próximo dia útil.
  */
 export function proximoInstanteNaJanela(instante: Date): Date {
   const dia = diaEmBrasilia(instante);

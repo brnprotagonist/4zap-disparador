@@ -62,7 +62,7 @@ Conjunto de até 250 Empresas de uma Campanha.
 
 ## Ritmo
 
-Configuração da Campanha que divide uma Rodada em dias e define quantas Empresas saem por dia. O envio sai só de segunda a sexta, das 9h às 17h, espalhado ao longo do dia.
+Configuração da Campanha que divide uma Rodada em dias e define quantas Empresas saem por dia. O envio sai só de segunda a sexta, exceto feriados nacionais, das 9h às 17h, espalhado ao longo do dia.
 
 ## Envio
 
@@ -79,3 +79,7 @@ Classificação que a Meta dá ao Número e a cada Modelo: verde, amarela ou ver
 ## Modo sandbox
 
 Modo de teste (`KAPSO_MODO=sandbox`) em que o painel envia imagem e texto livres pelo número de teste da Kapso, só para `WHATSAPP_NUMEROS_TESTE`. As outras Empresas ficam como "não enviado (modo teste)".
+
+## Rótulos do painel
+
+A tela usa rótulos próprios: Disparos (Campanha), Operações (Lista), Mensagens (Modelo), prontas (Lista limpa) e bloqueados (Não aceitou contato). O código mantém os termos deste glossário. A tabela completa está em `docs/product/painel-novo/README.md`.
