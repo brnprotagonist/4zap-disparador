@@ -9,6 +9,7 @@ import type { Recurso } from '@/lib/conta/recursos';
 import { obterContaIdDoUsuario } from '@/lib/empresas/servidor';
 import { obterNomeDaConta } from '@/lib/painel/conta';
 import { obterResumoPainel } from '@/lib/painel/resumo';
+import type { ResumoPainel } from '@/lib/painel/tipos';
 import { createSupabaseServerClient, getUsuarioAtual } from '@/lib/supabase/server';
 
 async function sair() {
@@ -51,7 +52,16 @@ export default async function LayoutPainel({ children }: { children: ReactNode }
   void recursos;
 
   const contaNome = conta.situacao === 'ok' ? await obterNomeDaConta(conta.contaId) : 'Conta';
-  const resumo = conta.situacao === 'ok' ? await obterResumoPainel(conta.contaId) : null;
+  let resumo: ResumoPainel | null = null;
+  if (conta.situacao === 'ok') {
+    try {
+      resumo = await obterResumoPainel(conta.contaId);
+    } catch (causa) {
+      console.error(
+        `[painel] Falha ao carregar o resumo da Conta: ${causa instanceof Error ? causa.message : 'erro desconhecido'}`,
+      );
+    }
+  }
   const email = usuario.email ?? '';
 
   return (
