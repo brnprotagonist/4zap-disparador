@@ -382,7 +382,10 @@ export function CaixaRespostas({ respostas, idInicial, hoje }: CaixaRespostasPro
                     <Avatar nome={nomeParaAvatar(conversaAtiva)} tamanho="grande" />
                     <div>
                       <h3 className={estilos.quebra}>{conversaAtiva.empresa || '—'}</h3>
-                      <span>{conversaAtiva.telefoneMascarado || '—'}</span>
+                      <span>
+                        <span className="sr-only">Quem: </span>
+                        {conversaAtiva.telefoneMascarado || '—'}
+                      </span>
                     </div>
                   </div>
                   <div className="kv">
@@ -396,6 +399,7 @@ export function CaixaRespostas({ respostas, idInicial, hoje }: CaixaRespostasPro
                   <div className="kv">
                     <span className="eyebrow">Disparo</span>
                     <span className={`kv-value ${estilos.quebra}`}>
+                      <span className="sr-only">Campanha: </span>
                       {conversaAtiva.campanha || '—'}
                     </span>
                   </div>
@@ -416,7 +420,7 @@ export function CaixaRespostas({ respostas, idInicial, hoje }: CaixaRespostasPro
                     </span>
                   </div>
                   <div className="kv">
-                    <span className="eyebrow">Recebida em</span>
+                    <span className="eyebrow">Hora</span>
                     <span className={`kv-value ${estilos.quebra}`}>
                       {dataHoraEmBrasilia(conversaAtiva.ultima.recebidaEm)}
                     </span>

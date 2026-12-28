@@ -18,8 +18,9 @@ test('aba Hoje mostra saudação, métricas e troca o período pela URL', async 
     page.getByRole('heading', { level: 1, name: /^(Bom dia|Boa tarde|Boa noite)\./ }),
   ).toBeVisible();
 
+  const metricas = page.locator('.metrics');
   for (const rotulo of ['Enviadas', 'Entregues', 'Lidas', 'Respostas', 'Gasto estimado']) {
-    await expect(page.getByText(rotulo, { exact: true })).toBeVisible();
+    await expect(metricas.getByText(rotulo, { exact: true })).toBeVisible();
   }
 
   await page.getByRole('link', { name: '7 dias', exact: true }).click();
