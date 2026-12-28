@@ -81,6 +81,19 @@ test('tela Disparos mostra custo previsto, uso da Kapso e aviso do 2º balão an
       .filter({ hasText: /Mensagem criada em modo de teste\.|Enviada para aprovação da Meta\./ }),
   ).toBeVisible();
 
+  // Número que ainda não pode enviar: o painel bloqueia antes de confirmar.
+  let limitePorDia = 0;
+  await page.route('**/api/campanhas', async (route) => {
+    const resposta = await route.fetch();
+    await route.fulfill({ response: resposta, json: { ...(await resposta.json()), limitePorDia } });
+  });
+  await page.goto('/campanhas');
+  await page.getByRole('button', { name: 'Novo disparo' }).click();
+  const bloqueado = page.getByRole('dialog', { name: 'Novo disparo' });
+  await expect(bloqueado.getByText(/Seu número ainda não pode enviar/).first()).toBeVisible();
+  await expect(bloqueado.getByRole('button', { name: 'Disparar', exact: true })).toBeDisabled();
+
+  limitePorDia = 120;
   await page.goto('/campanhas');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Disparos', exact: true }),
