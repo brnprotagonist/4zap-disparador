@@ -20,7 +20,7 @@ function ImagemDoBalao({
   aoMudarStatus,
 }: {
   url: string;
-  aoMudarStatus?: (status: StatusFotoPrevia) => void;
+  aoMudarStatus?: ((status: StatusFotoPrevia) => void) | undefined;
 }) {
   const [estado, setEstado] = useState<EstadoImagem>('carregando');
 
@@ -66,7 +66,7 @@ export function PrevisualizacaoModelo({
   legenda: string;
   balao2: string;
   balao3: string;
-  aoMudarStatusImagem?: (status: StatusFotoPrevia) => void;
+  aoMudarStatusImagem?: ((status: StatusFotoPrevia) => void) | undefined;
 }) {
   const baloes = baloesDaPrevia({ imagemUrl, legenda, balao2, balao3 });
 

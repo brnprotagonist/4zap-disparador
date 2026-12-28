@@ -47,9 +47,7 @@ export function ModalBloqueados({
       setMotivo('');
       await aoAtualizar();
     } catch (falha) {
-      setErro(
-        falha instanceof Error ? falha.message : 'Não foi possível bloquear o celular.',
-      );
+      setErro(falha instanceof Error ? falha.message : 'Não foi possível bloquear o celular.');
     } finally {
       setEnviando(false);
     }

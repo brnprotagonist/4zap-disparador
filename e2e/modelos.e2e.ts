@@ -117,7 +117,8 @@ test('foto que não abre mostra erro, não envia e corrigir a URL libera o envio
 
   const envios: string[] = [];
   page.on('request', (pedido) => {
-    if (pedido.method() === 'POST' && pedido.url().includes('/api/modelos')) envios.push(pedido.url());
+    if (pedido.method() === 'POST' && pedido.url().includes('/api/modelos'))
+      envios.push(pedido.url());
   });
 
   await page.getByLabel('URL da foto do cabeçalho').fill(URL_FOTO_QUEBRADA);

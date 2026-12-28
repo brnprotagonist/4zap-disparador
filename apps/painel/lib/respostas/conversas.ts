@@ -166,7 +166,7 @@ export function rotuloDataListaRespostas(instante: string, hoje: string): string
   if (!dia) return '—';
   if (dia === hoje) return horaEmBrasilia(instante);
   if (dia === diaAnterior(hoje)) return 'ontem';
-  const [ano, mes, diaDoMes] = dia.split('-');
+  const [ano = '', mes = '', diaDoMes = ''] = dia.split('-');
   if (ano === hoje.slice(0, 4)) return `${diaDoMes}/${mes}`;
   return `${diaDoMes}/${mes}/${ano.slice(2)}`;
 }
@@ -179,7 +179,7 @@ export function dataHoraCurtaEmBrasilia(instante: string | null | undefined): st
   if (!instante) return '—';
   const dia = diaEmBrasilia(instante);
   if (!dia) return '—';
-  const [ano, mes, diaDoMes] = dia.split('-');
+  const [ano = '', mes = '', diaDoMes = ''] = dia.split('-');
   return `${diaDoMes}/${mes}/${ano}, ${horaEmBrasilia(instante)}`;
 }
 

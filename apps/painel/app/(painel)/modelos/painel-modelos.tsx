@@ -123,8 +123,9 @@ export function PainelModelos({ contaNome }: { contaNome: string }) {
     setStatusFoto(valor.trim().length > 0 ? 'carregando' : 'sem-url');
     setErrosCampo((atuais) => {
       if (!atuais.foto) return atuais;
-      const { foto: _foto, ...resto } = atuais;
-      return resto;
+      const proximo = { ...atuais };
+      delete proximo.foto;
+      return proximo;
     });
   }
 
@@ -199,9 +200,7 @@ export function PainelModelos({ contaNome }: { contaNome: string }) {
       setCriando(false);
       limparFormulario();
       setToast(
-        novo.simulado
-          ? 'Mensagem criada em modo de teste.'
-          : 'Enviada para aprovação da Meta.',
+        novo.simulado ? 'Mensagem criada em modo de teste.' : 'Enviada para aprovação da Meta.',
       );
     } catch (falha) {
       if (falha instanceof ErroPedido) {
