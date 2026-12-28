@@ -14,7 +14,7 @@ test('tela Disparos mostra custo previsto, uso da Kapso e aviso do 2º balão an
   await page.getByLabel('E-mail').fill(email ?? '');
   await page.getByLabel('Senha').fill(senha ?? '');
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL(/\/empresas$|\/listas$|\/campanhas$/);
+  await expect(page).toHaveURL(/\/hoje$/);
 
   await page.goto('/campanhas');
   await expect(

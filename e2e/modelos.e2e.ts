@@ -32,7 +32,7 @@ test('criar modelo com foto, legenda e 2º balão mostra a prévia e o status', 
   await page.getByLabel('E-mail').fill(email ?? '');
   await page.getByLabel('Senha').fill(senha ?? '');
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page.getByRole('navigation', { name: 'Abas do painel' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Páginas' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Mensagens', exact: true }).click();
   await expect(page).toHaveURL(/\/modelos$/);

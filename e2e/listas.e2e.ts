@@ -35,7 +35,7 @@ test('aba Operações importa CSV com prévia/recusadas, mostra prontas e adicio
   await page.getByLabel('E-mail').fill(email ?? '');
   await page.getByLabel('Senha').fill(senha ?? '');
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL(/\/empresas$|\/listas$/);
+  await expect(page).toHaveURL(/\/hoje$/);
 
   await page.goto('/listas');
   await expect(

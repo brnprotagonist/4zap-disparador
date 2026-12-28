@@ -14,7 +14,7 @@ test('aba Número mostra medidores, Degraus, Últimos dias, Perfil no WhatsApp, 
   await page.getByLabel('E-mail').fill(email ?? '');
   await page.getByLabel('Senha').fill(senha ?? '');
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page).toHaveURL(/\/empresas$|\/listas$|\/campanhas$|\/respostas$/);
+  await expect(page).toHaveURL(/\/hoje$/);
 
   await page.goto('/numero');
   await expect(page.getByRole('heading', { level: 1, name: 'Número', exact: true })).toBeVisible();
