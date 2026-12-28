@@ -4,12 +4,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Avatar, Etiqueta, Icone } from '@/components/ui';
 import { dataHoraEmBrasilia, horaEmBrasilia } from '@/lib/painel/apresentacao';
+import { pedirJson } from '@/lib/painel/pedir-json';
 import { ehRotuloOptOut } from '@/lib/respostas/classificador';
 import {
   contarConversas,
   filtrarConversas,
   montarConversas,
   montarItensDaConversa,
+  podeMarcarComoLida,
   rotuloClassificacao,
   type ConversaResposta,
   type FiltroConversas,
@@ -101,7 +103,7 @@ export function CaixaRespostas({ respostas, idInicial, hoje }: CaixaRespostasPro
 
   const marcadasRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (!aberta || !conversaAtiva) return;
+    if (!podeMarcarComoLida(aberta, painel) || !conversaAtiva) return;
     const novas = conversaAtiva.respostas.filter(
       (resposta) =>
         resposta.lidaEm === null &&
@@ -120,29 +122,11 @@ export function CaixaRespostas({ respostas, idInicial, hoje }: CaixaRespostasPro
 
     void (async () => {
       try {
-        let resposta: Response;
-        try {
-          resposta = await fetch('/api/respostas/lidas', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ respostaIds: ids }),
-          });
-        } catch {
-          throw new Error('Não foi possível falar com o servidor. Tente de novo.');
-        }
-        if (!resposta.ok) {
-          const dados = (await resposta.json().catch(() => ({}))) as {
-            erros?: unknown;
-            erro?: unknown;
-          };
-          const erros = Array.isArray(dados.erros) ? dados.erros : [];
-          const primeiro = erros.find((item): item is string => typeof item === 'string');
-          throw new Error(
-            typeof dados.erro === 'string'
-              ? dados.erro
-              : (primeiro ?? 'Não foi possível marcar as respostas como lidas.'),
-          );
-        }
+        await pedirJson(
+          '/api/respostas/lidas',
+          { respostaIds: ids },
+          { method: 'POST', erroPadrao: 'Não foi possível marcar as respostas como lidas.' },
+        );
         router.refresh();
       } catch (falha) {
         setLidasLocais((atuais) => {
@@ -157,7 +141,7 @@ export function CaixaRespostas({ respostas, idInicial, hoje }: CaixaRespostasPro
         );
       }
     })();
-  }, [aberta, conversaAtiva, lidasLocais, router]);
+  }, [aberta, painel, conversaAtiva, lidasLocais, router]);
 
   function atualizarIdNaUrl(id: string | null) {
     const endereco = new URL(window.location.href);
@@ -205,7 +189,7 @@ export function CaixaRespostas({ respostas, idInicial, hoje }: CaixaRespostasPro
       ) : null}
 
       <div
-        className="inbox"
+        className={`inbox ${estilos.caixa}`}
         data-list="open"
         data-details="open"
         data-pane={painel}
@@ -347,6 +331,10 @@ export function CaixaRespostas({ respostas, idInicial, hoje }: CaixaRespostasPro
             <div className="chat">
               <div className="pane-scroll">
                 <p className="need-empty">Selecione uma conversa.</p>
+              </div>
+              <div className="chat-foot">
+                <Icone nome="whatsapp" />
+                <span>Responda pelo WhatsApp do celular.</span>
               </div>
             </div>
           )}

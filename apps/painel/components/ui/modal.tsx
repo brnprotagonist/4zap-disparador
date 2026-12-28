@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react';
 import { Icone, type NomeIcone } from './icone';
+import estilos from './modal.module.css';
 
 type TomModal = 'marca' | 'sucesso' | 'aviso' | 'perigo' | 'info';
 type TamanhoModal = 'pequeno' | 'medio' | 'grande';
@@ -55,6 +56,9 @@ export function Modal({
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (elemento && !elemento.open) {
       elemento.showModal();
+      elemento.scrollTop = 0;
+      const corpo = elemento.querySelector<HTMLElement>('.modal-body');
+      if (corpo) corpo.scrollTop = 0;
     }
     return () => {
       if (elemento?.open) elemento.close();
@@ -102,7 +106,7 @@ export function Modal({
   return (
     <dialog
       ref={dialogo}
-      className="modal"
+      className={`modal ${estilos.dialogo}`}
       data-tone={TOM[tom]}
       data-size={TAMANHO[tamanho]}
       aria-labelledby={tituloId}

@@ -2,8 +2,8 @@
 
 import { useState, type FormEvent } from 'react';
 import { Botao, Campo, Modal } from '@/components/ui';
+import { pedirJson } from '@/lib/painel/pedir-json';
 import { mascararTelefone } from '@/lib/telefone';
-import { pedirJson } from './pedir-json';
 import estilos from './listas.module.css';
 import type { NaoAceitouUi } from './tipos';
 
@@ -37,7 +37,11 @@ export function ModalBloqueados({
     setErro('');
     setMensagem('');
     try {
-      await pedirJson('/api/listas/nao-aceitou', { telefone, motivo });
+      await pedirJson(
+        '/api/listas/nao-aceitou',
+        { telefone, motivo },
+        { erroPadrao: (status) => `HTTP ${status}` },
+      );
       setMensagem('Telefone adicionado a "não aceitou contato". Nenhuma mensagem foi enviada.');
       setTelefone('');
       setMotivo('');

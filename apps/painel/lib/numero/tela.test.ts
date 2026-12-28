@@ -3,6 +3,7 @@ import { checklistVazio } from '../protecoes/perfil';
 import type { LinhaRelatorioDiario } from '../protecoes/relatorio-diario';
 import { avaliarUsoKapsoMes } from '../protecoes/uso-kapso';
 import {
+  DESCRICAO_NUMERO,
   alternarItemPerfil,
   contarItensMarcados,
   faixasDegrau,
@@ -15,6 +16,14 @@ import {
   seloQualidade,
   ultimosDias,
 } from './tela';
+
+describe('descrição do Número', () => {
+  it('explica a pausa pela qualidade e é a mesma no bloco Qualidade', () => {
+    expect(DESCRICAO_NUMERO).toBe(
+      'Qualidade amarela pausa as campanhas sozinha; vermelha para tudo até você agir. O painel confere a qualidade ao abrir esta aba e antes de cada envio.',
+    );
+  });
+});
 
 describe('selo de qualidade', () => {
   it('usa os textos e tons do desenho', () => {

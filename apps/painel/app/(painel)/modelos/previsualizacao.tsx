@@ -33,7 +33,11 @@ export function PrevisualizacaoModelo({
           <span className="wa-back" aria-hidden="true">
             <Icone nome="seta-esquerda" />
           </span>
-          <span className="wa-avatar" aria-hidden="true">
+          <span
+            className="wa-avatar"
+            aria-hidden="true"
+            style={{ color: '#1650D0', fontWeight: 800, fontSize: 14 }}
+          >
             {iniciaisDoNome(contaNome)}
           </span>
           <div className="wa-id">

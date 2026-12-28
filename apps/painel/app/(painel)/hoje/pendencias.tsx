@@ -14,6 +14,8 @@ import {
   Modal,
 } from '@/components/ui';
 import { horaEmBrasilia } from '@/lib/painel/apresentacao';
+import { pedirJson } from '@/lib/painel/pedir-json';
+import { plural } from '@/lib/painel/plural';
 import type { Pendencia, ResumoPainel } from '@/lib/painel/tipos';
 import estilos from './hoje.module.css';
 
@@ -31,33 +33,14 @@ function mensagemDe(falha: unknown, padrao: string): string {
 }
 
 async function postar(url: string, corpo: unknown): Promise<void> {
-  let resposta: Response;
-  try {
-    resposta = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(corpo),
-    });
-  } catch {
-    throw new Error('Não foi possível falar com o servidor. Tente de novo.');
-  }
-  const dados = (await resposta.json().catch(() => ({}))) as { erros?: unknown; erro?: unknown };
-  if (!resposta.ok) {
-    const erros = Array.isArray(dados.erros) ? dados.erros : [];
-    const primeiro = erros.find((item): item is string => typeof item === 'string');
-    const mensagem =
-      typeof dados.erro === 'string'
-        ? dados.erro
-        : (primeiro ?? `Não foi possível concluir a ação (HTTP ${resposta.status}).`);
-    throw new Error(mensagem);
-  }
+  await pedirJson(url, corpo, {
+    erroPadrao: (status) => `Não foi possível concluir a ação (HTTP ${status}).`,
+  });
 }
 
 function textoDoCancelamento(pendencia: PendenciaCampanha): string {
   const restantes = Math.max(pendencia.total - pendencia.enviadas, 0);
-  return restantes === 1
-    ? '1 mensagem não será enviada.'
-    : `${restantes} mensagens não serão enviadas.`;
+  return `${plural(restantes, 'mensagem não será enviada.', 'mensagens não serão enviadas.')}`;
 }
 
 interface PendenciasProps {

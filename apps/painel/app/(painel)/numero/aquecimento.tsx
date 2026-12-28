@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { ETAPAS, type OrigemNumero } from '@/lib/aquecimento/trajetoria';
 import type { DadosAquecimento } from '@/lib/numero/tipos';
+import { ErroPedido, pedirJson } from '@/lib/painel/pedir-json';
+import { plural } from '@/lib/painel/plural';
 import { ROTULOS_QUALIDADE } from '@/lib/protecoes/qualidade';
 import estilos from './numero.module.css';
 
@@ -15,7 +17,7 @@ export function SinaisDoNumero({ sinais }: { sinais: DadosAquecimento['sinais'] 
         <dd>
           {sinais.limiteDiario === 0
             ? 'Nenhuma empresa hoje'
-            : `${sinais.limiteDiario} empresas por dia`}
+            : `${plural(sinais.limiteDiario, 'empresa', 'empresas')} por dia`}
         </dd>
         <dt>Dias seguidos de envio</dt>
         <dd>{sinais.diasSeguidosDeEnvio ?? 'não lido'}</dd>
@@ -35,19 +37,16 @@ function PerguntaDaConexao({ aoComecar }: { aoComecar: () => void }) {
     if (!resposta) return;
     setEnviando(true);
     try {
-      const retorno = await fetch('/api/numero/aquecimento', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resposta }),
-      });
-      const corpo = (await retorno.json()) as { erros?: string[] };
-      if (!retorno.ok) {
-        setMensagem(corpo.erros?.[0] ?? 'Não foi possível começar a trajetória.');
-        return;
-      }
+      await pedirJson(
+        '/api/numero/aquecimento',
+        { resposta },
+        { erroPadrao: 'Não foi possível começar a trajetória.' },
+      );
       aoComecar();
-    } catch {
-      setMensagem('Não foi possível falar com o servidor.');
+    } catch (falha) {
+      setMensagem(
+        falha instanceof ErroPedido ? falha.message : 'Não foi possível falar com o servidor.',
+      );
     } finally {
       setEnviando(false);
     }
@@ -122,7 +121,7 @@ export function SecaoAquecimento({
             A fila nunca passa do limite de hoje:{' '}
             {resumo.limiteDiario === 0
               ? 'nenhuma empresa sai pelo painel.'
-              : `até ${resumo.limiteDiario} empresas.`}
+              : `até ${plural(resumo.limiteDiario, 'empresa', 'empresas')}.`}
           </p>
           <div className={estilos.tabelaWrap}>
             <table aria-label="Etapas da trajetória">

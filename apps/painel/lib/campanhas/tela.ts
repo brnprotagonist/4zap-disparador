@@ -4,6 +4,7 @@
  * confirmação de cancelamento/retomada. Sem dados de exemplo.
  */
 
+import { plural } from '../painel/plural';
 import { formatarDiaMes } from './formulario';
 import type { CampanhaGuardada, StatusCampanha } from './tipos';
 
@@ -35,11 +36,12 @@ export function faixaDeDias(primeiroDia: string | null, ultimoDia: string | null
 /** Linha da lista: motivo da pausa (quando há), Mensagem, datas e respostas. */
 export function descricaoDoDisparo(campanha: CampanhaGuardada): string {
   const partes: string[] = [];
-  if (campanha.avisoPausa) partes.push(campanha.avisoPausa);
+  const motivo = campanha.avisoPausa?.trim().replace(/\.+$/, '');
+  if (motivo) partes.push(motivo);
   partes.push(campanha.mensagem);
   const datas = faixaDeDias(campanha.primeiroDia, campanha.ultimoDia);
   if (datas) partes.push(datas);
-  partes.push(`${campanha.respostas} ${campanha.respostas === 1 ? 'resposta' : 'respostas'}`);
+  partes.push(plural(campanha.respostas, 'resposta', 'respostas'));
   return partes.join(', ');
 }
 
@@ -52,7 +54,7 @@ export function mensagensRestantes(
 
 export function textoCancelamento(restantes: number): string {
   const total = Math.max(0, Math.floor(restantes));
-  return `${total} ${total === 1 ? 'mensagem não será enviada.' : 'mensagens não serão enviadas.'}`;
+  return `${plural(total, 'mensagem não será enviada.', 'mensagens não serão enviadas.')}`;
 }
 
 export function textoConfirmacaoRetomada(avisoPausa: string | null): string {
@@ -71,7 +73,7 @@ export function textoSucessoDisparo(
 } {
   const dia = formatarDiaMes(primeiroDia);
   return {
-    titulo: `${quantidade} ${quantidade === 1 ? 'mensagem na fila' : 'mensagens na fila'}`,
+    titulo: plural(quantidade, 'mensagem na fila', 'mensagens na fila'),
     detalhe: dia ? `Começa em ${dia}, às 9h.` : 'Começa no próximo dia útil, às 9h.',
   };
 }

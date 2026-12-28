@@ -5,9 +5,11 @@ import {
   mascararTelefonesNoTexto,
   podeCriarOperacao,
   resumoPlanilha,
+  resumoPreviaCsv,
   resumoUniao,
   rotuloBloqueados,
   rotuloEmpresas,
+  rotuloProntas,
 } from './operacoes.js';
 
 describe('operacoes', () => {
@@ -23,6 +25,9 @@ describe('operacoes', () => {
     expect(rotuloBloqueados(0)).toBe('0 bloqueados');
     expect(rotuloBloqueados(1)).toBe('1 bloqueado');
     expect(rotuloBloqueados(2)).toBe('2 bloqueados');
+    expect(rotuloProntas(0)).toBe('0 prontas');
+    expect(rotuloProntas(1)).toBe('1 pronta');
+    expect(rotuloProntas(2)).toBe('2 prontas');
   });
 
   it('resume a união só com as listas existentes e sem contar id repetido', () => {
@@ -58,6 +63,11 @@ describe('operacoes', () => {
       observacao: '2 recusadas',
       rotuloTotal: '0 empresas',
     });
+  });
+
+  it('resume a prévia do CSV com singular e plural', () => {
+    expect(resumoPreviaCsv(3, 1, 2)).toBe('3 linhas: 1 aceita, 2 recusadas.');
+    expect(resumoPreviaCsv(1, 1, 0)).toBe('1 linha: 1 aceita, 0 recusadas.');
   });
 
   it('só cria operação com nome e ao menos uma empresa', () => {

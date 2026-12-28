@@ -3,7 +3,9 @@
  * lib/campanhas/custo.ts e o mapa de erros da validação para cada campo.
  */
 
-import { CUSTO_POR_BALAO_CENTAVOS } from '../campanhas/custo';
+import { CUSTO_POR_BALAO_CENTAVOS, formatarPrecoPorBalao } from '../campanhas/custo';
+
+export { formatarPrecoPorBalao };
 
 export type CategoriaFormulario = 'marketing' | 'utilidade';
 
@@ -12,18 +14,6 @@ export type CampoFormulario = 'nome' | 'tipo' | 'texto' | 'foto' | 'balao2' | 'b
 export interface OpcaoTipo {
   valor: CategoriaFormulario;
   rotulo: string;
-}
-
-/** Preço em reais por balão, em centavos fracionados (ex.: 3,5 centavos). */
-export function formatarPrecoPorBalao(centavos: number): string {
-  return (centavos / 100)
-    .toLocaleString('pt-BR', {
-      style: 'currency',
-      currency: 'BRL',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 3,
-    })
-    .replace(/\u00a0/g, ' ');
 }
 
 export const OPCOES_TIPO: readonly OpcaoTipo[] = [

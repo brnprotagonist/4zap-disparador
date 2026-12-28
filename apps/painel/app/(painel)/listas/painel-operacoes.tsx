@@ -11,18 +11,22 @@ import {
   ListaLinhas,
   Vazio,
 } from '@/components/ui';
-import { caminhoDisparo, rotuloBloqueados, rotuloEmpresas } from '@/lib/listas/operacoes';
+import {
+  caminhoDisparo,
+  rotuloBloqueados,
+  rotuloEmpresas,
+  rotuloProntas,
+} from '@/lib/listas/operacoes';
+import { pedirJson } from '@/lib/painel/pedir-json';
 import { ModalBuscaEmpresas } from '../empresas/modal-busca';
 import estilos from './listas.module.css';
 import { ModalBloqueados } from './modal-bloqueados';
 import { ModalDetalheLista } from './modal-detalhe-lista';
 import { ModalImportarPlanilha } from './modal-importar-planilha';
 import { ModalNovaOperacao } from './modal-nova-operacao';
-import { pedirJson } from './pedir-json';
 import type { ListaResumoUi, NaoAceitouUi } from './tipos';
 
-const DESCRICAO_OPERACOES =
-  'Importe uma planilha CSV, confira a prévia e as linhas recusadas, e veja a lista limpa com quantos saíram por cada regra.';
+const ERRO_HTTP = (status: number) => `HTTP ${status}`;
 
 interface PainelOperacoesProps {
   podeBuscar: boolean;
@@ -56,7 +60,7 @@ export default function PainelOperacoes({ podeBuscar, abrirBuscaInicial }: Paine
 
   const carregarListas = useCallback(async () => {
     try {
-      const dados = await pedirJson('/api/listas');
+      const dados = await pedirJson('/api/listas', undefined, { erroPadrao: ERRO_HTTP });
       setListas(Array.isArray(dados.listas) ? (dados.listas as ListaResumoUi[]) : []);
       setErroListas('');
     } catch (falha) {
@@ -69,7 +73,9 @@ export default function PainelOperacoes({ podeBuscar, abrirBuscaInicial }: Paine
   const carregarNaoAceitou = useCallback(async () => {
     setCarregandoNaoAceitou(true);
     try {
-      const dados = await pedirJson('/api/listas/nao-aceitou');
+      const dados = await pedirJson('/api/listas/nao-aceitou', undefined, {
+        erroPadrao: ERRO_HTTP,
+      });
       setNaoAceitou(Array.isArray(dados.naoAceitou) ? (dados.naoAceitou as NaoAceitouUi[]) : []);
       setErroBloqueados('');
     } catch (falha) {
@@ -115,7 +121,7 @@ export default function PainelOperacoes({ podeBuscar, abrirBuscaInicial }: Paine
   function concluirImportacao(resultado: { nomeLista: string; quantidadeImportada: number }) {
     setModalImportar(false);
     mostrarToast(
-      `Lista "${resultado.nomeLista}" importada com ${resultado.quantidadeImportada} empresa(s).`,
+      `Lista "${resultado.nomeLista}" importada com ${rotuloEmpresas(resultado.quantidadeImportada)}.`,
     );
     void carregarListas();
   }
@@ -140,7 +146,6 @@ export default function PainelOperacoes({ podeBuscar, abrirBuscaInicial }: Paine
     <div className="ui-page" data-page="operacoes">
       <CabecalhoPagina
         titulo="Operações"
-        descricao={DESCRICAO_OPERACOES}
         acoes={
           <>
             <Botao icone="importar" onClick={() => setModalImportar(true)}>
@@ -210,10 +215,10 @@ export default function PainelOperacoes({ podeBuscar, abrirBuscaInicial }: Paine
                 <button
                   type="button"
                   className="link-button"
-                  aria-label={`${lista.prontas} prontas em ${lista.nome}, ver quem ficou de fora`}
+                  aria-label={`${rotuloProntas(lista.prontas)} em ${lista.nome}, ver quem ficou de fora`}
                   onClick={() => setListaDetalhe(lista)}
                 >
-                  {lista.prontas} prontas
+                  {rotuloProntas(lista.prontas)}
                 </button>
                 <Botao
                   variante="suave"
@@ -231,9 +236,11 @@ export default function PainelOperacoes({ podeBuscar, abrirBuscaInicial }: Paine
       )}
 
       <div className={estilos.rodape}>
-        <Botao variante="fantasma" icone="cadeado" onClick={() => setModalBloqueados(true)}>
-          {rotuloBloqueados(naoAceitou.length)}
-        </Botao>
+        {!carregandoNaoAceitou && !erroBloqueados ? (
+          <Botao variante="fantasma" icone="cadeado" onClick={() => setModalBloqueados(true)}>
+            {rotuloBloqueados(naoAceitou.length)}
+          </Botao>
+        ) : null}
         {erroBloqueados ? (
           <div className={estilos.erro}>
             <p className="ui-field-error" role="alert">

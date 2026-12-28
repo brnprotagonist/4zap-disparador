@@ -26,6 +26,7 @@ import {
   garantirFraseSaida,
   validarModelo,
 } from '@/lib/modelos/validacao';
+import { ErroPedido, pedirJson } from '@/lib/painel/pedir-json';
 import { PrevisualizacaoModelo } from './previsualizacao';
 import estilos from './modelos.module.css';
 
@@ -68,24 +69,19 @@ export function PainelModelos({ contaNome }: { contaNome: string }) {
     setCarregando(true);
     setErroLista(null);
     try {
-      const resposta = await fetch('/api/modelos');
-      const corpo = (await resposta.json().catch(() => ({}))) as {
-        modelos?: ModeloGuardado[];
-        erros?: string[];
-        aviso?: string;
-      };
-      if (!resposta.ok) {
-        setErroLista(corpo.erros?.[0] ?? 'Não foi possível carregar as mensagens.');
-        return;
-      }
-      const lista = Array.isArray(corpo.modelos) ? corpo.modelos : [];
+      const corpo = await pedirJson('/api/modelos', undefined, {
+        erroPadrao: 'Não foi possível carregar as mensagens.',
+      });
+      const lista = Array.isArray(corpo.modelos) ? (corpo.modelos as ModeloGuardado[]) : [];
       setModelos(lista);
       setAvisoLista(typeof corpo.aviso === 'string' ? corpo.aviso : null);
       setSelecionadoId((atual) =>
         atual && lista.some((modelo) => modelo.id === atual) ? atual : (lista[0]?.id ?? null),
       );
-    } catch {
-      setErroLista('Não foi possível falar com o servidor.');
+    } catch (falha) {
+      setErroLista(
+        falha instanceof ErroPedido ? falha.message : 'Não foi possível falar com o servidor.',
+      );
     } finally {
       setCarregando(false);
     }
@@ -153,37 +149,41 @@ export function PainelModelos({ contaNome }: { contaNome: string }) {
 
     setEnviando(true);
     try {
-      const resposta = await fetch('/api/modelos', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const corpo = await pedirJson(
+        '/api/modelos',
+        {
           nome: validacao.valor.nome,
           categoria: validacao.valor.categoria,
           imagemUrl: validacao.valor.imagemUrl,
           legenda: validacao.valor.legenda,
           balao2: validacao.valor.balao2 ?? '',
           balao3: validacao.valor.balao3 ?? '',
-        }),
-      });
-      const corpo = (await resposta.json().catch(() => ({}))) as {
-        modelo?: ModeloGuardado;
-        erros?: string[];
-      };
-      if (!resposta.ok || !corpo.modelo) {
-        const classificados = classificarErros(
-          corpo.erros ?? ['Não foi possível enviar o modelo para aprovação.'],
-        );
+        },
+        { erroPadrao: 'Não foi possível enviar o modelo para aprovação.' },
+      );
+      const novo = corpo.modelo as ModeloGuardado | undefined;
+      if (!novo) {
+        const classificados = classificarErros([
+          'Não foi possível enviar o modelo para aprovação.',
+        ]);
         setErrosCampo(classificados.campos);
         setErrosGerais(classificados.gerais);
         return;
       }
-      const novo = corpo.modelo;
       setModelos((atuais) => [novo, ...(atuais ?? [])]);
       setSelecionadoId(novo.id);
       setCriando(false);
       limparFormulario();
       setToast('Enviada para aprovação da Meta — Modelo enviado para aprovação.');
-    } catch {
+    } catch (falha) {
+      if (falha instanceof ErroPedido) {
+        const classificados = classificarErros(
+          falha.erros.length > 0 ? falha.erros : [falha.message],
+        );
+        setErrosCampo(classificados.campos);
+        setErrosGerais(classificados.gerais);
+        return;
+      }
       setErrosGerais(['Não foi possível falar com o servidor. Tente de novo.']);
     } finally {
       setEnviando(false);

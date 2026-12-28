@@ -2,6 +2,7 @@
 
 import { Progresso } from '@/components/ui';
 import type { Medida } from '@/lib/numero/tela';
+import estilos from './numero.module.css';
 
 function formatarNumero(valor: number): string {
   return valor.toLocaleString('pt-BR');
@@ -18,7 +19,7 @@ export function Medidor({ rotulo, medida, textoAusente = 'não lido' }: MedidorP
   return (
     <div className="ui-metric">
       <span className="ui-metric-label">{rotulo}</span>
-      <span className="ui-metric-value">
+      <span className={ausente ? `ui-metric-value ${estilos.ausente}` : 'ui-metric-value'}>
         {ausente ? (
           textoAusente
         ) : (

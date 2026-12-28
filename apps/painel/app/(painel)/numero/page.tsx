@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Botao, CabecalhoPagina, Etiqueta, Vazio } from '@/components/ui';
 import { hojeEmBrasilia } from '@/lib/painel/datas';
+import { ErroPedido, pedirJson } from '@/lib/painel/pedir-json';
 import type { DadosNumero } from '@/lib/numero/tipos';
 import {
+  DESCRICAO_NUMERO,
   faixasDegrau,
   medidor24h,
   medidorHoje,
@@ -19,9 +21,6 @@ import { Medidor } from './medidor';
 import { PerfilWhatsApp } from './perfil-whatsapp';
 import estilos from './numero.module.css';
 
-const DESCRICAO_NUMERO =
-  'Qualidade amarela pausa as campanhas sozinha; vermelha para tudo até você agir. O painel confere a qualidade ao abrir esta aba e antes de cada envio.';
-
 function formatarDiaCompleto(data: string): string {
   return data.split('-').reverse().join('/');
 }
@@ -33,16 +32,15 @@ export default function PaginaNumero() {
 
   const carregar = useCallback(async () => {
     try {
-      const resposta = await fetch('/api/numero');
-      const corpo = (await resposta.json().catch(() => ({}))) as DadosNumero & { erros?: string[] };
-      if (!resposta.ok) {
-        setErro(corpo.erros?.[0] ?? 'Não foi possível carregar o Número.');
-        return;
-      }
-      setDados(corpo);
+      const corpo = await pedirJson('/api/numero', undefined, {
+        erroPadrao: 'Não foi possível carregar o Número.',
+      });
+      setDados(corpo as unknown as DadosNumero);
       setErro(null);
-    } catch {
-      setErro('Não foi possível falar com o servidor.');
+    } catch (falha) {
+      setErro(
+        falha instanceof ErroPedido ? falha.message : 'Não foi possível falar com o servidor.',
+      );
     } finally {
       setCarregando(false);
     }
@@ -64,7 +62,6 @@ export default function PaginaNumero() {
     <div className="ui-page" data-page="numero">
       <CabecalhoPagina
         titulo="Número"
-        descricao={DESCRICAO_NUMERO}
         acoes={
           selo ? (
             <Etiqueta tom={selo.tom} className={estilos.seloQualidade ?? ''}>
@@ -211,7 +208,7 @@ function PainelNumero({ dados, aoMudar }: { dados: DadosNumero; aoMudar: () => v
           <ul
             role="alert"
             aria-label="Avisos do Número"
-            className={`${estilos.aviso} ${estilos.lista}`}
+            className={`${estilos.aviso} ${estilos.avisoLista}`}
           >
             {dados.avisos.map((aviso) => (
               <li key={aviso}>{aviso}</li>
@@ -221,6 +218,7 @@ function PainelNumero({ dados, aoMudar }: { dados: DadosNumero; aoMudar: () => v
 
         <section className="perfil-block" aria-labelledby="titulo-qualidade">
           <h2 id="titulo-qualidade">Qualidade</h2>
+          <p>{DESCRICAO_NUMERO}</p>
           <p>
             Qualidade do Número: <strong>{qualidade}</strong>
             {dados.limiteTier ? ` · limite da Meta: ${dados.limiteTier}` : ''}

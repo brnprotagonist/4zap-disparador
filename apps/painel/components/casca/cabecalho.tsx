@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Icone } from '@/components/ui';
 import type { ResumoPainel } from '@/lib/painel/tipos';
+import estilos from './cabecalho.module.css';
 import { MenuPerfil } from './menu-perfil';
 
 interface CabecalhoProps {
@@ -18,7 +19,7 @@ export function Cabecalho({ contaNome, resumo, email, sair }: CabecalhoProps) {
     : 0;
 
   return (
-    <header className="app-header">
+    <header className={`app-header ${estilos.cabecalho}`}>
       <div className="company-heading">
         <strong>{contaNome}</strong>
       </div>

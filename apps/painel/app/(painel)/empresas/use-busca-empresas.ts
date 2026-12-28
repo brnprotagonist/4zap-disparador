@@ -12,19 +12,10 @@ import {
   type ListaSalva,
   type UsoCnpjaUi,
 } from '@/lib/empresas/respostas';
+import { pedirJson } from '@/lib/painel/pedir-json';
+import { plural } from '@/lib/painel/plural';
 
-async function pedirJson(url: string, corpo?: unknown): Promise<Record<string, unknown>> {
-  const resposta = await fetch(url, {
-    method: corpo === undefined ? 'GET' : 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    ...(corpo !== undefined ? { body: JSON.stringify(corpo) } : {}),
-  });
-  const dados = (await resposta.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!resposta.ok) {
-    throw new Error(typeof dados.erro === 'string' ? dados.erro : `HTTP ${resposta.status}`);
-  }
-  return dados;
-}
+const ERRO_HTTP = (status: number) => `HTTP ${status}`;
 
 /**
  * Estado e pedidos da Busca de empresas (antes em formulario-empresas.tsx).
@@ -55,7 +46,7 @@ export function useBuscaEmpresas(aberto: boolean) {
 
   const carregarUso = useCallback(async () => {
     try {
-      const dados = await pedirJson('/api/empresas/uso');
+      const dados = await pedirJson('/api/empresas/uso', undefined, { erroPadrao: ERRO_HTTP });
       const usoLido = lerUsoCnpja(dados.uso);
       if (usoLido) setUso(usoLido);
     } catch {
@@ -99,7 +90,7 @@ export function useBuscaEmpresas(aberto: boolean) {
     }
     setConvertendo(true);
     try {
-      const dados = await pedirJson('/api/empresas/frase', { frase });
+      const dados = await pedirJson('/api/empresas/frase', { frase }, { erroPadrao: ERRO_HTTP });
       const { campos, custoIa: custo } = lerFiltrosDaFrase(dados);
       setCnaesTexto(campos.cnaesTexto);
       setCidadesTexto(campos.cidadesTexto);
@@ -129,21 +120,25 @@ export function useBuscaEmpresas(aberto: boolean) {
     });
     setBuscando(true);
     try {
-      const dados = await pedirJson('/api/empresas/buscar', {
-        cnaes,
-        cidades,
-        ufs,
-        situacoes,
-        limite,
-        somenteCelular,
-      });
+      const dados = await pedirJson(
+        '/api/empresas/buscar',
+        {
+          cnaes,
+          cidades,
+          ufs,
+          situacoes,
+          limite,
+          somenteCelular,
+        },
+        { erroPadrao: ERRO_HTTP },
+      );
       const resultado = lerResultadoBusca(dados);
       setResultados(resultado.empresas);
       setTotal(resultado.total);
       if (resultado.uso) setUso(resultado.uso);
       setResumoFiltro(resumoDoFiltro(frase, { cnaesTexto, cidadesTexto }));
       setMensagem(
-        `${resultado.empresas.length} empresa(s) encontrada(s) de ${String(resultado.total)} no total.`,
+        `${plural(resultado.empresas.length, 'empresa encontrada', 'empresas encontradas')} de ${String(resultado.total)} no total.`,
       );
       void carregarUso();
       return true;
@@ -172,12 +167,18 @@ export function useBuscaEmpresas(aberto: boolean) {
     }
     setSalvando(true);
     try {
-      const dados = await pedirJson('/api/empresas/salvar', {
-        nomeLista,
-        empresas: resultados,
-      });
+      const dados = await pedirJson(
+        '/api/empresas/salvar',
+        {
+          nomeLista,
+          empresas: resultados,
+        },
+        { erroPadrao: ERRO_HTTP },
+      );
       const lista = lerListaSalva(dados, nomeLista, resultados.length);
-      setMensagem(`Lista "${lista.nome}" salva com ${String(lista.quantidade)} empresa(s).`);
+      setMensagem(
+        `Lista "${lista.nome}" salva com ${plural(lista.quantidade, 'empresa', 'empresas')}.`,
+      );
       return lista;
     } catch (erroPedido) {
       setErro(

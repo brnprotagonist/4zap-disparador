@@ -16,10 +16,11 @@ import {
   type CampanhaGuardada,
   type EnvioGuardado,
 } from '@/lib/campanhas/tipos';
+import { pedirJson } from '@/lib/painel/pedir-json';
+import { plural } from '@/lib/painel/plural';
 import { mascararTelefone } from '@/lib/telefone';
 import estilos from './campanhas.module.css';
 import { ModalConfirmacao } from './modal-confirmacao';
-import { pedirJson } from './pedir-json';
 
 type AcaoCampanha = 'pausar' | 'retomar' | 'cancelar';
 
@@ -79,7 +80,11 @@ export function ModalDetalheDisparo({
     { rotulo: 'Operação', valor: campanha.lista },
     {
       rotulo: 'Ritmo',
-      valor: `${campanha.quantidade} empresa(s) em ${campanha.dias} dia(s) a ${campanha.empresasPorDia}/dia`,
+      valor: `${plural(campanha.quantidade, 'empresa', 'empresas')} em ${plural(
+        campanha.dias,
+        'dia',
+        'dias',
+      )} a ${campanha.empresasPorDia}/dia`,
     },
     { rotulo: 'Balões', valor: campanha.baloes.join(', ') },
     { rotulo: 'Status', valor: ROTULOS_STATUS_CAMPANHA[campanha.status] },

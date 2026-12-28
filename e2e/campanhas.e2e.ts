@@ -31,10 +31,14 @@ test('tela Disparos mostra custo previsto, uso da Kapso e aviso do 2º balão an
   await expect(popup.getByLabel('Mensagens por dia')).toBeVisible();
   await expect(popup.getByLabel('Por quantos dias')).toBeVisible();
   await expect(popup.getByText(/Até \d+ por dia no seu número/)).toBeVisible();
-  await expect(popup.getByText(/2º balão — sem modelo aprovado próprio/)).toBeVisible();
+  await expect(
+    popup.getByText('Só o 1º balão pode sair: os outros ainda não têm modelo aprovado próprio.'),
+  ).toBeVisible();
 
   // Antes de confirmar: custo previsto e uso da Kapso no mês aparecem.
-  await expect(popup.getByText(/Custo previsto:/)).toBeVisible();
+  await expect(
+    popup.getByText(/R\$ 0,\d+ por balão, \d+ (empresa|empresas), \d+ (balão|balões)/),
+  ).toBeVisible();
   await expect(popup.getByText(/Uso da Kapso no mês:/)).toBeVisible();
   await expect(popup.getByRole('button', { name: 'Disparar', exact: true })).toBeVisible();
 });

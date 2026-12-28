@@ -4,9 +4,11 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Botao, Campo, Modal } from '@/components/ui';
 import { analisarCsv } from '@/lib/listas/csv';
 import { podeCriarOperacao, resumoPlanilha } from '@/lib/listas/operacoes';
+import { pedirJson } from '@/lib/painel/pedir-json';
 import { AJUDA_COLUNAS_CSV, EntradaCsv } from './entrada-csv';
 import { PreviaCsv } from './previa-csv';
-import { pedirJson } from './pedir-json';
+
+const ERRO_HTTP = (status: number) => `HTTP ${status}`;
 
 interface ModalImportarPlanilhaProps {
   aoFechar: () => void;
@@ -40,10 +42,14 @@ export function ModalImportarPlanilha({ aoFechar, aoConcluir }: ModalImportarPla
     setImportando(true);
     setErro('');
     try {
-      const dados = await pedirJson('/api/listas/importar', {
-        nomeLista: nome.trim(),
-        textoCsv: texto,
-      });
+      const dados = await pedirJson(
+        '/api/listas/importar',
+        {
+          nomeLista: nome.trim(),
+          textoCsv: texto,
+        },
+        { erroPadrao: ERRO_HTTP },
+      );
       const nomeLista = typeof dados.nomeLista === 'string' ? dados.nomeLista : nome.trim();
       const quantidadeImportada =
         typeof dados.quantidadeImportada === 'number'

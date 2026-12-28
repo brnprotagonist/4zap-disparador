@@ -2,10 +2,14 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { Botao, Campo, Modal } from '@/components/ui';
+import { rotuloProntas } from '@/lib/listas/operacoes';
+import { pedirJson } from '@/lib/painel/pedir-json';
+import { plural } from '@/lib/painel/plural';
 import { mascararTelefone } from '@/lib/telefone';
-import { pedirJson } from './pedir-json';
 import estilos from './listas.module.css';
 import type { ListaResumoUi, PreviaLimpaUi } from './tipos';
+
+const ERRO_HTTP = (status: number) => `HTTP ${status}`;
 
 interface ModalDetalheListaProps {
   lista: ListaResumoUi;
@@ -28,7 +32,11 @@ export function ModalDetalheLista({ lista, aoFechar, aoSalvar }: ModalDetalheLis
     setErro('');
     void (async () => {
       try {
-        const dados = await pedirJson('/api/listas/lista-limpa', { listaId: lista.id });
+        const dados = await pedirJson(
+          '/api/listas/lista-limpa',
+          { listaId: lista.id },
+          { erroPadrao: ERRO_HTTP },
+        );
         if (!ativo) return;
         setPrevia(dados as unknown as PreviaLimpaUi);
       } catch (falha) {
@@ -51,10 +59,14 @@ export function ModalDetalheLista({ lista, aoFechar, aoSalvar }: ModalDetalheLis
     setSalvando(true);
     setErroSalvar('');
     try {
-      const dados = await pedirJson('/api/listas/salvar-lista-limpa', {
-        listaId: previa.listaId,
-        nomeLista: nome,
-      });
+      const dados = await pedirJson(
+        '/api/listas/salvar-lista-limpa',
+        {
+          listaId: previa.listaId,
+          nomeLista: nome,
+        },
+        { erroPadrao: ERRO_HTTP },
+      );
       const nomeSalvo = typeof dados.nomeLista === 'string' ? dados.nomeLista : nome;
       setSalvando(false);
       aoSalvar(`Lista limpa "${nomeSalvo}" salva.`);
@@ -70,7 +82,7 @@ export function ModalDetalheLista({ lista, aoFechar, aoSalvar }: ModalDetalheLis
     <Modal
       aberto
       aoFechar={aoFechar}
-      titulo={`${lista.prontas} de ${lista.quantidadeEmpresas} prontas`}
+      titulo={`${lista.prontas} de ${rotuloProntas(lista.quantidadeEmpresas)}`}
       icone="pessoas"
       tom="marca"
       tamanho="grande"
@@ -109,7 +121,8 @@ export function ModalDetalheLista({ lista, aoFechar, aoSalvar }: ModalDetalheLis
           <div className={estilos.bloco}>
             <h3 className={estilos.tituloSecao}>Lista limpa</h3>
             <p>
-              {previa.limpas.length} empresa(s) na lista limpa de {previa.totalNaLista}.
+              {plural(previa.limpas.length, 'empresa', 'empresas')} na lista limpa de{' '}
+              {previa.totalNaLista}.
             </p>
             <div>
               <div className={`linha ${estilos.infoLinha ?? ''}`}>
@@ -130,8 +143,8 @@ export function ModalDetalheLista({ lista, aoFechar, aoSalvar }: ModalDetalheLis
             </div>
             {previa.meiNaoChecado > 0 ? (
               <p>
-                {previa.meiNaoChecado} empresa(s) da lista limpa sem MEI checado: a origem não
-                trouxe natureza jurídica nem SIMEI. Elas seguem na lista.
+                {plural(previa.meiNaoChecado, 'empresa', 'empresas')} da lista limpa sem MEI
+                checado: a origem não trouxe natureza jurídica nem SIMEI. Elas seguem na lista.
               </p>
             ) : null}
           </div>

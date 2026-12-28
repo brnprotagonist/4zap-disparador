@@ -1,0 +1,17 @@
+/* No celular, o nome longo da Conta encolhe com reticências e o avatar fica
+   sempre visível. */
+.cabecalho :global(.company-heading) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.cabecalho :global(.company-heading) :global(strong) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cabecalho :global(.header-actions) {
+  flex: none;
+}

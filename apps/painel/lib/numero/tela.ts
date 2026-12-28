@@ -17,6 +17,9 @@ import type { LinhaRelatorioDiario } from '../protecoes/relatorio-diario';
 import type { AvaliacaoUsoKapso } from '../protecoes/uso-kapso';
 import { LIMITE_META_24H } from '../protecoes/limite-24h';
 
+export const DESCRICAO_NUMERO =
+  'Qualidade amarela pausa as campanhas sozinha; vermelha para tudo até você agir. O painel confere a qualidade ao abrir esta aba e antes de cada envio.';
+
 export type TomSelo = 'neutro' | 'marca' | 'sucesso' | 'info' | 'aviso' | 'perigo';
 
 export interface SeloQualidade {
