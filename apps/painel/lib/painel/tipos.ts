@@ -6,6 +6,8 @@ export type Pendencia =
       campanhaId: string;
       campanha: string;
       motivo: string;
+      /** Preenchido só quando o painel pausou a Campanha sozinho; retomar pede confirmação. */
+      avisoPausa: string | null;
       enviadas: number;
       total: number;
     }

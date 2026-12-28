@@ -108,12 +108,13 @@ export function montarResumoPainel(dados: DadosResumoPainel): ResumoPainel {
 
   for (const campanha of dados.campanhas) {
     if (campanha.status !== 'pausada' || !campanhasComNaFila.has(campanha.id)) continue;
-    const motivo = campanha.avisoPausa?.trim() ? campanha.avisoPausa : MOTIVO_PAUSA_PADRAO;
+    const avisoPausa = campanha.avisoPausa?.trim() || null;
     pendencias.push({
       tipo: 'campanha_pausada',
       campanhaId: campanha.id,
       campanha: campanha.nome,
-      motivo,
+      motivo: avisoPausa ?? MOTIVO_PAUSA_PADRAO,
+      avisoPausa,
       enviadas: enviadasPorCampanha.get(campanha.id) ?? 0,
       total: campanha.quantidade,
     });

@@ -13,10 +13,12 @@ import {
   ListaLinhas,
   Modal,
 } from '@/components/ui';
+import { textoConfirmacaoRetomada } from '@/lib/campanhas/tela';
 import { horaEmBrasilia } from '@/lib/painel/apresentacao';
 import { pedirJson } from '@/lib/painel/pedir-json';
 import { plural } from '@/lib/painel/plural';
 import type { Pendencia, ResumoPainel } from '@/lib/painel/tipos';
+import { ModalConfirmacao } from '../campanhas/modal-confirmacao';
 import estilos from './hoje.module.css';
 
 type PendenciaEnvio = Extract<Pendencia, { tipo: 'envio_incerto' }>;
@@ -55,6 +57,7 @@ export function Pendencias({ resumo, abrirInicial }: PendenciasProps) {
   const [pendente, setPendente] = useState<string | null>(null);
   const [erro, setErro] = useState('');
   const [confirmar, setConfirmar] = useState<PendenciaCampanha | null>(null);
+  const [confirmarRetomada, setConfirmarRetomada] = useState<PendenciaCampanha | null>(null);
   const [toast, setToast] = useState('');
   const timerToast = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -83,6 +86,8 @@ export function Pendencias({ resumo, abrirInicial }: PendenciasProps) {
       pendencia.tipo !== 'resposta_nova',
   );
 
+  const confirmando = confirmar !== null || confirmarRetomada !== null;
+
   function atualizarParametroPendencias(ativo: boolean) {
     const endereco = new URL(window.location.href);
     if (ativo && endereco.searchParams.get('pendencias') === '1') return;
@@ -102,6 +107,7 @@ export function Pendencias({ resumo, abrirInicial }: PendenciasProps) {
     if (pendente !== null) return;
     setAberto(false);
     setConfirmar(null);
+    setConfirmarRetomada(null);
     setErro('');
     atualizarParametroPendencias(false);
   }
@@ -130,17 +136,25 @@ export function Pendencias({ resumo, abrirInicial }: PendenciasProps) {
     }
   }
 
+  async function enviarRetomada(pendencia: PendenciaCampanha) {
+    await postar(`/api/campanhas/${encodeURIComponent(pendencia.campanhaId)}/acoes`, {
+      acao: 'retomar',
+    });
+    marcarResolvido(`campanha:${pendencia.campanhaId}`);
+    mostrarToast('Disparo retomado.');
+    router.refresh();
+  }
+
   async function retomarCampanha(pendencia: PendenciaCampanha) {
-    const chave = `campanha:${pendencia.campanhaId}`;
-    setPendente(`${chave}:retomar`);
     setErro('');
+    // Pausa automática (qualidade ou bloqueio): só retoma depois da confirmação.
+    if (pendencia.avisoPausa) {
+      setConfirmarRetomada(pendencia);
+      return;
+    }
+    setPendente(`campanha:${pendencia.campanhaId}:retomar`);
     try {
-      await postar(`/api/campanhas/${encodeURIComponent(pendencia.campanhaId)}/acoes`, {
-        acao: 'retomar',
-      });
-      marcarResolvido(chave);
-      mostrarToast('Disparo retomado.');
-      router.refresh();
+      await enviarRetomada(pendencia);
     } catch (falha) {
       setErro(mensagemDe(falha, 'Não foi possível retomar o disparo.'));
     } finally {
@@ -270,12 +284,12 @@ export function Pendencias({ resumo, abrirInicial }: PendenciasProps) {
         tom="aviso"
         tamanho="medio"
       >
-        {!confirmar && erro ? (
+        {!confirmando && erro ? (
           <p className="ui-field-error" role="alert">
             {erro}
           </p>
         ) : null}
-        {!confirmar ? (
+        {!confirmando ? (
           paraResolver.length === 0 ? (
             <div className="waiting-done">
               <Icone nome="check-circulo" />
@@ -366,6 +380,20 @@ export function Pendencias({ resumo, abrirInicial }: PendenciasProps) {
           )
         ) : null}
       </Modal>
+
+      {confirmarRetomada ? (
+        <ModalConfirmacao
+          titulo="Retomar mesmo assim?"
+          texto={textoConfirmacaoRetomada(confirmarRetomada.avisoPausa)}
+          nomeOk="Retomar"
+          tom="aviso"
+          aoVoltar={() => setConfirmarRetomada(null)}
+          aoConfirmar={async () => {
+            await enviarRetomada(confirmarRetomada);
+            setConfirmarRetomada(null);
+          }}
+        />
+      ) : null}
 
       <Modal
         aberto={confirmar !== null}

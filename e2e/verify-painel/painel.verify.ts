@@ -155,6 +155,23 @@ test('login, navega pelo painel novo (desktop e mobile), fotografa telas e pop-u
         await expect(dialogo).toBeVisible();
         await semRolagemHorizontal('hoje-pendencias');
         await foto('hoje-pendencias');
+
+        // Campanha que o painel pausou sozinho: "Retomar" pede confirmação com o
+        // motivo. A rota fica interceptada para o cenário nunca retomar de verdade.
+        const acoes: string[] = [];
+        await page.route('**/api/campanhas/*/acoes', async (rota) => {
+          acoes.push(rota.request().url());
+          await rota.abort();
+        });
+        await dialogo.getByRole('button', { name: 'Retomar', exact: true }).click();
+        const confirmacao = page.getByRole('dialog', { name: 'Retomar mesmo assim?', exact: true });
+        await expect(confirmacao).toBeVisible();
+        await expect(confirmacao).toContainText('qualidade amarela');
+        await foto('hoje-retomar-confirmacao');
+        await confirmacao.getByRole('button', { name: 'Voltar', exact: true }).click();
+        await expect(confirmacao).toBeHidden();
+        expect(acoes).toEqual([]);
+        await page.unroute('**/api/campanhas/*/acoes');
         await fecharDialogo(dialogo);
       }
 
