@@ -56,6 +56,10 @@ export interface CampanhaGuardada {
   listaId: string;
   modeloId: string;
   nomeModelo: string;
+  /** Nome do Modelo (rótulo "Mensagem" na tela nova). */
+  mensagem: string;
+  /** Nome da Lista (rótulo "Operação" na tela nova). */
+  lista: string;
   categoria: 'marketing' | 'utilidade';
   quantidade: number;
   dias: number;
@@ -67,6 +71,20 @@ export interface CampanhaGuardada {
   criadoEm: string;
   /** Contagem de envios por status (para a tela e o resumo da campanha). */
   enviosPorStatus: Partial<Record<StatusEnvio, number>>;
+  /** Envios que saíram: enviada, entregue, lida ou respondida. */
+  enviadas: number;
+  /** Envios entregue, lida ou respondida. */
+  entregues: number;
+  /** Envios lida ou respondida. */
+  lidas: number;
+  /** Envios distintos com ao menos uma Resposta ou status respondida. */
+  respostas: number;
+  falhas: number;
+  naFila: number;
+  incertos: number;
+  /** Primeiro e último dia de `agendado_para` em Brasília; null sem Envios. */
+  primeiroDia: string | null;
+  ultimoDia: string | null;
 }
 
 /** Opção de lista para o formulário (resumo da aba Listas). */
