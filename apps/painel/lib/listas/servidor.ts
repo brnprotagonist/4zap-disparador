@@ -7,13 +7,14 @@ import {
   gravarEmpresas,
   linhaDoCsvParaSalvar,
   linhasDeEmpresasParaGravar,
+  type ClienteUpsertEmpresas,
 } from '@/lib/empresas/linhas';
 import { analisarCsv, type EmpresaDoCsv, type ResultadoAnaliseCsv } from './csv';
-import { telefonesEmNaoAceitouContato, telefonesRecentes90Dias } from './impedimentos';
+import { contextoListaLimpa } from './impedimentos';
 import {
   aplicarListaLimpa,
-  celularValido,
   ROTULOS_REGRAS_LISTA_LIMPA,
+  type ContextoListaLimpa,
   type EmpresaParaListaLimpa,
   type RegraListaLimpa,
   type ResultadoListaLimpa,
@@ -39,6 +40,7 @@ interface LinhaEmpresa {
 
 function paraEmpresaDaLista(linha: LinhaEmpresa): EmpresaParaListaLimpa {
   return {
+    id: linha.id,
     cnpj: linha.cnpj,
     razaoSocial: linha.razao_social,
     celular: linha.celular,
@@ -105,12 +107,15 @@ export interface ListaResumo {
 
 /**
  * Listas da Conta com a quantidade de empresas, quantas estão prontas
- * (Lista limpa) e quantas saíram por cada regra. Os telefones recentes e o
- * "não aceitou contato" são lidos uma vez por pedido, sempre com conta_id.
+ * (Lista limpa) e quantas saíram por cada regra. O contexto da Lista limpa
+ * é lido uma vez por pedido, sempre com conta_id.
  */
-export async function listarListasDaConta(contaId: string): Promise<ListaResumo[]> {
+export async function listarListasDaConta(
+  contaId: string,
+  agora: Date = new Date(),
+): Promise<ListaResumo[]> {
   const supabase = createAdminClient();
-  const [listas, vinculos, empresas, naoAceitou, recentes] = await Promise.all([
+  const [listas, vinculos, empresas, contexto] = await Promise.all([
     lerPaginas<LinhaLista>((de, ate) =>
       supabase
         .from('listas')
@@ -137,8 +142,7 @@ export async function listarListasDaConta(contaId: string): Promise<ListaResumo[
         .order('id', { ascending: true })
         .range(de, ate),
     ),
-    telefonesEmNaoAceitouContato(supabase, contaId),
-    telefonesRecentes90Dias(supabase, contaId),
+    contextoListaLimpa(supabase, contaId, agora),
   ]);
 
   const empresasPorId = new Map<string, LinhaEmpresa>();
@@ -149,7 +153,6 @@ export async function listarListasDaConta(contaId: string): Promise<ListaResumo[
     ids.push(vinculo.empresa_id);
     idsPorLista.set(vinculo.lista_id, ids);
   }
-  const contexto = { telefonesRecentes90Dias: recentes, naoAceitouContato: naoAceitou };
 
   return listas.map((lista) => {
     const ids = idsPorLista.get(lista.id) ?? [];
@@ -210,20 +213,12 @@ async function obterEmpresasDaLista(contaId: string, listaId: string): Promise<L
   return empresas;
 }
 
-/** Telefones da Conta em "não aceitou contato" (E.164); com `telefones`, só esses. */
-export function obterTelefonesNaoAceitouContato(
+/** Contexto completo da Lista limpa da Conta (telefones e Empresas impedidas). */
+export function obterContextoListaLimpa(
   contaId: string,
-  telefones?: Iterable<string>,
-): Promise<ReadonlySet<string>> {
-  return telefonesEmNaoAceitouContato(createAdminClient(), contaId, telefones);
-}
-
-/** Telefones da Conta que receberam ou vão receber nos últimos 90 dias; com `telefones`, só esses. */
-export function obterTelefonesRecentes90Dias(
-  contaId: string,
-  telefones?: Iterable<string>,
-): Promise<ReadonlySet<string>> {
-  return telefonesRecentes90Dias(createAdminClient(), contaId, telefones);
+  agora: Date = new Date(),
+): Promise<ContextoListaLimpa> {
+  return contextoListaLimpa(createAdminClient(), contaId, agora);
 }
 
 export interface PreviaListaLimpa {
@@ -238,20 +233,15 @@ export interface PreviaListaLimpa {
 export async function previaListaLimpa(
   contaId: string,
   listaId: string,
+  agora: Date = new Date(),
 ): Promise<PreviaListaLimpa> {
-  const linhas = await obterEmpresasDaLista(contaId, listaId);
-  const empresas = linhas.map(paraEmpresaDaLista);
-  const telefones = empresas
-    .map(celularValido)
-    .filter((celular): celular is string => celular !== undefined);
-  const [naoAceitou, recentes] = await Promise.all([
-    obterTelefonesNaoAceitouContato(contaId, telefones),
-    obterTelefonesRecentes90Dias(contaId, telefones),
+  const supabase = createAdminClient();
+  const [linhas, contexto] = await Promise.all([
+    obterEmpresasDaLista(contaId, listaId),
+    contextoListaLimpa(supabase, contaId, agora),
   ]);
-  const resultado: ResultadoListaLimpa = aplicarListaLimpa(empresas, {
-    telefonesRecentes90Dias: recentes,
-    naoAceitouContato: naoAceitou,
-  });
+  const empresas = linhas.map(paraEmpresaDaLista);
+  const resultado: ResultadoListaLimpa = aplicarListaLimpa(empresas, contexto);
   return {
     listaId,
     totalNaLista: empresas.length,
@@ -278,7 +268,7 @@ async function gravarEmpresasNaLista(
     empresas.map(linhaDoCsvParaSalvar),
     new Date(),
   );
-  const idsEmpresas = await gravarEmpresas(supabase, linhas);
+  const idsEmpresas = await gravarEmpresas(supabase as unknown as ClienteUpsertEmpresas, linhas);
   const { data: lista, error: erroLista } = await supabase
     .from('listas')
     .insert({ conta_id: contaId, nome: nomeLista })
@@ -329,8 +319,9 @@ export async function salvarListaLimpa(
   contaId: string,
   listaIdOrigem: string,
   nomeLista: string,
+  agora: Date = new Date(),
 ): Promise<PreviaListaLimpa & { nomeLista: string }> {
-  const previa = await previaListaLimpa(contaId, listaIdOrigem);
+  const previa = await previaListaLimpa(contaId, listaIdOrigem, agora);
   if (previa.limpas.length === 0) {
     throw new Error('A lista limpa está vazia: nenhuma empresa passou pelas regras.');
   }
@@ -347,6 +338,7 @@ export async function salvarListaLimpa(
         uf: linha.uf,
         situacaoCodigo: linha.situacao_codigo,
         situacao: linha.situacao,
+        situacaoInformada: true,
         ehMei: linha.eh_mei,
       };
       return linha.nome_fantasia ? { ...base, nomeFantasia: linha.nome_fantasia } : base;

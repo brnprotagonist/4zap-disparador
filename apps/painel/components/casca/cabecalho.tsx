@@ -8,10 +8,11 @@ interface CabecalhoProps {
   contaNome: string;
   resumo: ResumoPainel | null;
   email: string;
+  ehAdmin: boolean;
   sair: () => Promise<void>;
 }
 
-export function Cabecalho({ contaNome, resumo, email, sair }: CabecalhoProps) {
+export function Cabecalho({ contaNome, resumo, email, ehAdmin, sair }: CabecalhoProps) {
   const pendencias = resumo
     ? resumo.pendencias.filter(
         (pendencia) => pendencia.tipo === 'envio_incerto' || pendencia.tipo === 'campanha_pausada',
@@ -36,7 +37,7 @@ export function Cabecalho({ contaNome, resumo, email, sair }: CabecalhoProps) {
             </span>
           </Link>
         ) : null}
-        <MenuPerfil email={email} sair={sair} />
+        <MenuPerfil email={email} ehAdmin={ehAdmin} sair={sair} />
       </div>
     </header>
   );

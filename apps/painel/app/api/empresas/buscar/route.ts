@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { contaTemRecursoOuNao, MENSAGEM_CONTA_BLOQUEADA } from '@/lib/conta/acesso';
-import type { FiltrosBuscaEmpresas, SituacaoEmpresa } from '@4zap/empresas';
+import {
+  cnaesForaDaTabela,
+  ehCursorCnpjaValido,
+  type FiltrosBuscaEmpresas,
+  type SituacaoEmpresa,
+} from '@4zap/empresas';
 import { getUsuarioAtual } from '@/lib/supabase/server';
 import { obterClienteCnpja, obterContaIdDoUsuario } from '@/lib/empresas/servidor';
 
@@ -49,6 +54,10 @@ export async function POST(request: Request) {
     string,
     unknown
   >;
+  if (bruto.cursor !== undefined && !ehCursorCnpjaValido(bruto.cursor)) {
+    return NextResponse.json({ erro: 'Cursor de busca inválido.' }, { status: 400 });
+  }
+  const cursor = typeof bruto.cursor === 'string' ? bruto.cursor : undefined;
   const situacoes = listaDeTextos(bruto.situacoes).filter((item): item is SituacaoEmpresa =>
     SITUACOES.includes(item as SituacaoEmpresa),
   );
@@ -61,10 +70,20 @@ export async function POST(request: Request) {
     situacoes: situacoes.length > 0 ? situacoes : ['ativa'],
     limite: Math.min(Math.max(Math.trunc(limiteBruto), 1), 250),
     somenteCelular: bruto.somenteCelular === true,
+    ...(cursor !== undefined ? { cursor } : {}),
   };
   const cnaes = filtros.cnaes ?? [];
   const cidades = filtros.cidades ?? [];
   const codigosIbge = filtros.codigosMunicipioIbge ?? [];
+  const foraDaTabela = cnaesForaDaTabela(cnaes);
+  if (foraDaTabela.length > 0) {
+    return NextResponse.json(
+      {
+        erro: `Código CNAE não encontrado na tabela oficial do IBGE: ${foraDaTabela.join(', ')}. Confira o número digitado.`,
+      },
+      { status: 400 },
+    );
+  }
   if (cnaes.length === 0 && cidades.length === 0 && codigosIbge.length === 0) {
     return NextResponse.json(
       { erro: 'Informe ao menos um CNAE ou uma cidade para buscar.' },
@@ -78,6 +97,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       empresas: resultado.empresas,
       total: resultado.total,
+      ...(resultado.nextCursor !== undefined ? { nextCursor: resultado.nextCursor } : {}),
       consultasCacheEstimadas: resultado.consultasCacheEstimadas,
       uso: cliente.lerUso(),
     });

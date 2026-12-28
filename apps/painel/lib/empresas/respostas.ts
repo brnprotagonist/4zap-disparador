@@ -31,6 +31,7 @@ export interface ListaSalva {
 export interface ResultadoBuscaUi {
   empresas: EmpresaResultado[];
   total: number;
+  nextCursor?: string;
   uso?: UsoCnpjaUi;
 }
 
@@ -91,8 +92,32 @@ export function lerResultadoBusca(dados: unknown): ResultadoBuscaUi {
     ? (bruto.empresas.filter(ehRegistro) as unknown as EmpresaResultado[])
     : [];
   const total = typeof bruto.total === 'number' ? bruto.total : empresas.length;
+  const nextCursor =
+    typeof bruto.nextCursor === 'string' && bruto.nextCursor.length > 0
+      ? bruto.nextCursor
+      : undefined;
   const uso = lerUsoCnpja(bruto.uso);
-  return uso === undefined ? { empresas, total } : { empresas, total, uso };
+  return {
+    empresas,
+    total,
+    ...(nextCursor !== undefined ? { nextCursor } : {}),
+    ...(uso !== undefined ? { uso } : {}),
+  };
+}
+
+/** Junta a página nova ao fim da lista, sem repetir CNPJ. */
+export function acumularEmpresas(
+  atuais: ReadonlyArray<EmpresaResultado>,
+  novas: ReadonlyArray<EmpresaResultado>,
+): EmpresaResultado[] {
+  const vistas = new Set(atuais.map((empresa) => empresa.cnpj));
+  const resultado = [...atuais];
+  for (const empresa of novas) {
+    if (vistas.has(empresa.cnpj)) continue;
+    vistas.add(empresa.cnpj);
+    resultado.push(empresa);
+  }
+  return resultado;
 }
 
 /**
@@ -128,17 +153,10 @@ export function formatarCustoIa(custo: number): string {
 }
 
 export function formatarUsoCnpja(uso: UsoCnpjaUi | undefined): string {
-  if (!uso) return 'Uso do CNPJá: Carregando o uso…';
-  return [
-    `Uso do CNPJá: ${uso.requisicoes} requisição(ões) nesta sessão,`,
-    `~${uso.consultasCacheEstimadas} consultas em cache estimadas;`,
-    `plano grátis: ${uso.limiteRequisicoesPorSegundo} requisições/segundo,`,
-    `${uso.cotaCacheMensalPlanoFree} consultas em cache e`,
-    `${uso.cotaTempoRealMensalPlanoFree} em tempo real por mês.`,
-    uso.saldoOficial,
-  ]
-    .filter((parte) => parte.length > 0)
-    .join(' ');
+  if (!uso) return 'Carregando o uso…';
+  const buscas =
+    uso.requisicoes === 1 ? 'Busca nesta sessão: 1.' : `Buscas nesta sessão: ${uso.requisicoes}.`;
+  return `${buscas} O plano grátis traz até 1.000 empresas por mês.`;
 }
 
 /** Frase da busca como rótulo do resumo; sem frase, resume os filtros editados. */

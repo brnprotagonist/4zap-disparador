@@ -29,6 +29,17 @@ test('tela Disparos mostra custo previsto, uso da Kapso e aviso do 2º balão an
     'E2E_EMAIL e E2E_PASSWORD não definidos: defina o usuário único do cliente para rodar o fluxo completo.',
   );
 
+  await page.route('https://exemplo.com/foto.jpg', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64',
+      ),
+    }),
+  );
+
   await page.goto('/login');
   await page.getByLabel('E-mail').fill(email ?? '');
   await page.getByLabel('Senha').fill(senha ?? '');
@@ -65,7 +76,9 @@ test('tela Disparos mostra custo previsto, uso da Kapso e aviso do 2º balão an
   await page.getByLabel('Texto do 2º balão').fill('Segundo balão de teste.');
   await page.getByRole('button', { name: 'Enviar para aprovação' }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'Enviada para aprovação da Meta' }),
+    page
+      .getByRole('status')
+      .filter({ hasText: /Mensagem criada em modo de teste\.|Enviada para aprovação da Meta\./ }),
   ).toBeVisible();
 
   await page.goto('/campanhas');

@@ -7,6 +7,7 @@ import { avaliarAquecimentoNoBanco, lerLimiteAquecimento } from '../aquecimento/
 import { LIMITE_META_24H, tamanhoDoLote } from '../protecoes/limite-24h';
 import { aplicarProtecoesQualidadeNoBanco, contarTelefones24h } from '../protecoes/servidor';
 import { proximoInstanteNaJanela } from '../campanhas/ritmo';
+import { marcarCampanhasConcluidas } from './conclusao';
 import { criarLojaIdempotenciaBanco } from './loja-banco';
 import { marcarModeloDaCampanhaDesconhecido, relerModelosDasCampanhasAtivas } from './modelos-meta';
 import { canalConfigurado } from './processar-rota';
@@ -53,6 +54,19 @@ async function legendasDasCampanhas(
   return legendas;
 }
 
+async function concluirCampanhas(
+  supabase: ReturnType<typeof createAdminClient>,
+  agora: Date,
+): Promise<void> {
+  try {
+    await marcarCampanhasConcluidas(supabase, agora);
+  } catch (causa) {
+    console.error(
+      `[fila] Conclusão das Campanhas falhou: ${causa instanceof Error ? causa.message : 'erro desconhecido'}`,
+    );
+  }
+}
+
 export async function processarFilaPendente(limite = 10): Promise<ResumoProcessamento> {
   const supabase = createAdminClient();
 
@@ -80,7 +94,10 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
   // Fora da janela de envio o claim não devolve nada; sem isso a qualidade
   // seria lida na Kapso a cada minuto, noite e fim de semana inclusive.
   const agora = new Date();
-  if (proximoInstanteNaJanela(agora).getTime() !== agora.getTime()) return resumoVazio;
+  if (proximoInstanteNaJanela(agora).getTime() !== agora.getTime()) {
+    await concluirCampanhas(supabase, agora);
+    return resumoVazio;
+  }
 
   const { qualidadeNumero } = await aplicarProtecoesQualidadeNoBanco({
     canal,
@@ -91,7 +108,10 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
 
   const limiteDoDia = Math.min(LIMITE_META_24H, await lerLimiteAquecimento(supabase));
   const lote = tamanhoDoLote(limite, await contarTelefones24h(supabase), limiteDoDia);
-  if (lote === 0) return resumoVazio;
+  if (lote === 0) {
+    await concluirCampanhas(supabase, agora);
+    return resumoVazio;
+  }
 
   // Modelo pausado ou desativado na Meta sai de `aprovado` antes do claim, sem
   // depender de alguém abrir a aba Modelos. Falha aqui não derruba a fila.
@@ -144,7 +164,7 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
 
   const regrasDoWebhook = criarDependenciasWebhook(supabase);
 
-  return processarLote(envios, {
+  const resumo = await processarLote(envios, {
     canal,
     aoMarcarEnviada: async (envioId, idMensagem) => {
       await atualizar(envioId, {
@@ -181,4 +201,6 @@ export async function processarFilaPendente(limite = 10): Promise<ResumoProcessa
     aoRemoverNumeroDasListas: (contaId, telefoneE164) =>
       regrasDoWebhook.removerNumeroDasListas(contaId, telefoneE164),
   });
+  await concluirCampanhas(supabase, agora);
+  return resumo;
 }

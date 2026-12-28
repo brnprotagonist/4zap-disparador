@@ -38,11 +38,11 @@ Filtro do painel. A pessoa descreve o público numa frase, a IA converte em ativ
 
 ## Lista limpa
 
-Resultado da busca depois dos filtros de proteção: só empresas ativas e com celular, sem MEI, sem telefone repetido em vários CNPJs, sem quem recebeu nos últimos 90 dias e sem quem está em Não aceitou contato.
+Resultado da busca depois dos filtros de proteção: só empresas ativas e com celular, sem MEI, sem telefone repetido em vários CNPJs, sem quem recebeu nos últimos 90 dias e sem quem está em Não aceitou contato. A exclusão por Envio olha o celular atual e a própria Empresa, então trocar de celular não libera quem já recebeu ou não aceitou contato.
 
 ## Não aceitou contato
 
-Lista de Empresas que nunca mais entram numa campanha. Entra quem recebe o erro 131050 ou responde "sair", "parar", "não tenho interesse" ou algo parecido.
+Lista de Empresas que nunca mais entram numa campanha, mesmo que troquem de celular: entra quem recebe o erro 131050, quem responde "sair", "parar", "não tenho interesse" ou algo parecido, e a Empresa que já recebeu num telefone que está na lista.
 
 ## Modelo
 
@@ -54,7 +54,7 @@ Uma mensagem entregue no WhatsApp. Foto com texto na legenda é um Balão só. C
 
 ## Campanha
 
-Disparo de um ou mais Modelos para uma lista de Empresas, com quantidade, Balões e Ritmo definidos antes do envio.
+Disparo de um ou mais Modelos para uma lista de Empresas, com quantidade, Balões e Ritmo definidos antes do envio. Vira concluída quando tem ao menos um Envio e nenhum na fila, enviando ou incerto.
 
 ## Rodada
 
@@ -62,7 +62,7 @@ Conjunto de até 250 Empresas de uma Campanha.
 
 ## Ritmo
 
-Configuração da Campanha que divide uma Rodada em dias e define quantas Empresas saem por dia. O envio sai só de segunda a sexta, exceto feriados nacionais, das 9h às 17h, espalhado ao longo do dia.
+Configuração da Campanha que divide uma Rodada em dias e define quantas Empresas saem por dia. O envio sai só de segunda a sexta, exceto feriados nacionais, das 9h às 17h, espalhado ao longo do dia. Começando dentro da janela, o primeiro dia recebe só a fração do teto que cabe no tempo restante, espalhada do início até as 17h.
 
 ## Envio
 

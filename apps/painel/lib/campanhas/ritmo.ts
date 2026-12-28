@@ -125,9 +125,10 @@ function ehDiaUtil(dia: DiaBrasilia): boolean {
 
 /**
  * Agenda `quantidade` envios: no máximo `empresasPorDia` por dia útil,
- * espalhados entre 9h e 17h. Horários anteriores a `inicio` (primeiro
- * dia, se a campanha nasce depois das 9h) são pulados e compensados nos
- * dias seguintes.
+ * espalhados entre 9h e 17h. Se `inicio` cai dentro da janela de um dia
+ * útil, o primeiro dia recebe no máximo a fração do teto que cabe nos
+ * minutos restantes, espalhada de `inicio` até 17h; horários anteriores
+ * a `inicio` fora dessa faixa são pulados e compensados nos dias seguintes.
  */
 export function agendarEnvios(entrada: EntradaRitmo): Date[] {
   const { quantidade, empresasPorDia, inicio } = entrada;
@@ -138,18 +139,33 @@ export function agendarEnvios(entrada: EntradaRitmo): Date[] {
 
   const agendados: Date[] = [];
   let dia = diaEmBrasilia(inicio);
+  const inicioMs = inicio.getTime();
   // Proteção contra laço infinito: 366 dias de calendário bastam para
   // qualquer rodada (máx. 250 empresas, ≥1/dia útil).
   for (let protecao = 0; agendados.length < quantidade && protecao < 366; protecao += 1) {
     if (ehDiaUtil(dia)) {
-      const desteDia = Math.min(empresasPorDia, quantidade - agendados.length);
-      for (let i = 0; i < desteDia; i += 1) {
-        // Espalha as mensagens do dia entre 9h e 17h (nunca às 17h em ponto).
-        const minutos = Math.floor((i * JANELA_MINUTOS) / desteDia);
-        const instante = instanteDoDia(dia, minutos);
-        // No primeiro dia, horários já passados são pulados.
-        if (instante.getTime() >= inicio.getTime()) {
-          agendados.push(instante);
+      const restantes = quantidade - agendados.length;
+      const aberturaMs = instanteDoDia(dia, 0).getTime();
+      const fechamentoMs = instanteDoDia(dia, JANELA_MINUTOS).getTime();
+      if (inicioMs > aberturaMs && inicioMs < fechamentoMs) {
+        const janelaRestanteMs = fechamentoMs - inicioMs;
+        const tetoParcial = Math.ceil(
+          (empresasPorDia * janelaRestanteMs) / (JANELA_MINUTOS * 60_000),
+        );
+        const desteDia = Math.min(empresasPorDia, restantes, tetoParcial);
+        for (let i = 0; i < desteDia; i += 1) {
+          agendados.push(new Date(inicioMs + Math.floor((i * janelaRestanteMs) / desteDia)));
+        }
+      } else {
+        const desteDia = Math.min(empresasPorDia, restantes);
+        for (let i = 0; i < desteDia; i += 1) {
+          // Espalha as mensagens do dia entre 9h e 17h (nunca às 17h em ponto).
+          const minutos = Math.floor((i * JANELA_MINUTOS) / desteDia);
+          const instante = instanteDoDia(dia, minutos);
+          // No primeiro dia, horários já passados são pulados.
+          if (instante.getTime() >= inicioMs) {
+            agendados.push(instante);
+          }
         }
       }
     }

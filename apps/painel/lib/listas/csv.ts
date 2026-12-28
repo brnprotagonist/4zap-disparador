@@ -18,6 +18,8 @@ export interface EmpresaDoCsv {
   uf: string;
   situacaoCodigo: string;
   situacao: string;
+  /** false quando a planilha não traz a coluna ou a célula está vazia. */
+  situacaoInformada: boolean;
   /** null quando a planilha não diz se é MEI (sem a coluna ou valor fora de sim/não). */
   ehMei: boolean | null;
 }
@@ -195,13 +197,13 @@ export function analisarCsv(texto: string): ResultadoAnaliseCsv {
 
     const nomeFantasia = valor('nomeFantasia').trim();
     const situacaoBruta = valor('situacao').trim();
-    const situacaoCodigo = situacaoBruta === '' ? 'ACTIVE' : situacaoBruta.toUpperCase();
-    const situacao =
-      situacaoBruta === ''
+    const situacaoInformada = situacaoBruta !== '';
+    const situacaoCodigo = situacaoInformada ? situacaoBruta.toUpperCase() : 'ACTIVE';
+    const situacao = !situacaoInformada
+      ? 'ativa'
+      : situacaoCodigo === 'ACTIVE'
         ? 'ativa'
-        : situacaoCodigo === 'ACTIVE'
-          ? 'ativa'
-          : situacaoBruta.toLowerCase();
+        : situacaoBruta.toLowerCase();
     const meiBruto = valor('mei').trim().toLowerCase();
     aceitas.push({
       cnpj,
@@ -212,6 +214,7 @@ export function analisarCsv(texto: string): ResultadoAnaliseCsv {
       uf: valor('uf').trim().toUpperCase(),
       situacaoCodigo,
       situacao,
+      situacaoInformada,
       ehMei: meiDaPlanilha(meiBruto),
     });
   }

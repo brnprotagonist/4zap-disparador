@@ -5,6 +5,7 @@
  * não divergirem; "Disparar uma vez" vira dias=1 e empresasPorDia=quantidade.
  */
 
+import { avisoDoDegrau, type ResumoAquecimento } from '../aquecimento/trajetoria';
 import {
   calcularCustoPrevisto,
   formatarPrecoPorBalao,
@@ -293,6 +294,23 @@ export function calcularPrevisaoDisparo(entrada: EntradaPrevisaoDisparo): Previs
     custoCentavos: custo.totalCentavos,
     sobra,
   };
+}
+
+/**
+ * Aviso do aquecimento só quando a quantidade digitada é válida (inteiro de
+ * 1 até o teto do Número); acima do teto ou inválida, o motivo de bloqueio
+ * já explica o limite.
+ */
+export function avisoDoAquecimento(
+  entrada: Pick<EntradaPrevisaoDisparo, 'modo' | 'porDia' | 'total' | 'limitePorDia'>,
+  resumo: Pick<ResumoAquecimento, 'etapa' | 'limiteDiario' | 'parado'> | null,
+): string | null {
+  const valor = entrada.modo === 'prog' ? entrada.porDia : entrada.total;
+  const limite = Number.isFinite(entrada.limitePorDia)
+    ? Math.max(0, Math.floor(entrada.limitePorDia))
+    : 0;
+  if (!Number.isInteger(valor) || valor < 1 || limite < 1 || valor > limite) return null;
+  return avisoDoDegrau(valor, resumo);
 }
 
 export interface PedidoDisparo {

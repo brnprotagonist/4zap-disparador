@@ -4,6 +4,7 @@ import { Cabecalho } from '@/components/casca/cabecalho';
 import { NavegacaoLateral } from '@/components/casca/navegacao-lateral';
 import { NavegacaoMobile } from '@/components/casca/navegacao-mobile';
 import { Botao, Vazio } from '@/components/ui';
+import { ehAdminPlataforma } from '@/lib/admin/servidor';
 import { contaTemRecursoOuNao, MENSAGEM_CONTA_BLOQUEADA } from '@/lib/conta/acesso';
 import type { Recurso } from '@/lib/conta/recursos';
 import { obterContaIdDoUsuario } from '@/lib/empresas/servidor';
@@ -17,6 +18,14 @@ async function sair() {
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut();
   redirect('/login');
+}
+
+async function conferirAdminPlataforma(usuarioId: string): Promise<boolean> {
+  try {
+    return await ehAdminPlataforma(usuarioId);
+  } catch {
+    return false;
+  }
 }
 
 export default async function LayoutPainel({ children }: { children: ReactNode }) {
@@ -63,6 +72,7 @@ export default async function LayoutPainel({ children }: { children: ReactNode }
     }
   }
   const email = usuario.email ?? '';
+  const ehAdmin = await conferirAdminPlataforma(usuario.id);
 
   return (
     <>
@@ -70,7 +80,13 @@ export default async function LayoutPainel({ children }: { children: ReactNode }
         <NavegacaoLateral contaNome={contaNome} resumo={resumo} />
         <div className="app-main">
           <div className="app-main-inner">
-            <Cabecalho contaNome={contaNome} resumo={resumo} email={email} sair={sair} />
+            <Cabecalho
+              contaNome={contaNome}
+              resumo={resumo}
+              email={email}
+              ehAdmin={ehAdmin}
+              sair={sair}
+            />
             <main id="main">{children}</main>
           </div>
         </div>

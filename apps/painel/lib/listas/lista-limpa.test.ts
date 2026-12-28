@@ -136,4 +136,40 @@ describe('aplicarListaLimpa', () => {
     expect(resultado.removidasPorRegra.naoAceitouContato).toBe(1);
     expect(resultado.limpas.map((item) => item.cnpj)).toEqual(['37335118000180']);
   });
+
+  it('remove pela Empresa (id) mesmo quando o celular mudou', () => {
+    const contexto: ContextoListaLimpa = {
+      telefonesRecentes90Dias: new Set(),
+      empresasRecentes90Dias: new Set(['emp-recente']),
+      naoAceitouContato: new Set(),
+      empresasNaoAceitouContato: new Set(['emp-bloqueada']),
+    };
+    const resultado = aplicarListaLimpa(
+      [
+        empresa('11222333000181', '+5511987654321', { id: 'emp-recente' }),
+        empresa('37335118000180', '+5511971564144', { id: 'emp-bloqueada' }),
+        empresa('99888777000155', '+5511981110001', { id: 'emp-livre' }),
+      ],
+      contexto,
+    );
+    expect(resultado.removidasPorRegra.recebeuNosUltimos90Dias).toBe(1);
+    expect(resultado.removidasPorRegra.naoAceitouContato).toBe(1);
+    expect(resultado.limpas.map((item) => item.id)).toEqual(['emp-livre']);
+  });
+
+  it('conta a Empresa uma vez só quando cai nas duas regras', () => {
+    const contexto: ContextoListaLimpa = {
+      telefonesRecentes90Dias: new Set(['+5511987654321']),
+      empresasRecentes90Dias: new Set(['emp-1']),
+      naoAceitouContato: new Set(['+5511987654321']),
+      empresasNaoAceitouContato: new Set(['emp-1']),
+    };
+    const resultado = aplicarListaLimpa(
+      [empresa('11222333000181', '+5511987654321', { id: 'emp-1' })],
+      contexto,
+    );
+    expect(resultado.removidasPorRegra.recebeuNosUltimos90Dias).toBe(1);
+    expect(resultado.removidasPorRegra.naoAceitouContato).toBe(0);
+    expect(resultado.limpas).toHaveLength(0);
+  });
 });

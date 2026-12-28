@@ -12,7 +12,6 @@ import {
   Vazio,
 } from '@/components/ui';
 import {
-  formatarCustoIa,
   formatarQuantidadeEmpresas,
   formatarUsoCnpja,
   ROTULOS_SITUACAO,
@@ -84,7 +83,14 @@ export function ModalBuscaEmpresas({ aberto, aoFechar, aoSalvar }: ModalBuscaEmp
       </>
     ) : (
       <>
-        <Botao variante="fantasma" onClick={() => setEtapa('conferir')} disabled={busca.salvando}>
+        <Botao
+          variante="fantasma"
+          onClick={() => {
+            busca.limparCursor();
+            setEtapa('conferir');
+          }}
+          disabled={busca.salvando}
+        >
           Voltar
         </Botao>
         <Botao
@@ -134,9 +140,6 @@ export function ModalBuscaEmpresas({ aberto, aoFechar, aoSalvar }: ModalBuscaEmp
               {busca.erro}
             </p>
           ) : null}
-          {busca.custoIa !== undefined ? (
-            <p className="ui-field-hint">{formatarCustoIa(busca.custoIa)}</p>
-          ) : null}
         </div>
       ) : null}
 
@@ -152,9 +155,6 @@ export function ModalBuscaEmpresas({ aberto, aoFechar, aoSalvar }: ModalBuscaEmp
             <p className="ui-field-hint" role="status">
               {busca.mensagem}
             </p>
-          ) : null}
-          {busca.custoIa !== undefined ? (
-            <p className="ui-field-hint">{formatarCustoIa(busca.custoIa)}</p>
           ) : null}
 
           <Campo rotulo="Atividades (CNAE, um por linha)" htmlFor="filtro-cnaes">
@@ -289,6 +289,22 @@ export function ModalBuscaEmpresas({ aberto, aoFechar, aoSalvar }: ModalBuscaEmp
               descricao="Volte e ajuste os filtros para buscar de novo."
             />
           )}
+
+          {busca.nextCursor !== undefined ? (
+            <div>
+              <Botao
+                variante="suave"
+                onClick={() => void busca.carregarMais()}
+                pendente={busca.carregandoMais}
+                disabled={busca.buscando || busca.salvando}
+              >
+                Carregar mais 50
+              </Botao>
+              <p className="ui-field-hint">
+                Cada empresa carregada conta no plano grátis de 1.000 por mês.
+              </p>
+            </div>
+          ) : null}
 
           <Campo rotulo="Nome da lista" htmlFor="nome-lista" erro={busca.erroLista || undefined}>
             <input

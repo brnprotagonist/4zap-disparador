@@ -70,6 +70,8 @@ export interface FiltrosBuscaEmpresas {
   limite?: number;
   /** Quando true, pede só estabelecimentos com celular e descarta o resto. */
   somenteCelular?: boolean;
+  /** Cursor devolvido pela pesquisa anterior; busca a página seguinte. */
+  cursor?: string;
 }
 
 export interface EmpresaEncontrada {
@@ -93,6 +95,8 @@ export interface ResultadoBuscaEmpresas {
   empresas: EmpresaEncontrada[];
   /** Total de registros que atendem à pesquisa (primeira página). */
   total: number;
+  /** Cursor da próxima página, quando o CNPJá ainda tem registros. */
+  nextCursor?: string;
   /** Estimativa de consultas em cache consumidas por esta busca. */
   consultasCacheEstimadas: number;
 }
@@ -125,6 +129,18 @@ export const COTA_CACHE_MENSAL_PLANO_FREE = 1000;
 export const COTA_TEMPO_REAL_MENSAL_PLANO_FREE = 100;
 const TAMANHO_PAGINA = 100;
 const MAXIMO_PAGINAS = 25;
+const CURSOR_MAXIMO_CARACTERES = 256;
+const CURSOR_PADRAO = /^[A-Za-z0-9_=-]+$/;
+
+/** Cursor do CNPJá: texto curto, sem caracteres de URL, host ou caminho. */
+export function ehCursorCnpjaValido(valor: unknown): valor is string {
+  return (
+    typeof valor === 'string' &&
+    valor.length > 0 &&
+    valor.length <= CURSOR_MAXIMO_CARACTERES &&
+    CURSOR_PADRAO.test(valor)
+  );
+}
 
 function ehRegistro(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
@@ -237,17 +253,23 @@ export class ClienteCnpja {
    * cidades viram códigos IBGE antes da consulta ao CNPJá.
    */
   async pesquisar(filtros: FiltrosBuscaEmpresas): Promise<ResultadoBuscaEmpresas> {
+    if (filtros.cursor !== undefined && !ehCursorCnpjaValido(filtros.cursor)) {
+      throw new ErroCnpja('Cursor de busca inválido.');
+    }
     const limite = Math.min(Math.max(Math.trunc(filtros.limite ?? 50), 1), 1000);
     const ufs = (filtros.ufs ?? []).map((uf) => uf.trim().toUpperCase()).filter(Boolean);
     const cidades = (filtros.cidades ?? []).filter((cidade) => cidade.trim().length > 0);
-    const codigosIbge = filtros.codigosMunicipioIbge?.length
-      ? filtros.codigosMunicipioIbge.filter((c) => /^\d{7}$/.test(c))
-      : cidades.length > 0
-        ? await codigosIbgeDasCidades(cidades, ufs, this.#buscar)
-        : [];
+    const codigosIbge =
+      filtros.cursor !== undefined
+        ? []
+        : filtros.codigosMunicipioIbge?.length
+          ? filtros.codigosMunicipioIbge.filter((c) => /^\d{7}$/.test(c))
+          : cidades.length > 0
+            ? await codigosIbgeDasCidades(cidades, ufs, this.#buscar)
+            : [];
 
     const encontradas = new Map<string, EmpresaEncontrada>();
-    const { total, consultas } = await this.#pesquisarPaginas(
+    const { total, consultas, nextCursor } = await this.#pesquisarPaginas(
       filtros,
       ufs,
       codigosIbge,
@@ -255,7 +277,12 @@ export class ClienteCnpja {
       encontradas,
     );
     const empresas = [...encontradas.values()].slice(0, limite);
-    return { empresas, total, consultasCacheEstimadas: consultas };
+    return {
+      empresas,
+      total,
+      ...(nextCursor !== undefined ? { nextCursor } : {}),
+      consultasCacheEstimadas: consultas,
+    };
   }
 
   async #pesquisarPaginas(
@@ -264,7 +291,7 @@ export class ClienteCnpja {
     codigosIbge: string[],
     limite: number,
     encontradas: Map<string, EmpresaEncontrada>,
-  ): Promise<{ total: number; consultas: number }> {
+  ): Promise<{ total: number; consultas: number; nextCursor?: string | undefined }> {
     const parametros = new URLSearchParams();
     const cnaes = (filtros.cnaes ?? []).map((c) => c.replace(/\D/g, '')).filter(Boolean);
     if (cnaes.length > 0) parametros.set('primaryActivity.code.in', cnaes.join(','));
@@ -278,7 +305,7 @@ export class ClienteCnpja {
 
     let total = 0;
     let consultas = 0;
-    let cursor: string | undefined;
+    let cursor: string | undefined = filtros.cursor;
     for (let pagina = 0; pagina < MAXIMO_PAGINAS; pagina += 1) {
       const consulta = new URLSearchParams(parametros);
       if (cursor !== undefined) {
@@ -302,7 +329,7 @@ export class ClienteCnpja {
       }
       if (cursor === undefined || encontradas.size >= limite) break;
     }
-    return { total, consultas };
+    return { total, consultas, ...(cursor !== undefined ? { nextCursor: cursor } : {}) };
   }
 
   #incluir(

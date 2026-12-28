@@ -10,6 +10,8 @@ import { normalizarTelefoneBrasil } from '@4zap/empresas';
  */
 
 export interface EmpresaParaListaLimpa {
+  /** Id da Empresa na Conta; usado para reconhecer impedimentos por Envio. */
+  id?: string;
   cnpj: string;
   razaoSocial: string;
   /** Celular em E.164 quando houver; outro valor é tratado como sem celular. */
@@ -49,8 +51,12 @@ export interface ResultadoListaLimpa {
 export interface ContextoListaLimpa {
   /** Telefones (E.164) que receberam mensagem nos últimos 90 dias. */
   telefonesRecentes90Dias: ReadonlySet<string>;
+  /** Ids das Empresas com Envio recente na Conta (mesmo com outro celular). */
+  empresasRecentes90Dias?: ReadonlySet<string>;
   /** Telefones (E.164) da tabela "não aceitou contato" da Conta. */
   naoAceitouContato: ReadonlySet<string>;
+  /** Ids das Empresas com Envio em telefone que está em "não aceitou contato". */
+  empresasNaoAceitouContato?: ReadonlySet<string>;
 }
 
 /** Celular E.164 válido da empresa, ou undefined quando não tem celular. */
@@ -112,9 +118,15 @@ export function aplicarListaLimpa(
       removidasPorRegra.mei += 1;
     } else if (compartilhados.has(celular)) {
       removidasPorRegra.telefoneCompartilhado += 1;
-    } else if (contexto.telefonesRecentes90Dias.has(celular)) {
+    } else if (
+      contexto.telefonesRecentes90Dias.has(celular) ||
+      (empresa.id !== undefined && contexto.empresasRecentes90Dias?.has(empresa.id) === true)
+    ) {
       removidasPorRegra.recebeuNosUltimos90Dias += 1;
-    } else if (contexto.naoAceitouContato.has(celular)) {
+    } else if (
+      contexto.naoAceitouContato.has(celular) ||
+      (empresa.id !== undefined && contexto.empresasNaoAceitouContato?.has(empresa.id) === true)
+    ) {
       removidasPorRegra.naoAceitouContato += 1;
     } else {
       limpas.push(empresa);

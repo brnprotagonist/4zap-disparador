@@ -16,6 +16,7 @@ export {
   SITUACAO_DO_CODIGO_CNPJA,
   configuracaoCnpjaDeAmbiente,
   criarClienteCnpja,
+  ehCursorCnpjaValido,
   type ConfiguracaoCnpja,
   type EmpresaEncontrada,
   type FiltrosBuscaEmpresas,
@@ -24,6 +25,15 @@ export {
   type SituacaoEmpresa,
   type UsoCnpja,
 } from './cnpja.js';
+export {
+  cnaeOficialExiste,
+  cnaesForaDaTabela,
+  corrigirCnaeSugerido,
+  corrigirCnaesSugeridos,
+  descricaoCnaeOficial,
+  type CnaeComDescricao,
+} from './cnae-oficial.js';
+export { CNAES_OFICIAIS } from './cnaes-oficiais.js';
 export { ErroCnpja, ErroCotaCnpjaEsgotada, ErroEmpresas, ErroIaFiltros } from './erros.js';
 export {
   BASE_URL_IA_FILTROS,

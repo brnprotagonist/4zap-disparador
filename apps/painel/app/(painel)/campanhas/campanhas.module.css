@@ -229,3 +229,69 @@
   margin: 0;
   padding-left: 18px;
 }
+
+.rodapeDisparo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.rodapeResumo {
+  display: flex;
+  flex: 1 1 200px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  min-width: 0;
+}
+
+.rodapeTextoResumo {
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+  color: var(--ui-muted-strong);
+  overflow-wrap: anywhere;
+}
+
+.rodapeCusto {
+  font-size: 20px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rodapeMotivo {
+  flex-basis: 100%;
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+  color: var(--ui-warning-ink);
+  overflow-wrap: anywhere;
+}
+
+.rodapeBotoes {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .rodapeDisparo {
+    gap: 6px 10px;
+  }
+
+  .rodapeResumo {
+    flex-basis: 100%;
+  }
+
+  .rodapeCusto {
+    font-size: 18px;
+  }
+
+  .rodapeBotoes {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+}

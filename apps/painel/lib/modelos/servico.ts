@@ -42,9 +42,9 @@ export async function submeterModelo(
   }
 
   if (canal === null) {
-    throw new Error(
-      'Canal de WhatsApp não configurado para criação real de modelo. Defina KAPSO_API_KEY, KAPSO_PHONE_NUMBER_ID e KAPSO_WABA_ID.',
-    );
+    // Detalhe técnico só no código: faltam KAPSO_API_KEY, KAPSO_PHONE_NUMBER_ID
+    // e KAPSO_WABA_ID no ambiente do servidor.
+    throw new Error('Canal de WhatsApp não configurado para enviar mensagens reais nesta conta.');
   }
 
   const criado = await canal.criarModelo({

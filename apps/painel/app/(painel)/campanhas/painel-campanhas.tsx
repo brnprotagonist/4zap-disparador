@@ -13,7 +13,8 @@ import {
   Vazio,
 } from '@/components/ui';
 import {
-  APARENCIA_STATUS_DISPARO,
+  acoesDoDisparo,
+  aparenciaDoDisparo,
   descricaoDoDisparo,
   textoConfirmacaoRetomada,
 } from '@/lib/campanhas/tela';
@@ -194,6 +195,7 @@ export default function PainelCampanhas({
     setListaInicial(null);
     setSucesso(resultado);
     atualizarUrl({});
+    router.refresh();
     void carregar(true);
   }
 
@@ -202,6 +204,7 @@ export default function PainelCampanhas({
     acao: 'pausar' | 'retomar' | 'cancelar',
   ): Promise<void> {
     await pedirJson(`/api/campanhas/${campanhaId}/acoes`, { acao });
+    router.refresh();
     await carregar(true);
   }
 
@@ -292,11 +295,12 @@ export default function PainelCampanhas({
           <section aria-label="Disparos criados">
             <ListaLinhas>
               {dados.campanhas.map((campanha) => {
-                const aparencia = APARENCIA_STATUS_DISPARO[campanha.status];
+                const aparencia = aparenciaDoDisparo(campanha);
                 const progresso =
                   campanha.quantidade > 0 ? (campanha.enviadas / campanha.quantidade) * 100 : 0;
-                const podePausar = campanha.status === 'ativa';
-                const podeRetomar = campanha.status === 'pausada' || campanha.status === 'parada';
+                const acoes = acoesDoDisparo(campanha.status);
+                const podePausar = acoes.pausar;
+                const podeRetomar = acoes.retomar;
                 return (
                   <li key={campanha.id}>
                     <div
@@ -369,7 +373,10 @@ export default function PainelCampanhas({
           key={campanhaDetalhe.id}
           campanha={campanhaDetalhe}
           aoFechar={() => setDetalheId(null)}
-          aoAtualizar={() => carregar(true)}
+          aoAtualizar={() => {
+            router.refresh();
+            return carregar(true);
+          }}
           aoToast={mostrarToast}
         />
       ) : null}

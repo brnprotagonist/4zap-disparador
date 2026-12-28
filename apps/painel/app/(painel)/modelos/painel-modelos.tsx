@@ -14,8 +14,11 @@ import {
 import {
   apresentarStatus,
   categoriaFoiReclassificada,
+  fotoImpedeEnvio,
+  mensagemFotoPendente,
   rotuloCategoria,
   textoPareceOferta,
+  type StatusFotoPrevia,
   type TomStatus,
 } from '@/lib/modelos/apresentacao';
 import { OPCOES_TIPO, classificarErros, type CampoFormulario } from '@/lib/modelos/formulario';
@@ -33,7 +36,7 @@ import estilos from './modelos.module.css';
 const AVISO_BALOES =
   'Aviso: cada balão de marketing é cobrado separado. Para quem nunca respondeu, o 2º balão pode voltar com o erro 131049 (limite de marketing por pessoa da Meta).';
 
-const EXPLICACAO_MODELO = `Crie o modelo com foto no topo e o texto completo na legenda (até ${LIMITE_LEGENDA} caracteres), sem botões. Marketing nunca se disfarça de utilidade: texto de promoção ou oferta não pode ser salvo como utilidade — utilidade é só assunto de pedido (orçamento enviado, pedido confirmado, entrega), e o servidor recusa o resto.`;
+const EXPLICACAO_MODELO = `Crie a mensagem com foto no topo e o texto completo na legenda (até ${LIMITE_LEGENDA} caracteres), sem botões. Marketing nunca se disfarça de utilidade: texto de promoção ou oferta não pode ser salvo como utilidade — utilidade é só assunto de pedido (orçamento enviado, pedido confirmado, entrega), e o servidor recusa o resto.`;
 
 const TOM_ETIQUETA: Record<TomStatus, TomEtiqueta> = {
   sucesso: 'sucesso',
@@ -56,6 +59,7 @@ export function PainelModelos({ contaNome }: { contaNome: string }) {
   const [nome, setNome] = useState('');
   const [categoria, setCategoria] = useState<'marketing' | 'utilidade'>('marketing');
   const [imagemUrl, setImagemUrl] = useState('');
+  const [statusFoto, setStatusFoto] = useState<StatusFotoPrevia>('sem-url');
   const [legenda, setLegenda] = useState('');
   const [temBalao2, setTemBalao2] = useState(false);
   const [temBalao3, setTemBalao3] = useState(false);
@@ -104,6 +108,7 @@ export function PainelModelos({ contaNome }: { contaNome: string }) {
     setNome('');
     setCategoria('marketing');
     setImagemUrl('');
+    setStatusFoto('sem-url');
     setLegenda('');
     setTemBalao2(false);
     setTemBalao3(false);
@@ -111,6 +116,17 @@ export function PainelModelos({ contaNome }: { contaNome: string }) {
     setBalao3('');
     setErrosCampo({});
     setErrosGerais([]);
+  }
+
+  function mudarImagemUrl(valor: string) {
+    setImagemUrl(valor);
+    setStatusFoto(valor.trim().length > 0 ? 'carregando' : 'sem-url');
+    setErrosCampo((atuais) => {
+      if (!atuais.foto) return atuais;
+      const proximo = { ...atuais };
+      delete proximo.foto;
+      return proximo;
+    });
   }
 
   function abrirFormulario() {
@@ -140,6 +156,15 @@ export function PainelModelos({ contaNome }: { contaNome: string }) {
       balao2: temBalao2 ? balao2 : '',
       balao3: temBalao3 ? balao3 : '',
     });
+    if (imagemUrl.trim().length > 0 && fotoImpedeEnvio(statusFoto)) {
+      const avisoFoto = mensagemFotoPendente(imagemUrl, statusFoto);
+      const classificados = classificarErros(
+        validacao.ok ? [avisoFoto ?? 'A foto do cabeçalho não abriu.'] : validacao.erros,
+      );
+      setErrosCampo(classificados.campos);
+      setErrosGerais(classificados.gerais);
+      return;
+    }
     if (!validacao.ok) {
       const classificados = classificarErros(validacao.erros);
       setErrosCampo(classificados.campos);
@@ -159,12 +184,12 @@ export function PainelModelos({ contaNome }: { contaNome: string }) {
           balao2: validacao.valor.balao2 ?? '',
           balao3: validacao.valor.balao3 ?? '',
         },
-        { erroPadrao: 'Não foi possível enviar o modelo para aprovação.' },
+        { erroPadrao: 'Não foi possível enviar a mensagem para aprovação.' },
       );
       const novo = corpo.modelo as ModeloGuardado | undefined;
       if (!novo) {
         const classificados = classificarErros([
-          'Não foi possível enviar o modelo para aprovação.',
+          'Não foi possível enviar a mensagem para aprovação.',
         ]);
         setErrosCampo(classificados.campos);
         setErrosGerais(classificados.gerais);
@@ -174,7 +199,9 @@ export function PainelModelos({ contaNome }: { contaNome: string }) {
       setSelecionadoId(novo.id);
       setCriando(false);
       limparFormulario();
-      setToast('Enviada para aprovação da Meta — Modelo enviado para aprovação.');
+      setToast(
+        novo.simulado ? 'Mensagem criada em modo de teste.' : 'Enviada para aprovação da Meta.',
+      );
     } catch (falha) {
       if (falha instanceof ErroPedido) {
         const classificados = classificarErros(
@@ -302,21 +329,21 @@ export function PainelModelos({ contaNome }: { contaNome: string }) {
                 >
                   Adicionar frase de saída discreta
                 </Botao>
-                <p className={estilos.hint}>O modelo termina com: “{FRASE_SAIDA}”</p>
+                <p className={estilos.hint}>A mensagem termina com: “{FRASE_SAIDA}”</p>
               </div>
 
               <Campo
                 rotulo="URL da foto do cabeçalho"
                 htmlFor="imagem-modelo"
                 dica="Foto do cabeçalho obrigatória: URL pública http(s)."
-                erro={errosCampo.foto}
+                erro={errosCampo.foto ?? mensagemFotoPendente(imagemUrl, statusFoto)}
               >
                 <input
                   id="imagem-modelo"
                   className="ui-input"
                   type="url"
                   value={imagemUrl}
-                  onChange={(e) => setImagemUrl(e.target.value)}
+                  onChange={(e) => mudarImagemUrl(e.target.value)}
                   placeholder="https://exemplo.com/foto.jpg"
                 />
               </Campo>
@@ -413,7 +440,11 @@ export function PainelModelos({ contaNome }: { contaNome: string }) {
                   variante="primario"
                   icone="enviar"
                   pendente={enviando}
-                  disabled={enviando || pareceOferta}
+                  disabled={
+                    enviando ||
+                    pareceOferta ||
+                    (imagemUrl.trim().length > 0 && fotoImpedeEnvio(statusFoto))
+                  }
                 >
                   {enviando ? 'Enviando…' : 'Enviar para aprovação'}
                 </Botao>
@@ -459,7 +490,11 @@ export function PainelModelos({ contaNome }: { contaNome: string }) {
         </div>
 
         <div className={estilos.colunaPrevia}>
-          <PrevisualizacaoModelo contaNome={contaNome} {...previa} />
+          <PrevisualizacaoModelo
+            contaNome={contaNome}
+            {...previa}
+            aoMudarStatusImagem={criando ? setStatusFoto : undefined}
+          />
 
           {modeloSelecionado && !criando ? (
             <section className={estilos.detalhes} aria-label="Detalhes da mensagem">
@@ -477,16 +512,13 @@ export function PainelModelos({ contaNome }: { contaNome: string }) {
               </p>
               {categoriaFoiReclassificada(modeloSelecionado) ? (
                 <p role="alert">
-                  A Meta reclassificou este modelo: categoria aprovada{' '}
+                  A Meta reclassificou esta mensagem: categoria aprovada{' '}
                   {rotuloCategoria(modeloSelecionado.categoriaAprovada)}, diferente da categoria
                   escolhida ({rotuloCategoria(modeloSelecionado.categoria)}).
                 </p>
               ) : null}
               {modeloSelecionado.simulado ? (
-                <p>
-                  Modo sandbox: criação simulada, nenhuma chamada à Kapso/Meta foi feita. A criação
-                  real na Meta precisa de autorização do Brian.
-                </p>
+                <p>Modo de teste: a mensagem não foi enviada para a Meta.</p>
               ) : null}
               {modeloSelecionado.balao2 ? <p>{AVISO_BALOES}</p> : null}
             </section>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { textoParaFiltrosDeBusca } from '@/lib/empresas/filtros-formulario';
 import {
+  acumularEmpresas,
   lerFiltrosDaFrase,
   lerListaSalva,
   lerResultadoBusca,
@@ -32,6 +33,7 @@ export function useBuscaEmpresas(aberto: boolean) {
   const [somenteCelular, setSomenteCelular] = useState(true);
   const [resultados, setResultados] = useState<EmpresaResultado[]>([]);
   const [total, setTotal] = useState(0);
+  const [nextCursor, setNextCursor] = useState<string | undefined>(undefined);
   const [nomeLista, setNomeLista] = useState('');
   const [mensagem, setMensagem] = useState('');
   const [erro, setErro] = useState('');
@@ -42,6 +44,7 @@ export function useBuscaEmpresas(aberto: boolean) {
   const [uso, setUso] = useState<UsoCnpjaUi | undefined>(undefined);
   const [convertendo, setConvertendo] = useState(false);
   const [buscando, setBuscando] = useState(false);
+  const [carregandoMais, setCarregandoMais] = useState(false);
   const [salvando, setSalvando] = useState(false);
 
   const carregarUso = useCallback(async () => {
@@ -65,6 +68,7 @@ export function useBuscaEmpresas(aberto: boolean) {
     setSomenteCelular(true);
     setResultados([]);
     setTotal(0);
+    setNextCursor(undefined);
     setNomeLista('');
     setMensagem('');
     setErro('');
@@ -75,6 +79,7 @@ export function useBuscaEmpresas(aberto: boolean) {
     setUso(undefined);
     setConvertendo(false);
     setBuscando(false);
+    setCarregandoMais(false);
     setSalvando(false);
     void carregarUso();
   }, [aberto, carregarUso]);
@@ -96,6 +101,7 @@ export function useBuscaEmpresas(aberto: boolean) {
       setCidadesTexto(campos.cidadesTexto);
       setUfsTexto(campos.ufsTexto);
       if (campos.situacoes.length > 0) setSituacoes(campos.situacoes);
+      setNextCursor(undefined);
       if (custo !== undefined) setCustoIa(custo);
       setMensagem('Filtros sugeridos abaixo. Confira e edite antes de buscar.');
       return true;
@@ -113,6 +119,7 @@ export function useBuscaEmpresas(aberto: boolean) {
     if (buscando) return false;
     setErro('');
     setMensagem('');
+    setNextCursor(undefined);
     const { cnaes, cidades, ufs } = textoParaFiltrosDeBusca({
       cnaesTexto,
       cidadesTexto,
@@ -135,6 +142,7 @@ export function useBuscaEmpresas(aberto: boolean) {
       const resultado = lerResultadoBusca(dados);
       setResultados(resultado.empresas);
       setTotal(resultado.total);
+      setNextCursor(resultado.nextCursor);
       if (resultado.uso) setUso(resultado.uso);
       setResumoFiltro(resumoDoFiltro(frase, { cnaesTexto, cidadesTexto }));
       setMensagem(
@@ -150,6 +158,63 @@ export function useBuscaEmpresas(aberto: boolean) {
     } finally {
       setBuscando(false);
     }
+  }
+
+  async function carregarMais(): Promise<void> {
+    if (buscando || carregandoMais || nextCursor === undefined) return;
+    setErro('');
+    setMensagem('');
+    const cursor = nextCursor;
+    const { cnaes, cidades, ufs } = textoParaFiltrosDeBusca({
+      cnaesTexto,
+      cidadesTexto,
+      ufsTexto,
+    });
+    setCarregandoMais(true);
+    try {
+      const dados = await pedirJson(
+        '/api/empresas/buscar',
+        {
+          cnaes,
+          cidades,
+          ufs,
+          situacoes,
+          limite,
+          somenteCelular,
+          cursor,
+        },
+        { erroPadrao: ERRO_HTTP },
+      );
+      const resultado = lerResultadoBusca(dados);
+      const combinadas = acumularEmpresas(resultados, resultado.empresas);
+      setResultados(combinadas);
+      setTotal(resultado.total);
+      setNextCursor(resultado.nextCursor);
+      if (resultado.uso) setUso(resultado.uso);
+      setMensagem(
+        `${plural(combinadas.length, 'empresa encontrada', 'empresas encontradas')} de ${String(resultado.total)} no total.`,
+      );
+      void carregarUso();
+    } catch (erroPedido) {
+      setErro(
+        erroPedido instanceof Error
+          ? erroPedido.message
+          : 'Não foi possível carregar mais empresas.',
+      );
+    } finally {
+      setCarregandoMais(false);
+    }
+  }
+
+  function limparCursor() {
+    setNextCursor(undefined);
+  }
+
+  function comLimpezaDeCursor<T>(definir: (valor: T) => void) {
+    return (valor: T) => {
+      definir(valor);
+      setNextCursor(undefined);
+    };
   }
 
   async function salvar(): Promise<ListaSalva | undefined> {
@@ -198,24 +263,26 @@ export function useBuscaEmpresas(aberto: boolean) {
           : [...atuais, situacao]
         : atuais.filter((item) => item !== situacao),
     );
+    setNextCursor(undefined);
   }
 
   return {
     frase,
-    setFrase,
+    setFrase: comLimpezaDeCursor(setFrase),
     cnaesTexto,
-    setCnaesTexto,
+    setCnaesTexto: comLimpezaDeCursor(setCnaesTexto),
     cidadesTexto,
-    setCidadesTexto,
+    setCidadesTexto: comLimpezaDeCursor(setCidadesTexto),
     ufsTexto,
-    setUfsTexto,
+    setUfsTexto: comLimpezaDeCursor(setUfsTexto),
     situacoes,
     limite,
-    setLimite,
+    setLimite: comLimpezaDeCursor(setLimite),
     somenteCelular,
-    setSomenteCelular,
+    setSomenteCelular: comLimpezaDeCursor(setSomenteCelular),
     resultados,
     total,
+    nextCursor,
     nomeLista,
     setNomeLista,
     mensagem,
@@ -227,9 +294,12 @@ export function useBuscaEmpresas(aberto: boolean) {
     uso,
     convertendo,
     buscando,
+    carregandoMais,
     salvando,
     converterFrase,
     buscar,
+    carregarMais,
+    limparCursor,
     salvar,
     alternarSituacao,
   };

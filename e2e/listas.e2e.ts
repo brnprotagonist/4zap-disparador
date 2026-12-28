@@ -119,16 +119,15 @@ test('aba Operações importa CSV com prévia/recusadas, mostra prontas e adicio
   await page.getByRole('button', { name: /bloqueados$/ }).click();
   const dialogoBloqueados = page.getByRole('dialog', { name: 'Bloqueados', exact: true });
   await expect(dialogoBloqueados).toBeVisible();
+  await expect(
+    dialogoBloqueados.getByRole('heading', { name: 'Quem não quer receber', exact: true }),
+  ).toBeVisible();
   await expect(dialogoBloqueados.getByText(/nunca mais recebe mensagem/)).toBeVisible();
-  await dialogoBloqueados
-    .getByLabel('Celular em não aceitou contato', { exact: true })
-    .fill(celularBloqueado);
+  await dialogoBloqueados.getByLabel('Celular', { exact: true }).fill(celularBloqueado);
   await dialogoBloqueados.getByLabel('Motivo', { exact: true }).fill(motivoBloqueado);
-  await dialogoBloqueados
-    .getByRole('button', { name: 'Adicionar a não aceitou contato', exact: true })
-    .click();
+  await dialogoBloqueados.getByRole('button', { name: 'Bloquear celular', exact: true }).click();
   await expect(dialogoBloqueados.getByRole('status')).toContainText(
-    'Telefone adicionado a "não aceitou contato". Nenhuma mensagem foi enviada.',
+    'Celular bloqueado. Nenhuma mensagem foi enviada para a pessoa.',
     { timeout: 30_000 },
   );
   await expect(dialogoBloqueados.getByText(mascaraBloqueado, { exact: true })).toBeVisible();

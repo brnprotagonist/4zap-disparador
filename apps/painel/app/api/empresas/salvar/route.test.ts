@@ -38,6 +38,13 @@ beforeEach(() => {
   });
 });
 
+function empresasValidas(quantidade: number) {
+  return Array.from({ length: quantidade }, (_, indice) => ({
+    cnpj: String(indice + 1).padStart(14, '0'),
+    razaoSocial: `Empresa ${indice + 1}`,
+  }));
+}
+
 describe('POST /api/empresas/salvar', () => {
   it('devolve o id da Lista junto de todos os campos que já existiam', async () => {
     const resposta = await POST(
@@ -51,5 +58,50 @@ describe('POST /api/empresas/salvar', () => {
       nome: 'Padarias',
       quantidade: 2,
     });
+  });
+
+  it('salva 3 páginas de 50 numa única Lista com todas as 150 empresas', async () => {
+    const empresas = empresasValidas(150);
+    salvarEmpresasNaLista.mockResolvedValue({
+      listaId: 'lista-1',
+      nome: 'Padarias',
+      quantidade: 150,
+    });
+
+    const resposta = await POST(pedido({ nomeLista: 'Padarias', empresas }));
+
+    expect(resposta.status).toBe(201);
+    expect(salvarEmpresasNaLista).toHaveBeenCalledOnce();
+    expect(salvarEmpresasNaLista).toHaveBeenCalledWith(
+      'conta-1',
+      'Padarias',
+      expect.arrayContaining([
+        expect.objectContaining({ cnpj: '00000000000001' }),
+        expect.objectContaining({ cnpj: '00000000000050' }),
+        expect.objectContaining({ cnpj: '00000000000051' }),
+        expect.objectContaining({ cnpj: '00000000000100' }),
+        expect.objectContaining({ cnpj: '00000000000101' }),
+        expect.objectContaining({ cnpj: '00000000000150' }),
+      ]),
+    );
+    const enviadas = salvarEmpresasNaLista.mock.calls[0]?.[2] as unknown[];
+    expect(enviadas).toHaveLength(150);
+    expect(await resposta.json()).toMatchObject({ id: 'lista-1', quantidade: 150 });
+  });
+
+  it('não tem teto de 200 empresas por chamada: 300 vão numa Lista só', async () => {
+    const empresas = empresasValidas(300);
+    salvarEmpresasNaLista.mockResolvedValue({
+      listaId: 'lista-1',
+      nome: 'Padarias',
+      quantidade: 300,
+    });
+
+    const resposta = await POST(pedido({ nomeLista: 'Padarias', empresas }));
+
+    expect(resposta.status).toBe(201);
+    expect(salvarEmpresasNaLista).toHaveBeenCalledOnce();
+    const enviadas = salvarEmpresasNaLista.mock.calls[0]?.[2] as unknown[];
+    expect(enviadas).toHaveLength(300);
   });
 });

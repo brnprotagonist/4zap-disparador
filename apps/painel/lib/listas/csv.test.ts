@@ -78,6 +78,28 @@ describe('analisarCsv', () => {
     ]);
   });
 
+  it('marca se a situação veio informada e mantém o padrão quando não veio', () => {
+    const semSituacao = analisarCsv(
+      [CABECALHO, '11222333000181,Empresa Um,11987654321'].join('\n'),
+    );
+    expect(semSituacao.aceitas[0]).toMatchObject({
+      situacaoCodigo: 'ACTIVE',
+      situacao: 'ativa',
+      situacaoInformada: false,
+    });
+
+    const comSituacao = analisarCsv(
+      ['cnpj,razao_social,celular,situacao', '11222333000181,Empresa Um,11987654321,baixada'].join(
+        '\n',
+      ),
+    );
+    expect(comSituacao.aceitas[0]).toMatchObject({
+      situacaoCodigo: 'BAIXADA',
+      situacao: 'baixada',
+      situacaoInformada: true,
+    });
+  });
+
   it('aceita planilha com ponto e vírgula, cidade/UF e marcação MEI', () => {
     const resultado = analisarCsv(
       [

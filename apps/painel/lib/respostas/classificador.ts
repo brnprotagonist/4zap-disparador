@@ -44,12 +44,12 @@ const PROMPT_SISTEMA = [
 /** Rótulos possíveis da classificação (forma guardada no banco). */
 export type RotuloResposta = 'sair' | 'parar' | 'nao_tenho_interesse' | 'outro';
 
-/** Como o rótulo aparece no painel. */
+/** Como o rótulo aparece no painel, legível para o cliente. */
 export const ROTULOS_RESPOSTA: Readonly<Record<RotuloResposta, string>> = {
-  sair: 'sair',
-  parar: 'parar',
-  nao_tenho_interesse: 'não tenho interesse',
-  outro: 'outro',
+  sair: 'Sair',
+  parar: 'Parar',
+  nao_tenho_interesse: 'Não tenho interesse',
+  outro: 'Outro',
 };
 
 /** Verdadeiro quando o rótulo é pedido de saída (vai para "não aceitou contato"). */

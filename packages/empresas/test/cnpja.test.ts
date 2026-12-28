@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   ClienteCnpja,
+  ErroCnpja,
   ErroCotaCnpjaEsgotada,
   configuracaoCnpjaDeAmbiente,
+  ehCursorCnpjaValido,
   type FuncaoFetch,
 } from '../src/index.js';
 import pagina1 from './fixtures/busca-pagina-1.json' with { type: 'json' };
@@ -154,5 +156,63 @@ describe('ClienteCnpja.pesquisar', () => {
 
   it('sem chave na configuração, falha antes de chamar a rede', () => {
     expect(() => new ClienteCnpja(configuracaoCnpjaDeAmbiente({}))).toThrow(/CNPJA_API_KEY/);
+  });
+});
+
+describe('ClienteCnpja.pesquisar com cursor', () => {
+  it('pede só o cursor ao CNPJá, sem filtros, sem limite e sem consultar o IBGE', async () => {
+    const { buscar, chamadas } = criarFetchSequencial([pagina1]);
+    const { cliente } = criarCliente(buscar);
+
+    const resultado = await cliente.pesquisar({
+      cidades: ['Santos'],
+      cnaes: ['6311900'],
+      limite: 2,
+      cursor: '9ed11ce29dc14f9c78304c1a403e9f85',
+    });
+
+    expect(chamadas).toHaveLength(1);
+    expect(String(chamadas[0]?.[0])).toBe(
+      'https://api.cnpja.com/v2/establishments?cursor=9ed11ce29dc14f9c78304c1a403e9f85',
+    );
+    expect(resultado.nextCursor).toBe('9ed11ce29dc14f9c78304c1a403e9f85');
+    expect(resultado.total).toBe(3);
+  });
+
+  it('não devolve nextCursor quando o CNPJá não manda outro', async () => {
+    const { buscar, chamadas } = criarFetchSequencial([pagina2]);
+    const { cliente } = criarCliente(buscar);
+
+    const resultado = await cliente.pesquisar({
+      limite: 2,
+      cursor: '9ed11ce29dc14f9c78304c1a403e9f85',
+    });
+
+    expect(chamadas).toHaveLength(1);
+    expect(resultado.nextCursor).toBeUndefined();
+  });
+
+  it('recusa cursor inválido antes de chamar a rede', async () => {
+    const { buscar, chamadas } = criarFetchEspiao({ total: 0, records: [] });
+    const { cliente } = criarCliente(buscar);
+
+    await expect(
+      cliente.pesquisar({ cursor: 'https://outro.host/v2/establishments?cursor=x' }),
+    ).rejects.toBeInstanceOf(ErroCnpja);
+    await expect(cliente.pesquisar({ cursor: 'cursor com espaço' })).rejects.toThrow(
+      /Cursor de busca inválido/,
+    );
+    expect(chamadas).toHaveLength(0);
+  });
+
+  it('valida o formato do cursor', () => {
+    expect(ehCursorCnpjaValido('9ed11ce29dc14f9c78304c1a403e9f85')).toBe(true);
+    expect(ehCursorCnpjaValido('abc_DEF-123=')).toBe(true);
+    expect(ehCursorCnpjaValido('')).toBe(false);
+    expect(ehCursorCnpjaValido('a b')).toBe(false);
+    expect(ehCursorCnpjaValido('x&limit=100')).toBe(false);
+    expect(ehCursorCnpjaValido('../outro')).toBe(false);
+    expect(ehCursorCnpjaValido('a'.repeat(257))).toBe(false);
+    expect(ehCursorCnpjaValido(123)).toBe(false);
   });
 });

@@ -7,11 +7,7 @@ import {
   celularValido,
   type EmpresaParaListaLimpa,
 } from '@/lib/listas/lista-limpa';
-import {
-  listarListasDaConta,
-  obterTelefonesNaoAceitouContato,
-  obterTelefonesRecentes90Dias,
-} from '@/lib/listas/servidor';
+import { listarListasDaConta, obterContextoListaLimpa } from '@/lib/listas/servidor';
 import { obterCanalEModo } from '@/lib/modelos/canal-servidor';
 import { hojeEmBrasilia, lerEstadoAquecimento } from '../aquecimento/servidor';
 import { exigirTrajetoria, resumirAquecimento } from '../aquecimento/trajetoria';
@@ -233,13 +229,13 @@ export async function criarCampanha(
 
   const nome = entrada.nome.trim() || `Campanha — ${modelo.nome}`;
 
-  const [linhas, naoAceitou, recentes] = await Promise.all([
+  const [linhas, contexto] = await Promise.all([
     obterEmpresasDaListaCampanha(contaId, entrada.listaId),
-    obterTelefonesNaoAceitouContato(contaId),
-    obterTelefonesRecentes90Dias(contaId),
+    obterContextoListaLimpa(contaId, agora),
   ]);
 
   const paraLimpa: EmpresaParaListaLimpa[] = linhas.map((linha) => ({
+    id: linha.id,
     cnpj: linha.cnpj,
     razaoSocial: linha.razao_social,
     celular: linha.celular,
@@ -247,10 +243,7 @@ export async function criarCampanha(
     situacao: linha.situacao,
     ehMei: linha.eh_mei,
   }));
-  const limpa = aplicarListaLimpa(paraLimpa, {
-    telefonesRecentes90Dias: recentes,
-    naoAceitouContato: naoAceitou,
-  });
+  const limpa = aplicarListaLimpa(paraLimpa, contexto);
   const porCnpj = new Map(linhas.map((linha) => [linha.cnpj, linha]));
   const selecionadas = limpa.limpas
     .slice(0, entrada.quantidade)
