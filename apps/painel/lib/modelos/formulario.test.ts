@@ -30,7 +30,7 @@ describe('classificarErros', () => {
     if (resultado.ok) return;
 
     const classificados = classificarErros(resultado.erros);
-    expect(classificados.campos.nome).toContain('Nome do modelo inválido');
+    expect(classificados.campos.nome).toContain('Nome da mensagem inválido');
     expect(classificados.campos.foto).toContain('Foto do cabeçalho obrigatória');
     expect(classificados.campos.texto).toContain(FRASE_SAIDA);
     expect(classificados.campos.balao2).toContain('2º balão');
@@ -40,10 +40,10 @@ describe('classificarErros', () => {
 
   it('mapeia erro de nome duplicado vindo do servidor', () => {
     const { campos, gerais } = classificarErros([
-      'duplicate key: já existe um modelo com esse nome nesta conta.',
+      'duplicate key: já existe uma mensagem com esse nome nesta conta.',
       'Não foi possível guardar o modelo.',
     ]);
-    expect(campos.nome).toContain('já existe um modelo com esse nome');
+    expect(campos.nome).toContain('já existe uma mensagem com esse nome');
     expect(gerais).toEqual(['Não foi possível guardar o modelo.']);
   });
 

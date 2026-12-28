@@ -101,7 +101,7 @@ export async function inserirModelo(
   if (error) {
     const sufixo =
       (error as { code?: string }).code === '23505'
-        ? ': já existe um modelo com esse nome nesta conta.'
+        ? ': já existe uma mensagem com esse nome nesta conta.'
         : '';
     throw new Error(`${error.message}${sufixo}`);
   }

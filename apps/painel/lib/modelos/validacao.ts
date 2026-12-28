@@ -95,7 +95,7 @@ export function validarModelo(entrada: EntradaModelo): ResultadoValidacao {
   const nome = entrada.nome.trim();
   if (!/^[a-z0-9_]{3,64}$/.test(nome)) {
     erros.push(
-      'Nome do modelo inválido: use só letras minúsculas, números e _ (3 a 64 caracteres), por exemplo promocoes_outubro.',
+      'Nome da mensagem inválido: use só letras minúsculas, números e _ (3 a 64 caracteres), por exemplo promocoes_outubro.',
     );
   }
 
@@ -117,7 +117,7 @@ export function validarModelo(entrada: EntradaModelo): ResultadoValidacao {
     );
   }
   if (!legenda.endsWith(FRASE_SAIDA)) {
-    erros.push(`O modelo termina com a frase discreta de saída: "${FRASE_SAIDA}"`);
+    erros.push(`A mensagem termina com a frase discreta de saída: "${FRASE_SAIDA}"`);
   }
 
   const balao2 = (entrada.balao2 ?? '').trim() || null;
@@ -133,7 +133,7 @@ export function validarModelo(entrada: EntradaModelo): ResultadoValidacao {
   }
 
   if (entrada.botoes !== undefined && entrada.botoes.length > 0) {
-    erros.push('Modelo não tem botões: remova os botões.');
+    erros.push('A mensagem não tem botões: remova os botões.');
   }
 
   // Marketing nunca se disfarça de utilidade: texto promocional recusado

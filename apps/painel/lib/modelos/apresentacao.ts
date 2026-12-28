@@ -81,6 +81,29 @@ export function baloesDaPrevia(entrada: {
   return baloes;
 }
 
+/** Estado da foto da prévia no navegador (checagem local, sem buscar no servidor). */
+export type StatusFotoPrevia = 'sem-url' | 'carregando' | 'carregada' | 'erro';
+
+export const MENSAGEM_FOTO_NAO_ABRIU =
+  'A foto não abriu. Confira o link: ele precisa ser público e terminar numa imagem.';
+
+export const TEXTO_FOTO_NAO_ENCONTRADA = 'Foto não encontrada';
+
+/** A foto precisa ter carregado na prévia para a mensagem poder ser enviada. */
+export function fotoImpedeEnvio(status: StatusFotoPrevia): boolean {
+  return status === 'carregando' || status === 'erro';
+}
+
+/** Erro do campo de foto enquanto a imagem não carregou ou falhou ao abrir. */
+export function mensagemFotoPendente(
+  imagemUrl: string,
+  status: StatusFotoPrevia,
+): string | undefined {
+  return imagemUrl.trim().length > 0 && fotoImpedeEnvio(status)
+    ? MENSAGEM_FOTO_NAO_ABRIU
+    : undefined;
+}
+
 /** Categoria escolhida no formulário para os textos informados. */
 export function textoPareceOferta(
   categoria: 'marketing' | 'utilidade',

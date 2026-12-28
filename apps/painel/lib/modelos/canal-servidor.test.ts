@@ -53,7 +53,9 @@ describe('montarCanalEModo', () => {
     const { buscar, criar } = fabricaComFetchEspiao();
     const { canal, modo } = montarCanalEModo(AMBIENTE_PRODUCAO, criar);
     expect(modo).toBe('producao');
-    await expect(canal?.criarModelo(MODELO)).rejects.toThrow(/autorização do Brian/);
+    await expect(canal?.criarModelo(MODELO)).rejects.toThrow(
+      'A criação de mensagens reais ainda não está liberada nesta conta.',
+    );
     expect(buscar).not.toHaveBeenCalled();
   });
 
@@ -63,7 +65,9 @@ describe('montarCanalEModo', () => {
       { ...AMBIENTE_PRODUCAO, KAPSO_CRIAR_MODELO_REAL: 'sim' },
       criar,
     );
-    await expect(canal?.criarModelo(MODELO)).rejects.toThrow(/autorização do Brian/);
+    await expect(canal?.criarModelo(MODELO)).rejects.toThrow(
+      'A criação de mensagens reais ainda não está liberada nesta conta.',
+    );
     expect(buscar).not.toHaveBeenCalled();
   });
 

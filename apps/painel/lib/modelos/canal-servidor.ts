@@ -8,8 +8,13 @@ import {
   type ModoCanal,
 } from '@4zap/whatsapp';
 
+/**
+ * Mensagem que pode chegar à tela. O motivo técnico (a criação real na Meta
+ * exige autorização do Brian e `KAPSO_CRIAR_MODELO_REAL=autorizado`) fica só
+ * neste comentário e no servidor.
+ */
 export const ERRO_CRIACAO_SEM_AUTORIZACAO =
-  'A criação real de modelo precisa de autorização do Brian (KAPSO_CRIAR_MODELO_REAL=autorizado).';
+  'A criação de mensagens reais ainda não está liberada nesta conta.';
 
 /** Mesmo canal, mas `criarModelo` recusa antes de qualquer rede. */
 function semCriacaoDeModelo(canal: CanalWhatsApp): CanalWhatsApp {
