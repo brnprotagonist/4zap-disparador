@@ -1,0 +1,40 @@
+.quebra {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.erroLidas {
+  margin-bottom: 10px;
+}
+
+.listaAvisos {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.avisoBloco {
+  margin-bottom: 16px;
+}
+
+.botaoDetalhes {
+  display: inline-grid;
+}
+
+@container painel (min-width: 1181px) {
+  .botaoDetalhes {
+    display: none;
+  }
+}
+
+.fecharOverlay {
+  display: none;
+}
+
+@container painel (min-width: 861px) and (max-width: 1180px) {
+  .fecharOverlay {
+    display: inline-grid;
+  }
+}
