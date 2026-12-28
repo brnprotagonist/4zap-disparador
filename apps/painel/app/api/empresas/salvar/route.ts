@@ -66,7 +66,8 @@ export async function POST(request: Request) {
           : 'desconhecida') as SituacaoEmpresa | 'desconhecida',
       })),
     );
-    return NextResponse.json(resultado, { status: 201 });
+    // `id` é o campo que o modal entrega em aoSalvar; `listaId` e os demais continuam.
+    return NextResponse.json({ ...resultado, id: resultado.listaId }, { status: 201 });
   } catch (erro) {
     const mensagem = erro instanceof Error ? erro.message : 'Não foi possível salvar a lista.';
     return NextResponse.json({ erro: mensagem }, { status: 502 });
