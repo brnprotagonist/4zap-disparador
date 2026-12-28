@@ -182,6 +182,10 @@ function textoEmpresas(quantidade: number): string {
   return plural(quantidade, 'empresa', 'empresas');
 }
 
+/** Trajetória que não começou, etapa inicial ou Número parado. */
+export const MOTIVO_SEM_LIMITE =
+  'Seu número ainda não pode enviar. Veja o que falta na aba Número.';
+
 /**
  * Calcula o que o resumo mostra e o que o pedido vai levar. Enquanto os
  * campos não permitem calcular custo e datas, `ok` é falso e o botão fica
@@ -192,6 +196,10 @@ export function calcularPrevisaoDisparo(entrada: EntradaPrevisaoDisparo): Previs
   const limite = Number.isFinite(entrada.limitePorDia)
     ? Math.max(0, Math.floor(entrada.limitePorDia))
     : 0;
+
+  if (limite < 1) {
+    return invalida(true, MOTIVO_SEM_LIMITE, baloes);
+  }
 
   const acimaDoLimite =
     entrada.modo === 'prog'
@@ -206,9 +214,6 @@ export function calcularPrevisaoDisparo(entrada: EntradaPrevisaoDisparo): Previs
   }
   if (!Number.isFinite(entrada.prontas) || entrada.prontas < 1) {
     return invalida(false, 'A lista escolhida não tem empresas prontas.', baloes);
-  }
-  if (limite < 1) {
-    return invalida(true, `Até ${limite} por dia no seu número.`, baloes);
   }
   if (!diaIsoValido(entrada.inicioEm)) {
     return invalida(false, 'Escolha o dia de início.', baloes);

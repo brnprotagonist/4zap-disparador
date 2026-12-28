@@ -83,6 +83,21 @@ describe('aplicarListaLimpa', () => {
     expect(resultado.limpas.map((item) => item.cnpj)).toEqual(['37335118000180']);
   });
 
+  it('sem sinal da origem, remove quem tem a raiz do CNPJ no nome (MEI)', () => {
+    const resultado = aplicarListaLimpa(
+      [
+        {
+          cnpj: '65232287000120',
+          razaoSocial: '65.232.287 FULANO DE TAL',
+          celular: '+5513988880001',
+        },
+      ],
+      CONTEXTO_VAZIO,
+    );
+    expect(resultado.removidasPorRegra.mei).toBe(1);
+    expect(resultado.limpas).toEqual([]);
+  });
+
   it('mantém MEI não checado na lista e conta quantos são', () => {
     const resultado = aplicarListaLimpa(
       [

@@ -15,7 +15,6 @@ import {
 } from '../protecoes/perfil';
 import type { LinhaRelatorioDiario } from '../protecoes/relatorio-diario';
 import type { AvaliacaoUsoKapso } from '../protecoes/uso-kapso';
-import { LIMITE_META_24H } from '../protecoes/limite-24h';
 
 export const DESCRICAO_NUMERO =
   'Qualidade amarela pausa as campanhas sozinha; vermelha para tudo até você agir. O painel confere a qualidade ao abrir esta aba e antes de cada envio.';
@@ -38,11 +37,6 @@ export function seloQualidade(qualidade: Qualidade | null): SeloQualidade {
 /** Janela do dia corrente de Brasília (UTC-3), de 00h a 00h do dia seguinte. */
 export function janelaDoDiaEmBrasilia(agora: Date): JanelaEmBrasilia {
   return janelaDeDiasEmBrasilia(agora, 1);
-}
-
-/** Limite do dia: o Degrau atual; fora do aquecimento, o teto de 250. */
-export function limiteDoDiaAtual(degrau: Degrau | null): number {
-  return degrau ?? LIMITE_META_24H;
 }
 
 export type EstadoFaixaDegrau = 'feito' | 'agora' | 'proximo';
@@ -69,12 +63,11 @@ const DATA_STATE: Record<EstadoFaixaDegrau, FaixaDegrau['dataState']> = {
 };
 
 /**
- * Stepper dos Degraus 30, 60, 120 e 250. Fora do aquecimento (sem Degrau
- * atual) o alcançado é o último, como "Agora", e os menores como "Feito".
+ * Stepper dos Degraus 30, 60, 120 e 250. Sem Degrau atual (trajetória não
+ * começou ou está nas etapas iniciais) todos são "Próximo".
  */
 export function faixasDegrau(degrau: Degrau | null): FaixaDegrau[] {
-  const encontrado = degrau === null ? -1 : DEGRAUS.indexOf(degrau);
-  const indiceAtual = encontrado < 0 ? DEGRAUS.length - 1 : encontrado;
+  const indiceAtual = degrau === null ? -1 : DEGRAUS.indexOf(degrau);
   return DEGRAUS.map((valor, indice) => {
     const estado: EstadoFaixaDegrau =
       indice < indiceAtual ? 'feito' : indice === indiceAtual ? 'agora' : 'proximo';
@@ -104,8 +97,8 @@ function medida(valor: number | null, limite: number): Medida {
   };
 }
 
-export function medidorHoje(enviadosHoje: number, degrau: Degrau | null): Medida {
-  return medida(enviadosHoje, limiteDoDiaAtual(degrau));
+export function medidorHoje(enviadosHoje: number, limiteDiario: number): Medida {
+  return medida(enviadosHoje, limiteDiario);
 }
 
 export function medidor24h(enviados24h: number, limite24h: number): Medida {

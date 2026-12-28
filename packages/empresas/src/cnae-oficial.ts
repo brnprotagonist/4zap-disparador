@@ -10,6 +10,7 @@
  */
 
 import { CNAES_OFICIAIS } from './cnaes-oficiais.js';
+import { RAMOS_COMUNS } from './ramos-comuns.js';
 
 export interface CnaeComDescricao {
   codigo: string;
@@ -32,43 +33,8 @@ const POR_CODIGO = new Map<string, string>(CNAES_OFICIAIS);
 
 /** Nota mínima (0 a 1) para aceitar uma atividade pela descrição. */
 const MINIMO_PARECIDO = 0.55;
-
-/** Nomes do dia a dia, ou que a IA usa, sem palavra em comum com o texto oficial. */
-const NOMES_POPULARES: Readonly<Record<string, readonly string[]>> = {
-  '4712100': ['Minimercados', 'Mercadinhos', 'Mercearias'],
-  '4722901': ['Açougues', 'Casas de carnes'],
-  '4722902': ['Comércio varejista de pescados e frutos do mar'],
-  '4724500': ['Hortifrutis', 'Comércio varejista de frutas, verduras e legumes'],
-  '4744099': ['Lojas de material de construção'],
-  '4781400': ['Lojas de roupas', 'Comércio varejista de roupas'],
-  '4789002': [
-    'Floriculturas',
-    'Comércio varejista de flores, plantas, folhagens e artefatos de floricultura',
-  ],
-  '4789004': ['Pet shop'],
-  '4789099': ['Comércio varejista de embalagens', 'Lojas de embalagens'],
-  '5611201': ['Pizzarias', 'Churrascarias'],
-  '5611203': [
-    'Sorveterias',
-    'Geladarias e sorveterias',
-    'Cafeterias',
-    'Cafeterias, choperias, confeitarias e pastelarias',
-    'Hamburguerias',
-    'Pastelarias',
-    'Lanches e similares',
-  ],
-  '5611204': ['Bares', 'Bares e outros estabelecimentos especializados em servir bebidas'],
-  '5612100': ['Food trucks'],
-  '5620102': ['Buffets de festa'],
-  '5620104': ['Marmitarias'],
-  '8230001': ['Organização de festas e eventos'],
-  '8599604': ['Cursos profissionalizantes'],
-  '8630503': ['Clínicas médicas'],
-  '8630504': ['Clínicas odontológicas', 'Dentistas'],
-  '9313100': ['Academias de ginástica'],
-  '9329801': ['Casas noturnas', 'Boates'],
-  '9602501': ['Salões de beleza', 'Barbearias'],
-};
+/** Vantagem do código que a IA escreveu: só perde para uma descrição bem mais parecida. */
+const VANTAGEM_DO_CODIGO = 0.15;
 
 const PALAVRAS_VAZIAS = new Set([
   'a',
@@ -129,10 +95,16 @@ function palavrasChave(texto: string): ReadonlySet<string> {
   return new Set(palavras);
 }
 
+/** Descrição oficial, cada nome comum e a linha inteira da tabela, que a IA às vezes copia. */
+function textosDoCnae(codigo: string, descricao: string): string[] {
+  const nomes = RAMOS_COMUNS[codigo] ?? [];
+  return [descricao, ...nomes, nomes.join(' ')];
+}
+
 const PALAVRAS_POR_CNAE = CNAES_OFICIAIS.map(([codigo, descricao]) => ({
   codigo,
   descricao,
-  conjuntos: [descricao, ...(NOMES_POPULARES[codigo] ?? [])].map(palavrasChave),
+  conjuntos: textosDoCnae(codigo, descricao).map(palavrasChave),
 }));
 
 /** Em quantas atividades cada palavra aparece: quanto mais rara, mais ela pesa. */
@@ -208,7 +180,9 @@ export function corrigirCnaeSugerido(item: CnaeComDescricao): CnaeComDescricao |
   let melhor: CnaeIndexado | undefined;
   let melhorNota = MINIMO_PARECIDO;
   for (const cnae of INDICE) {
-    const nota = Math.max(...cnae.textos.map((texto) => pontuacao(consulta, texto)));
+    const parecida = Math.max(...cnae.textos.map((texto) => pontuacao(consulta, texto)));
+    if (parecida < MINIMO_PARECIDO) continue;
+    const nota = parecida + (cnae.codigo === item.codigo ? VANTAGEM_DO_CODIGO : 0);
     // No empate vale o código mais próximo do que a IA sugeriu.
     const desempata =
       nota === melhorNota &&

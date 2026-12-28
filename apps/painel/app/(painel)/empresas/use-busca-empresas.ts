@@ -103,7 +103,9 @@ export function useBuscaEmpresas(aberto: boolean) {
       if (campos.situacoes.length > 0) setSituacoes(campos.situacoes);
       setNextCursor(undefined);
       if (custo !== undefined) setCustoIa(custo);
-      setMensagem('Filtros sugeridos abaixo. Confira e edite antes de buscar.');
+      setMensagem(
+        'Filtros sugeridos abaixo. Confira e edite antes de buscar. MEI fica fora da busca.',
+      );
       return true;
     } catch (erroPedido) {
       setErro(

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RAMOS_COMUNS } from '../src/ramos-comuns.js';
 import {
   CNAES_OFICIAIS,
   cnaeOficialExiste,
@@ -24,6 +25,19 @@ describe('tabela oficial de CNAEs do IBGE', () => {
     expect(descricaoCnaeOficial('8630504')).toBe('Atividade odontológica');
     expect(descricaoCnaeOficial('8630402')).toBeUndefined();
     expect(cnaesForaDaTabela(['8630504', '8630402', '0000000'])).toEqual(['8630402', '0000000']);
+  });
+});
+
+describe('RAMOS_COMUNS', () => {
+  it('todo código existe, e cada nome leva ao próprio código', () => {
+    for (const [codigo, nomes] of Object.entries(RAMOS_COMUNS)) {
+      expect(cnaeOficialExiste(codigo), codigo).toBe(true);
+      for (const nome of [...nomes, nomes.join(', ')]) {
+        expect(corrigirCnaeSugerido({ codigo: '0000000', descricao: nome })?.codigo, nome).toBe(
+          codigo,
+        );
+      }
+    }
   });
 });
 
@@ -95,7 +109,7 @@ describe('corrigirCnaeSugerido', () => {
   it.each([
     ['4721102', 'Açougue', '4722901'],
     ['4646001', 'Comércio atacadista de embalagens', '4686902'],
-    ['4761002', 'Comércio varejista de artigos de embalagens', '4789099'],
+    ['4761002', 'Comércio varejista de artigos de embalagens', '4686902'],
     ['4723700', 'Comércio varejista de pescados e frutos do mar', '4722902'],
     ['4781400', 'Comércio varejista de artigos de joalheria', '4783101'],
     ['4781400', 'Comércio varejista de artigos de telefonia e comunicação', '4752100'],

@@ -119,6 +119,7 @@ test('modal Buscar empresas converte a frase, confere filtros e busca empresas',
 
   await modal.getByLabel('Ramo e cidade').fill('Padarias em Campinas');
   await modal.getByRole('button', { name: 'Converter frase em filtros' }).click();
+  await expect(modal.getByText('MEI fica fora da busca')).toBeVisible();
 
   await expect(modal.getByRole('heading', { name: 'Confira antes de buscar' })).toBeVisible();
   const atividades = modal.getByLabel(/Atividades \(CNAE/);

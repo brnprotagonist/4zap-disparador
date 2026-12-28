@@ -432,8 +432,8 @@ describe('lerLimitePorDiaDaConta', () => {
     limparEstado();
   });
 
-  it('sem trajetória devolve o limite da Meta (250)', async () => {
-    await expect(lerLimitePorDiaDaConta('conta-1', AGORA)).resolves.toBe(250);
+  it('sem trajetória devolve 0: nenhuma Campanha é confirmada', async () => {
+    await expect(lerLimitePorDiaDaConta('conta-1', AGORA)).resolves.toBe(0);
   });
 
   it('com trajetória em degraus devolve o degrau do dia', async () => {

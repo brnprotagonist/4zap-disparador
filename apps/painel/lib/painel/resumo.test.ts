@@ -171,8 +171,8 @@ describe('montarResumoPainel', () => {
     expect(resumo.limiteHoje).toBe(60);
   });
 
-  it('sem trajetória, limite é 250; trajetória parada zera o limite', () => {
-    expect(montarResumoPainel(dadosBase()).limiteHoje).toBe(250);
+  it('sem trajetória, limite é 0; trajetória parada zera o limite', () => {
+    expect(montarResumoPainel(dadosBase()).limiteHoje).toBe(0);
     expect(
       montarResumoPainel({
         ...dadosBase(),

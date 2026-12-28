@@ -55,7 +55,7 @@ export {
   type FiltrosDaFrase,
   type ResultadoConversaoFrase,
 } from './ia-filtros.js';
-export { meiDoRegistroCnpja, NATUREZA_EMPRESARIO_INDIVIDUAL } from './mei.js';
+export { meiDoRegistroCnpja, nomeIndicaMei, NATUREZA_EMPRESARIO_INDIVIDUAL } from './mei.js';
 export {
   normalizarTelefoneBrasil,
   primeiroCelularE164,

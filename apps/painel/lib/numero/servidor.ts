@@ -144,7 +144,11 @@ async function lerAquecimento(
   }
   try {
     const estado = await lerEstadoAquecimento(supabase, contaId);
-    if (!estado) return { resumo: null, sinais };
+    if (!estado) {
+      // Sem trajetória nenhuma Campanha é confirmada.
+      sinais.limiteDiario = 0;
+      return { resumo: null, sinais };
+    }
     const resumo = resumirAquecimento(estado, hojeEmBrasilia(agora));
     sinais.limiteDiario = Math.min(LIMITE_META_24H, resumo.limiteDiario);
     return { resumo, sinais };

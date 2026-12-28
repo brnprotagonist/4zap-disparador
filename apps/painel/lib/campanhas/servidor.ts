@@ -353,7 +353,8 @@ export async function listarCampanhasDaConta(contaId: string): Promise<CampanhaG
 /**
  * Teto de empresas por dia em vigor para a Conta agora: o limite do
  * aquecimento quando há trajetória (inclusive 0 nas etapas iniciais e
- * quando parado) e o limite da Meta (250) quando ainda não há.
+ * quando parado) e 0 quando ela ainda não começou, porque `exigirTrajetoria`
+ * recusa a Campanha até lá.
  */
 export async function lerLimitePorDiaDaConta(
   contaId: string,
@@ -361,7 +362,7 @@ export async function lerLimitePorDiaDaConta(
 ): Promise<number> {
   const supabase = createAdminClient();
   const estado = await lerEstadoAquecimento(supabase, contaId);
-  if (!estado) return LIMITE_META_24H;
+  if (!estado) return 0;
   const resumo = resumirAquecimento(estado, hojeEmBrasilia(agora));
   return Math.min(LIMITE_META_24H, resumo.limiteDiario);
 }
