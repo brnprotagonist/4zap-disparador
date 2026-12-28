@@ -8,8 +8,10 @@
  */
 
 import { LIMITE_REGRAS } from './custo';
+import { diaIsoEmBrasilia, diaIsoValido } from './ritmo';
 
 export const RITMO_PADRAO = { dias: 3, empresasPorDia: 85 } as const;
+export const MAX_DIAS_INICIO = 60;
 
 export interface EntradaCampanha {
   nome?: string;
@@ -20,6 +22,8 @@ export interface EntradaCampanha {
   quantidade: number;
   dias: number;
   empresasPorDia: number;
+  /** Dia de calendário em Brasília (`AAAA-MM-DD`) em que o envio começa. */
+  inicioEm?: string;
 }
 
 export interface CampanhaValidada {
@@ -30,6 +34,7 @@ export interface CampanhaValidada {
   quantidade: number;
   dias: number;
   empresasPorDia: number;
+  inicioEm?: string;
 }
 
 export type ResultadoValidacaoCampanha =
@@ -49,7 +54,18 @@ export function baloesAprovadosDoModelo(modelo: {
   return [1];
 }
 
-export function validarCampanha(entrada: EntradaCampanha): ResultadoValidacaoCampanha {
+function diferencaEmDias(de: string, ate: string): number {
+  const [anoDe, mesDe, diaDe] = de.split('-').map(Number) as [number, number, number];
+  const [anoAte, mesAte, diaAte] = ate.split('-').map(Number) as [number, number, number];
+  return Math.round(
+    (Date.UTC(anoAte, mesAte - 1, diaAte) - Date.UTC(anoDe, mesDe - 1, diaDe)) / 86_400_000,
+  );
+}
+
+export function validarCampanha(
+  entrada: EntradaCampanha,
+  agora: Date = new Date(),
+): ResultadoValidacaoCampanha {
   const erros: string[] = [];
 
   const listaId = entrada.listaId.trim();
@@ -101,19 +117,32 @@ export function validarCampanha(entrada: EntradaCampanha): ResultadoValidacaoCam
     );
   }
 
+  const inicioEm = entrada.inicioEm;
+  if (inicioEm !== undefined) {
+    if (!diaIsoValido(inicioEm)) {
+      erros.push('Informe a data de início no formato AAAA-MM-DD.');
+    } else {
+      const diasAFrente = diferencaEmDias(diaIsoEmBrasilia(agora), inicioEm);
+      if (diasAFrente < 0) {
+        erros.push('A data de início não pode estar no passado.');
+      } else if (diasAFrente > MAX_DIAS_INICIO) {
+        erros.push(`A data de início pode ser no máximo ${MAX_DIAS_INICIO} dias à frente.`);
+      }
+    }
+  }
+
   if (erros.length > 0) return { ok: false, erros };
-  return {
-    ok: true,
-    valor: {
-      nome: nome.length > 0 ? nome : 'Campanha',
-      listaId,
-      modeloId,
-      baloes,
-      quantidade,
-      dias,
-      empresasPorDia,
-    },
+  const valor: CampanhaValidada = {
+    nome: nome.length > 0 ? nome : 'Campanha',
+    listaId,
+    modeloId,
+    baloes,
+    quantidade,
+    dias,
+    empresasPorDia,
   };
+  if (inicioEm !== undefined) valor.inicioEm = inicioEm;
+  return { ok: true, valor };
 }
 
 /**

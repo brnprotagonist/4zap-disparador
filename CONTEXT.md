@@ -62,7 +62,7 @@ Conjunto de até 250 Empresas de uma Campanha.
 
 ## Ritmo
 
-Configuração da Campanha que divide uma Rodada em dias e define quantas Empresas saem por dia. O envio sai só de segunda a sexta, das 9h às 17h, espalhado ao longo do dia.
+Configuração da Campanha que divide uma Rodada em dias e define quantas Empresas saem por dia. O envio sai só de segunda a sexta, exceto feriados nacionais, das 9h às 17h, espalhado ao longo do dia.
 
 ## Envio
 

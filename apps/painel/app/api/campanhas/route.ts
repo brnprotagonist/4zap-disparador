@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { MENSAGEM_CONTA_BLOQUEADA } from '@/lib/conta/acesso';
 import {
   criarCampanha,
+  lerLimitePorDiaDaConta,
   lerUsoKapsoMes,
   listarCampanhasDaConta,
   listarOpcoesDaCampanha,
@@ -54,21 +55,23 @@ async function usoKapsoAtual(): Promise<UsoKapsoMes | null> {
   }
 }
 
-/** GET /api/campanhas — listas, modelos, campanhas e uso da Kapso no mês. */
+/** GET /api/campanhas — listas, modelos, campanhas, uso da Kapso e limite por dia. */
 export async function GET() {
   const contexto = await contextoAutenticado();
   if ('erro' in contexto) return contexto.erro;
   try {
-    const [opcoes, campanhas, usoKapsoMes] = await Promise.all([
+    const [opcoes, campanhas, usoKapsoMes, limitePorDia] = await Promise.all([
       listarOpcoesDaCampanha(contexto.contaId),
       listarCampanhasDaConta(contexto.contaId),
       usoKapsoAtual(),
+      lerLimitePorDiaDaConta(contexto.contaId),
     ]);
     return NextResponse.json({
       listas: opcoes.listas,
       modelos: opcoes.modelos,
       campanhas,
       usoKapsoMes,
+      limitePorDia,
     });
   } catch (causa) {
     const mensagem =
@@ -95,6 +98,12 @@ export async function POST(request: Request) {
   const registro =
     typeof corpo === 'object' && corpo !== null ? (corpo as Record<string, unknown>) : {};
 
+  const inicioEm =
+    typeof registro.inicioEm === 'string'
+      ? registro.inicioEm
+      : registro.inicioEm === undefined || registro.inicioEm === null
+        ? undefined
+        : '';
   const entrada: EntradaCampanha = {
     nome: typeof registro.nome === 'string' ? registro.nome : '',
     listaId: typeof registro.listaId === 'string' ? registro.listaId : '',
@@ -105,15 +114,17 @@ export async function POST(request: Request) {
     quantidade: numeroDe(registro.quantidade),
     dias: numeroDe(registro.dias),
     empresasPorDia: numeroDe(registro.empresasPorDia),
+    ...(inicioEm !== undefined ? { inicioEm } : {}),
   };
 
-  const validado = validarCampanha(entrada);
+  const agora = new Date();
+  const validado = validarCampanha(entrada, agora);
   if (!validado.ok) {
     return NextResponse.json({ erros: validado.erros }, { status: 422 });
   }
 
   try {
-    const criada = await criarCampanha(contexto.contaId, validado.valor);
+    const criada = await criarCampanha(contexto.contaId, validado.valor, agora);
     const custoPrevisto = calcularCustoPrevisto({
       categoria: criada.categoria,
       quantidade: criada.quantidade,

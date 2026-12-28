@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { agendarEnvios, planoDeRetomada, proximoInstanteNaJanela } from './ritmo';
+import { ehFeriadoNacional } from './feriados';
+import {
+  agendarEnvios,
+  diaIsoEmBrasilia,
+  inicioDaCampanha,
+  planoDeRetomada,
+  proximoInstanteNaJanela,
+  resumoDoRitmo,
+} from './ritmo';
 
 function partesBrasilia(data: Date): { diaDaSemana: number; hora: number; minuto: number } {
   const formato = new Intl.DateTimeFormat('en-US', {
@@ -90,6 +98,57 @@ describe('agendarEnvios', () => {
     const ordenados = [...agendados].sort((a, b) => a.getTime() - b.getTime());
     expect(agendados.map((d) => d.getTime())).toEqual(ordenados.map((d) => d.getTime()));
   });
+
+  it('pula feriados nacionais: Natal, Ano-Novo e Sexta-feira Santa', () => {
+    const natal = agendarEnvios({
+      quantidade: 3,
+      empresasPorDia: 3,
+      inicio: new Date('2026-12-25T15:00:00.000Z'),
+    });
+    expect(natal[0]?.toISOString()).toBe('2026-12-28T12:00:00.000Z');
+
+    const anoNovo = agendarEnvios({
+      quantidade: 2,
+      empresasPorDia: 2,
+      inicio: new Date('2027-01-01T12:00:00.000Z'),
+    });
+    expect(anoNovo[0]?.toISOString()).toBe('2027-01-04T12:00:00.000Z');
+
+    const sextaSanta = agendarEnvios({
+      quantidade: 4,
+      empresasPorDia: 2,
+      inicio: new Date('2026-04-02T12:00:00.000Z'),
+    });
+    expect(sextaSanta.map((d) => d.toISOString())).toEqual([
+      '2026-04-02T12:00:00.000Z',
+      '2026-04-02T16:00:00.000Z',
+      '2026-04-06T12:00:00.000Z',
+      '2026-04-06T16:00:00.000Z',
+    ]);
+  });
+
+  it('nunca agenda em feriado nacional nem fim de semana', () => {
+    const agendados = agendarEnvios({
+      quantidade: 120,
+      empresasPorDia: 7,
+      inicio: new Date('2026-12-14T11:00:00.000Z'),
+    });
+    expect(agendados).toHaveLength(120);
+    const dias = new Set(agendados.map(diaIsoEmBrasilia));
+    expect(dias.has('2026-12-25')).toBe(false);
+    expect(dias.has('2027-01-01')).toBe(false);
+    for (const instante of agendados) {
+      const parte = partesBrasilia(instante);
+      expect(parte.diaDaSemana).toBeGreaterThanOrEqual(1);
+      expect(parte.diaDaSemana).toBeLessThanOrEqual(5);
+      const [ano, mes, dia] = diaIsoEmBrasilia(instante).split('-').map(Number) as [
+        number,
+        number,
+        number,
+      ];
+      expect(ehFeriadoNacional(ano, mes, dia)).toBe(false);
+    }
+  });
 });
 
 /** Sexta-feira 2026-12-11, 16h59 em Brasília (= 19h59 UTC). */
@@ -115,6 +174,13 @@ describe('proximoInstanteNaJanela', () => {
   it('sábado vai para segunda às 9h', () => {
     const sabado11h = new Date('2026-12-12T14:00:00.000Z');
     expect(proximoInstanteNaJanela(sabado11h).toISOString()).toBe(SEGUNDA_9H.toISOString());
+  });
+
+  it('feriado nacional pula para o próximo dia útil às 9h', () => {
+    const natalMeioDia = new Date('2026-12-25T15:00:00.000Z');
+    expect(proximoInstanteNaJanela(natalMeioDia).toISOString()).toBe('2026-12-28T12:00:00.000Z');
+    const sextaSanta = new Date('2026-04-03T15:00:00.000Z');
+    expect(proximoInstanteNaJanela(sextaSanta).toISOString()).toBe('2026-04-06T12:00:00.000Z');
   });
 });
 
@@ -144,5 +210,83 @@ describe('planoDeRetomada', () => {
     for (const { agendadoPara } of plano) {
       expect(agendadoPara.getTime()).toBeGreaterThanOrEqual(SEGUNDA_9H.getTime());
     }
+  });
+
+  it('retomada na véspera do Natal reagenda para segunda, pulando o feriado', () => {
+    const quinta16h59 = new Date('2026-12-24T19:59:00.000Z');
+    const plano = planoDeRetomada(['a', 'b'], 1, quinta16h59);
+    expect(plano.map((p) => p.agendadoPara.toISOString())).toEqual([
+      '2026-12-28T12:00:00.000Z',
+      '2026-12-29T12:00:00.000Z',
+    ]);
+  });
+});
+
+describe('resumoDoRitmo', () => {
+  it('um dia: primeiro e último dia iguais, dias 1', () => {
+    expect(resumoDoRitmo({ quantidade: 10, empresasPorDia: 10, inicio: SEGUNDA_8H })).toEqual({
+      primeiroDia: '2026-12-14',
+      ultimoDia: '2026-12-14',
+      dias: 1,
+    });
+  });
+
+  it('vários dias: soma o teto por dia e para no último dia com envio', () => {
+    expect(resumoDoRitmo({ quantidade: 6, empresasPorDia: 4, inicio: SEGUNDA_8H })).toEqual({
+      primeiroDia: '2026-12-14',
+      ultimoDia: '2026-12-15',
+      dias: 2,
+    });
+  });
+
+  it('faixa que cruza feriado nacional pula o feriado', () => {
+    const quarta8h = new Date('2026-12-23T11:00:00.000Z');
+    expect(resumoDoRitmo({ quantidade: 6, empresasPorDia: 2, inicio: quarta8h })).toEqual({
+      primeiroDia: '2026-12-23',
+      ultimoDia: '2026-12-28',
+      dias: 3,
+    });
+  });
+
+  it('sem envios devolve dias 0 e datas vazias', () => {
+    expect(resumoDoRitmo({ quantidade: 0, empresasPorDia: 10, inicio: SEGUNDA_8H })).toEqual({
+      primeiroDia: '',
+      ultimoDia: '',
+      dias: 0,
+    });
+  });
+});
+
+describe('inicioDaCampanha', () => {
+  const AGORA = new Date('2026-12-14T15:00:00.000Z'); // segunda 12h em Brasília
+
+  it('sem inicioEm ou no dia de hoje começa agora', () => {
+    expect(inicioDaCampanha(undefined, AGORA)).toBe(AGORA);
+    expect(inicioDaCampanha('2026-12-14', AGORA)).toBe(AGORA);
+  });
+
+  it('dia futuro começa às 9h de Brasília', () => {
+    expect(inicioDaCampanha('2026-12-15', AGORA).toISOString()).toBe('2026-12-15T12:00:00.000Z');
+  });
+
+  it('amanhã agenda o primeiro envio às 9h de Brasília do próximo dia útil', () => {
+    const inicio = inicioDaCampanha('2026-12-15', AGORA);
+    const agendados = agendarEnvios({ quantidade: 1, empresasPorDia: 1, inicio });
+    expect(agendados[0]?.toISOString()).toBe('2026-12-15T12:00:00.000Z');
+  });
+
+  it('inicioEm num feriado começa às 9h do próximo dia útil', () => {
+    const inicio = inicioDaCampanha('2026-12-25', AGORA);
+    expect(inicio.toISOString()).toBe('2026-12-25T12:00:00.000Z');
+    const agendados = agendarEnvios({ quantidade: 1, empresasPorDia: 1, inicio });
+    expect(agendados[0]?.toISOString()).toBe('2026-12-28T12:00:00.000Z');
+  });
+
+  it('usa o dia de Brasília mesmo quando em UTC já é o dia seguinte', () => {
+    const agoraNoite = new Date('2026-12-15T02:00:00.000Z'); // 23h de 14/12 em Brasília
+    expect(inicioDaCampanha('2026-12-14', agoraNoite)).toBe(agoraNoite);
+    expect(inicioDaCampanha('2026-12-15', agoraNoite).toISOString()).toBe(
+      '2026-12-15T12:00:00.000Z',
+    );
   });
 });
