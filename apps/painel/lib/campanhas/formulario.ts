@@ -200,7 +200,11 @@ export function calcularPrevisaoDisparo(entrada: EntradaPrevisaoDisparo): Previs
     if (!Number.isInteger(entrada.dias) || entrada.dias < 1 || entrada.dias > MAX_DIAS_PROGRAMA) {
       return invalida(false, `Informe por quantos dias, de 1 a ${MAX_DIAS_PROGRAMA}.`, baloes);
     }
-    quantidade = Math.min(Math.floor(entrada.prontas), entrada.porDia * entrada.dias, LIMITE_REGRAS);
+    quantidade = Math.min(
+      Math.floor(entrada.prontas),
+      entrada.porDia * entrada.dias,
+      LIMITE_REGRAS,
+    );
     porDia = entrada.porDia;
     dias = entrada.dias;
   } else {

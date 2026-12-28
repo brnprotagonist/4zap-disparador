@@ -104,10 +104,12 @@ describe('calcularPrevisaoDisparo', () => {
     expect(previsao.quantidade).toBe(240);
     expect(previsao.porDia).toBe(80);
     expect(previsao.dias).toBe(3);
-    // 23, 24 e 28/12: 25/12 é Natal e 26–27 é fim de semana.
+    // Começando às 10h de 23/12, os horários já passados do primeiro dia
+    // são pulados (70 saem dia 23) e compensados depois: 24, 28 (25 é Natal
+    // e 26–27 é fim de semana) e 29/12.
     expect(previsao.primeiroDia).toBe('2026-12-23');
-    expect(previsao.ultimoDia).toBe('2026-12-28');
-    expect(previsao.resumo).toBe('240 empresas, 80 por dia, 23/12 a 28/12');
+    expect(previsao.ultimoDia).toBe('2026-12-29');
+    expect(previsao.resumo).toBe('240 empresas, 80 por dia, 23/12 a 29/12');
     expect(previsao.custoCentavos).toBe(32 * 240);
   });
 
@@ -124,9 +126,11 @@ describe('calcularPrevisaoDisparo', () => {
     expect(previsao.quantidade).toBe(40);
     expect(previsao.porDia).toBe(40);
     expect(previsao.dias).toBe(1);
+    // Às 10h de 23/12 cabem 35 dos 40 horários do dia; os 5 restantes vão
+    // para o dia útil seguinte, como o servidor agenda.
     expect(previsao.primeiroDia).toBe('2026-12-23');
-    expect(previsao.ultimoDia).toBe('2026-12-23');
-    expect(previsao.resumo).toBe('40 empresas em 23/12, sobram 60 para depois');
+    expect(previsao.ultimoDia).toBe('2026-12-24');
+    expect(previsao.resumo).toBe('40 empresas em 23/12 a 24/12, sobram 60 para depois');
     expect(previsao.custoCentavos).toBe(32 * 40);
   });
 

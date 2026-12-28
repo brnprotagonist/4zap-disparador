@@ -1,0 +1,231 @@
+/* Regras locais da tela Disparos que o design system não cobre. */
+
+.linhaDisparo {
+  flex-wrap: wrap;
+  cursor: pointer;
+}
+
+.principal {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.tituloLinha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nomeBotao {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nomeBotao:hover strong,
+.nomeBotao:focus-visible strong {
+  color: var(--ui-brand-ink);
+}
+
+.subtitulo {
+  overflow-wrap: anywhere;
+}
+
+.progresso {
+  flex: 0 1 200px;
+  min-width: 140px;
+  display: grid;
+  gap: 6px;
+}
+
+.progressoTexto {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.campoInteiro {
+  grid-column: 1 / -1;
+}
+
+.blocoBaloes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.legenda {
+  padding: 0;
+  font-size: var(--ui-text-xs);
+  font-weight: 700;
+  color: var(--ui-muted-strong);
+}
+
+.checkLinha {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 32px;
+  font-size: var(--ui-text-sm);
+  line-height: 1.4;
+  color: var(--ui-text);
+}
+
+.checkLinha input {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ui-brand);
+  flex: 0 0 auto;
+}
+
+.previa {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rotuloSecao {
+  font-size: 11px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--ui-muted);
+}
+
+.balaoPrevia {
+  max-width: 100%;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.detalheCusto {
+  overflow-wrap: anywhere;
+}
+
+.aviso {
+  color: var(--ui-warning-ink);
+  overflow-wrap: anywhere;
+}
+
+.rolagem {
+  overflow-wrap: anywhere;
+}
+
+.progressoDetalhe {
+  margin-bottom: 10px;
+}
+
+.linhasDetalhe {
+  display: grid;
+  min-width: 0;
+}
+
+.secaoDetalhe {
+  margin-top: 14px;
+  min-width: 0;
+}
+
+.secaoDetalhe h3 {
+  margin: 0 0 4px;
+  font-size: var(--ui-text-sm);
+  font-weight: 700;
+  color: var(--ui-text);
+}
+
+.vazioSecao {
+  margin: 0;
+  font-size: var(--ui-text-xs);
+  color: var(--ui-muted);
+}
+
+.itensDia {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detalhesEnvios {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface-soft);
+  min-width: 0;
+}
+
+.detalhesEnvios summary {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+  font-size: var(--ui-text-sm);
+  font-weight: 650;
+  color: var(--ui-text);
+}
+
+.listaEnvios {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.itemEnvio {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+  box-shadow: inset 0 0 0 1px var(--ui-line-soft);
+  font-size: var(--ui-text-xs);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.topoEnvio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.erroEnvio {
+  color: var(--ui-danger-ink);
+}
+
+.incerto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.acoesLinha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.espacador {
+  display: inline-flex;
+  margin-right: auto;
+}
+
+.erroLista {
+  margin: 0;
+  padding-left: 18px;
+}

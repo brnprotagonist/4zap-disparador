@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-test('aba Campanhas mostra custo previsto e uso da Kapso antes de confirmar', async ({ page }) => {
+test('tela Disparos mostra custo previsto, uso da Kapso e aviso do 2º balão antes de disparar', async ({
+  page,
+}) => {
   const email = process.env.E2E_EMAIL;
   const senha = process.env.E2E_PASSWORD;
   test.skip(
@@ -16,18 +18,23 @@ test('aba Campanhas mostra custo previsto e uso da Kapso antes de confirmar', as
 
   await page.goto('/campanhas');
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Campanhas', exact: true }),
+    page.getByRole('heading', { level: 1, name: 'Disparos', exact: true }),
   ).toBeVisible();
 
-  // O formulário pede lista, modelo, balões e quantidade (máx. 250) e o ritmo.
-  await expect(page.getByLabel('Lista', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Modelo', { exact: true })).toBeVisible();
-  await expect(page.getByLabel(/Quantidade de empresas/)).toBeVisible();
-  await expect(page.getByLabel(/Ritmo — em quantos dias/)).toBeVisible();
-  await expect(page.getByText(/2º balão — sem modelo aprovado próprio/)).toBeVisible();
+  await page.getByRole('button', { name: 'Novo disparo' }).click();
+  const popup = page.getByRole('dialog', { name: 'Novo disparo' });
+  await expect(popup).toBeVisible();
+
+  // O formulário pede lista (Para), mensagem, modo, início e ritmo.
+  await expect(popup.getByLabel('Para')).toBeVisible();
+  await expect(popup.getByLabel('Mensagem', { exact: true })).toBeVisible();
+  await expect(popup.getByLabel('Mensagens por dia')).toBeVisible();
+  await expect(popup.getByLabel('Por quantos dias')).toBeVisible();
+  await expect(popup.getByText(/Até \d+ por dia no seu número/)).toBeVisible();
+  await expect(popup.getByText(/2º balão — sem modelo aprovado próprio/)).toBeVisible();
 
   // Antes de confirmar: custo previsto e uso da Kapso no mês aparecem.
-  await expect(page.getByRole('heading', { name: 'Custo previsto', exact: true })).toBeVisible();
-  await expect(page.getByText(/Uso da Kapso no mês:/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Criar campanha', exact: true })).toBeVisible();
+  await expect(popup.getByText(/Custo previsto:/)).toBeVisible();
+  await expect(popup.getByText(/Uso da Kapso no mês:/)).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Disparar', exact: true })).toBeVisible();
 });
