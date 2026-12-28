@@ -51,7 +51,11 @@ function clienteFalso() {
         maybeSingle: async () => ({ data: null, error: null }),
         then<TResult1 = { data: unknown; error: null; count?: number }>(
           aoResolver?:
-            | ((valor: { data: unknown; error: null; count?: number }) => TResult1 | PromiseLike<TResult1>)
+            | ((valor: {
+                data: unknown;
+                error: null;
+                count?: number;
+              }) => TResult1 | PromiseLike<TResult1>)
             | null,
           aoRejeitar?: ((motivo: unknown) => unknown) | null,
         ) {

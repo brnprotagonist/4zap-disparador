@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('aba Número mostra sinais, trajetória de aquecimento, qualidade, limite de 24 horas, uso da Kapso, perfil e relatório', async ({
+test('aba Número mostra medidores, Degraus, Últimos dias, Perfil no WhatsApp, sinais, trajetória de aquecimento e o detalhe dos 14 dias', async ({
   page,
 }) => {
   const email = process.env.E2E_EMAIL;
@@ -20,19 +20,44 @@ test('aba Número mostra sinais, trajetória de aquecimento, qualidade, limite d
   await expect(page.getByRole('heading', { level: 1, name: 'Número', exact: true })).toBeVisible();
 
   for (const titulo of [
+    'Últimos dias',
+    'Perfil no WhatsApp',
     'Sinais do Número',
     'Trajetória de aquecimento',
     'Qualidade',
     'Limite de 24 horas',
     'Uso da Kapso',
-    'Perfil completo',
-    'Relatório diário',
   ]) {
     await expect(page.getByRole('heading', { level: 2, name: titulo, exact: true })).toBeVisible();
   }
+
+  await expect(page.getByRole('progressbar', { name: 'Hoje', exact: true })).toBeVisible();
+  const ultimas24h = page.getByRole('progressbar', { name: 'Últimas 24 horas', exact: true });
+  await expect(ultimas24h).toBeVisible();
+  await expect(ultimas24h).toHaveAttribute('aria-valuetext', /^\d[\d.]* de 250$/);
   await expect(
     page.getByText(/Empresas diferentes nas últimas 24 horas: \d+ de 250/),
   ).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: 'Plano do mês', exact: true })).toBeVisible();
+
+  const stepper = page.getByRole('list', { name: 'Limite por dia', exact: true });
+  for (const faixa of ['30 por dia', '60 por dia', '120 por dia', '250 por dia']) {
+    await expect(stepper.getByText(faixa, { exact: true })).toBeVisible();
+  }
+
+  await expect(page.getByRole('heading', { level: 2, name: 'Últimos dias' })).toBeVisible();
+  const ultimosDias = page.locator('section', {
+    has: page.getByRole('heading', { level: 2, name: 'Últimos dias', exact: true }),
+  });
+  await expect(ultimosDias.getByRole('rowheader', { name: 'Hoje', exact: true })).toBeVisible();
+
+  const resumoMaisDias = page.getByText('Ver mais dias', { exact: true });
+  await resumoMaisDias.click();
+  await expect(resumoMaisDias).toBeVisible();
+  const maisDias = page.locator('details', { has: resumoMaisDias });
+  for (const coluna of ['Entregues', 'Lidas', 'Respostas', 'Saídas', 'Qualidade']) {
+    await expect(maisDias.getByRole('columnheader', { name: coluna, exact: true })).toBeVisible();
+  }
 
   const sinais = page.locator('section', {
     has: page.getByRole('heading', { level: 2, name: 'Sinais do Número', exact: true }),
@@ -49,11 +74,11 @@ test('aba Número mostra sinais, trajetória de aquecimento, qualidade, limite d
   for (const item of ['Logo', 'Descrição', 'Horário', 'Endereço', 'Site']) {
     await expect(page.getByRole('checkbox', { name: item, exact: true })).toBeVisible();
   }
+  await expect(page.getByRole('button', { name: 'Salvar checklist', exact: true })).toHaveCount(0);
 
   const site = page.getByRole('checkbox', { name: 'Site', exact: true });
   const marcadoAntes = await site.isChecked();
   await site.setChecked(!marcadoAntes);
-  await page.getByRole('button', { name: 'Salvar checklist', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Checklist salvo.');
   await page.reload();
   await expect(page.getByRole('checkbox', { name: 'Site', exact: true })).toBeChecked({
@@ -61,6 +86,5 @@ test('aba Número mostra sinais, trajetória de aquecimento, qualidade, limite d
   });
 
   await page.getByRole('checkbox', { name: 'Site', exact: true }).setChecked(marcadoAntes);
-  await page.getByRole('button', { name: 'Salvar checklist', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Checklist salvo.');
 });

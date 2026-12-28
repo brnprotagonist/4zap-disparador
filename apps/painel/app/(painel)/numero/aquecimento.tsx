@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { ETAPAS, type OrigemNumero } from '@/lib/aquecimento/trajetoria';
 import type { DadosAquecimento } from '@/lib/numero/tipos';
 import { ROTULOS_QUALIDADE } from '@/lib/protecoes/qualidade';
+import estilos from './numero.module.css';
 
 export function SinaisDoNumero({ sinais }: { sinais: DadosAquecimento['sinais'] }) {
   return (
-    <section aria-labelledby="titulo-sinais">
+    <section className={estilos.secao} aria-labelledby="titulo-sinais">
       <h2 id="titulo-sinais">Sinais do Número</h2>
       <dl>
         <dt>Limite diário</dt>
@@ -99,7 +100,7 @@ export function SecaoAquecimento({
 }) {
   const { resumo } = aquecimento;
   return (
-    <section aria-labelledby="titulo-aquecimento">
+    <section className={estilos.secao} aria-labelledby="titulo-aquecimento">
       <h2 id="titulo-aquecimento">Trajetória de aquecimento</h2>
       <p>
         O 4zap não usa maturadores (robôs que conversam entre chips próprios): isso é engajamento
@@ -123,24 +124,29 @@ export function SecaoAquecimento({
               ? 'nenhuma empresa sai pelo painel.'
               : `até ${resumo.limiteDiario} empresas.`}
           </p>
-          <table aria-label="Etapas da trajetória">
-            <thead>
-              <tr>
-                <th>Dias</th>
-                <th>Etapa</th>
-                <th>O que fazer</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ETAPAS.map((etapa) => (
-                <tr key={etapa.id} aria-current={etapa.id === resumo.etapa.id ? 'step' : undefined}>
-                  <td>{etapa.dias}</td>
-                  <td>{etapa.titulo}</td>
-                  <td>{etapa.oQueFazer}</td>
+          <div className={estilos.tabelaWrap}>
+            <table aria-label="Etapas da trajetória">
+              <thead>
+                <tr>
+                  <th>Dias</th>
+                  <th>Etapa</th>
+                  <th>O que fazer</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {ETAPAS.map((etapa) => (
+                  <tr
+                    key={etapa.id}
+                    aria-current={etapa.id === resumo.etapa.id ? 'step' : undefined}
+                  >
+                    <td>{etapa.dias}</td>
+                    <td>{etapa.titulo}</td>
+                    <td>{etapa.oQueFazer}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
     </section>

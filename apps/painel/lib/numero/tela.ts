@@ -170,7 +170,10 @@ export function relatorioOrdenado(
 }
 
 /** Alterna um item do checklist sem depender do estado capturado no clique. */
-export function alternarItemPerfil(atual: ChecklistPerfil, chave: ChaveItemPerfil): ChecklistPerfil {
+export function alternarItemPerfil(
+  atual: ChecklistPerfil,
+  chave: ChaveItemPerfil,
+): ChecklistPerfil {
   return { ...atual, [chave]: !atual[chave] };
 }
 
