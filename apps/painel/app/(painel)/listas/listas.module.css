@@ -1,0 +1,92 @@
+.linhaOperacao {
+  flex-wrap: wrap;
+}
+
+.principal {
+  flex: 1 1 180px;
+}
+
+.rodape {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.bloco {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tituloSecao {
+  font-size: 11px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--ui-muted);
+}
+
+.tabelaWrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ui-text-xs);
+}
+
+.tabela th,
+.tabela td {
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--ui-line-soft);
+  overflow-wrap: anywhere;
+}
+
+.tabela th {
+  color: var(--ui-muted-strong);
+  font-weight: 700;
+}
+
+.checkLista {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.checkLinha {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.checkNome {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.checkContagem {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  white-space: nowrap;
+}
+
+.infoLinha {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.formBloqueado {
+  display: grid;
+  gap: 12px;
+}
+
+.erro {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
