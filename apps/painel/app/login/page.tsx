@@ -2,6 +2,7 @@
 
 import { Suspense, useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Botao, Campo, Cartao } from '@/components/ui';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { destinoSeguro } from '@/lib/supabase/destino';
 
@@ -34,38 +35,45 @@ function FormularioLogin() {
   }
 
   return (
-    <main>
-      <h1>Entrar no 4zap</h1>
-      <form onSubmit={entrar}>
-        <p>
-          <label htmlFor="email">E-mail</label>{' '}
-          <input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(evento) => setEmail(evento.target.value)}
-          />
-        </p>
-        <p>
-          <label htmlFor="senha">Senha</label>{' '}
-          <input
-            id="senha"
-            name="senha"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={senha}
-            onChange={(evento) => setSenha(evento.target.value)}
-          />
-        </p>
-        {erro ? <p role="alert">{erro}</p> : null}
-        <button type="submit" disabled={enviando}>
-          Entrar
-        </button>
-      </form>
+    <main className="casca-centro">
+      <Cartao className="login-card">
+        <span className="login-marca">4zap</span>
+        <h1 className="login-titulo">Entrar no 4zap</h1>
+        <form className="login-form" onSubmit={entrar}>
+          <Campo rotulo="E-mail" htmlFor="email">
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="username"
+              className="ui-input"
+              required
+              value={email}
+              onChange={(evento) => setEmail(evento.target.value)}
+            />
+          </Campo>
+          <Campo rotulo="Senha" htmlFor="senha">
+            <input
+              id="senha"
+              name="senha"
+              type="password"
+              autoComplete="current-password"
+              className="ui-input"
+              required
+              value={senha}
+              onChange={(evento) => setSenha(evento.target.value)}
+            />
+          </Campo>
+          {erro ? (
+            <p className="ui-field-error" role="alert">
+              {erro}
+            </p>
+          ) : null}
+          <Botao type="submit" variante="primario" tamanho="grande" bloco pendente={enviando}>
+            Entrar
+          </Botao>
+        </form>
+      </Cartao>
     </main>
   );
 }

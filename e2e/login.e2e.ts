@@ -23,16 +23,20 @@ test('login com o usuário do cliente abre o painel e sair volta ao login', asyn
   await page.getByLabel('Senha').fill(senha ?? '');
   await page.getByRole('button', { name: 'Entrar' }).click();
 
-  // A aba inicial é a primeira visível: Empresas só existe com o recurso busca_cnpj.
-  const nav = page.getByRole('navigation', { name: 'Abas do painel' });
+  // A aba inicial é Hoje. As seis abas do painel novo ficam na ordem do desenho.
+  const nav = page.getByRole('navigation', { name: 'Páginas' });
   await expect(nav).toBeVisible();
-  const temEmpresas = (await nav.getByRole('link', { name: 'Empresas', exact: true }).count()) > 0;
-  await expect(page).toHaveURL(temEmpresas ? /\/empresas$/ : /\/listas$/);
-  const esperadas = ['Listas', 'Modelos', 'Campanhas', 'Respostas', 'Número'];
-  for (const rotulo of temEmpresas ? ['Empresas', ...esperadas] : esperadas) {
+  await expect(page).toHaveURL(/\/hoje$/);
+  const rotulos = ['Hoje', 'Disparos', 'Operações', 'Mensagens', 'Respostas', 'Número'];
+  for (const rotulo of rotulos) {
     await expect(nav.getByRole('link', { name: rotulo, exact: true })).toBeVisible();
   }
+  await expect(nav.getByRole('link', { name: 'Hoje', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
 
-  await page.getByRole('button', { name: 'Sair' }).click();
+  await page.getByRole('button', { name: 'Perfil' }).click();
+  await page.getByRole('menuitem', { name: 'Sair' }).click();
   await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
 });
