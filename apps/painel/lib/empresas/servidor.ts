@@ -9,7 +9,7 @@ import {
 } from '@4zap/empresas';
 import { situacaoDaConta, type SituacaoConta } from '../conta/acesso';
 import { createAdminClient } from '@/lib/supabase/server-admin';
-import { gravarEmpresas, linhasDeEmpresasParaGravar } from './linhas';
+import { gravarEmpresas, linhasDeEmpresasParaGravar, type ClienteUpsertEmpresas } from './linhas';
 
 export { validarEmpresasParaSalvar, type LinhaEmpresaParaSalvar } from './linhas';
 
@@ -67,7 +67,7 @@ export async function salvarEmpresasNaLista(
   if (linhas.length === 0) {
     throw new Error('Não há empresas válidas para salvar na lista.');
   }
-  const idsEmpresas = await gravarEmpresas(supabase, linhas);
+  const idsEmpresas = await gravarEmpresas(supabase as unknown as ClienteUpsertEmpresas, linhas);
   const { data: lista, error: erroLista } = await supabase
     .from('listas')
     .insert({ conta_id: contaId, nome: nomeLista })

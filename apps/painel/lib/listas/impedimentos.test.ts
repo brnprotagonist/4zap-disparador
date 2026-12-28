@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import {
+  contextoListaLimpa,
   TAMANHO_BLOCO_TELEFONES,
   telefonesEmNaoAceitouContato,
   telefonesRecentes90Dias,
@@ -187,5 +188,82 @@ describe('telefonesEmNaoAceitouContato', () => {
     expect(comLista.has(telefone(1199))).toBe(true);
     expect(comLista.has(telefone(0))).toBe(false);
     expect(semLista.size).toBe(1199);
+  });
+});
+
+describe('contextoListaLimpa', () => {
+  it('reconhece impedimento por empresa_id, ignora outra Conta e respeita os 90 dias', async () => {
+    const vetado = telefone(100);
+    const { supabase } = criarSupabaseFalso({
+      envios: [
+        envio(1, { empresa_id: 'emp-recente', telefone_e164: telefone(101) }),
+        envio(2, {
+          empresa_id: 'emp-outra-conta',
+          telefone_e164: telefone(101),
+          conta_id: 'conta-2',
+        }),
+        envio(3, {
+          empresa_id: 'emp-vetada',
+          telefone_e164: vetado,
+          status: 'cancelada',
+          criado_em: HA_100_DIAS,
+          enviado_em: null,
+        }),
+        envio(4, {
+          empresa_id: 'emp-vetada-outra-conta',
+          telefone_e164: vetado,
+          status: 'entregue',
+          criado_em: HA_100_DIAS,
+          enviado_em: HA_100_DIAS,
+          conta_id: 'conta-2',
+        }),
+        envio(5, { empresa_id: 'emp-falhou', status: 'falhou' }),
+        envio(6, {
+          empresa_id: 'emp-antiga',
+          criado_em: HA_100_DIAS,
+          enviado_em: HA_100_DIAS,
+        }),
+      ],
+      nao_aceitou_contato: [
+        { id: 'nac-1', conta_id: 'conta-1', telefone_e164: vetado },
+        { id: 'nac-2', conta_id: 'conta-2', telefone_e164: telefone(102) },
+      ],
+    });
+
+    const contexto = await contextoListaLimpa(supabase, 'conta-1', AGORA);
+
+    expect([...contexto.telefonesRecentes90Dias]).toEqual([telefone(101)]);
+    expect([...(contexto.empresasRecentes90Dias ?? [])]).toEqual(['emp-recente']);
+    expect([...contexto.naoAceitouContato]).toEqual([vetado]);
+    expect([...(contexto.empresasNaoAceitouContato ?? [])]).toEqual(['emp-vetada']);
+  });
+
+  it('pagina Empresas acima de 1.000 nos envios recentes e no "não aceitou contato"', async () => {
+    const enviosRecentes = Array.from({ length: 1500 }, (_, indice) =>
+      envio(indice, { empresa_id: `emp-${indice}` }),
+    );
+    const telefonesVetados = Array.from({ length: 1200 }, (_, indice) => telefone(2000 + indice));
+    const enviosVetados = telefonesVetados.map((telefoneE164, indice) =>
+      envio(5000 + indice, {
+        empresa_id: `emp-vetada-${indice}`,
+        telefone_e164: telefoneE164,
+        status: 'cancelada',
+        criado_em: HA_100_DIAS,
+        enviado_em: null,
+      }),
+    );
+    const { supabase } = criarSupabaseFalso({
+      envios: [...enviosRecentes, ...enviosVetados],
+      nao_aceitou_contato: telefonesVetados.map((telefoneE164, indice) => ({
+        id: `nac-${String(indice).padStart(6, '0')}`,
+        conta_id: 'conta-1',
+        telefone_e164: telefoneE164,
+      })),
+    });
+
+    const contexto = await contextoListaLimpa(supabase, 'conta-1', AGORA);
+
+    expect(contexto.empresasRecentes90Dias?.size).toBe(1500);
+    expect(contexto.empresasNaoAceitouContato?.size).toBe(1200);
   });
 });

@@ -28,8 +28,7 @@ vi.mock('@/lib/listas/lista-limpa', () => ({
 }));
 vi.mock('@/lib/listas/servidor', () => ({
   listarListasDaConta: vi.fn(),
-  obterTelefonesNaoAceitouContato: vi.fn(),
-  obterTelefonesRecentes90Dias: vi.fn(),
+  obterContextoListaLimpa: vi.fn(),
 }));
 const { obterCanalEModo } = vi.hoisted(() => ({
   obterCanalEModo: vi.fn(() => ({ canal: null, modo: 'sandbox' as const })),

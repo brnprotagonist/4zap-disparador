@@ -38,11 +38,11 @@ Filtro do painel. A pessoa descreve o público numa frase, a IA converte em ativ
 
 ## Lista limpa
 
-Resultado da busca depois dos filtros de proteção: só empresas ativas e com celular, sem MEI, sem telefone repetido em vários CNPJs, sem quem recebeu nos últimos 90 dias e sem quem está em Não aceitou contato.
+Resultado da busca depois dos filtros de proteção: só empresas ativas e com celular, sem MEI, sem telefone repetido em vários CNPJs, sem quem recebeu nos últimos 90 dias e sem quem está em Não aceitou contato. A exclusão por Envio olha o celular atual e a própria Empresa, então trocar de celular não libera quem já recebeu ou não aceitou contato.
 
 ## Não aceitou contato
 
-Lista de Empresas que nunca mais entram numa campanha. Entra quem recebe o erro 131050 ou responde "sair", "parar", "não tenho interesse" ou algo parecido.
+Lista de Empresas que nunca mais entram numa campanha, mesmo que troquem de celular: entra quem recebe o erro 131050, quem responde "sair", "parar", "não tenho interesse" ou algo parecido, e a Empresa que já recebeu num telefone que está na lista.
 
 ## Modelo
 
